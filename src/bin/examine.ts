@@ -5,4 +5,5 @@ process.exitCode = await runExamine(process.argv.slice(2), {
   err: (text) => process.stderr.write(text),
   env: process.env,
   now: () => new Date().toISOString(),
+  cwd: process.cwd(),
 });

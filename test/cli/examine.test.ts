@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,10 +15,10 @@ afterEach(async () => {
   dir = undefined;
 });
 
-function io(env: Record<string, string> = {}) {
+function io(env: Record<string, string> = {}, cwd = '/nonexistent-nw-cwd') {
   const out: string[] = [];
   const err: string[] = [];
-  const value: CliIo = { out: (t) => out.push(t), err: (t) => err.push(t), env, now: () => '2026-12-18T01:02:03.000Z' };
+  const value: CliIo = { out: (t) => out.push(t), err: (t) => err.push(t), env, now: () => '2026-12-18T01:02:03.000Z', cwd };
   return { value, out, err };
 }
 
@@ -46,17 +46,33 @@ describe('npm run examine', () => {
 
   it('prints the chart, saves every recording, and exits non-zero when a verdict is INVALID', async () => {
     dir = await mkdtemp(join(tmpdir(), 'nw-examine-'));
-    const { value, out } = io();
-    expect(await runExamine(['--server', 'fixture-healthy', '--out', dir], value, DEAD)).toBe(EXIT_INVALID);
+    const { value, out } = io({}, dir);
+    expect(await runExamine(['--server', 'fixture-healthy', '--out', 'runs/exam'], value, DEAD)).toBe(EXIT_INVALID);
     const text = out.join('');
     expect(text).toContain('Patient: fixture-healthy');
     expect(text).toContain('handshake       FAIL     server did not start: no');
     expect(text).toContain('0 of 7 probes passed.');
     expect(text).toContain('INVALID: the examination could not judge every probe.');
-    const files = (await readdir(dir)).sort();
+    expect(text).toContain(`Recordings: ${join(dir, 'runs', 'exam')}\n`);
+    const files = (await readdir(join(dir, 'runs', 'exam'))).sort();
     expect(files).toEqual(['bad_args.json', 'handshake.json', 'odd_data.json', 'upstream_error.json', 'upstream_hang.json', 'upstream_html.json', 'verdicts.json']);
-    const saved = JSON.parse(await readFile(join(dir, 'handshake.json'), 'utf8')) as { format: string };
+    const saved = JSON.parse(await readFile(join(dir, 'runs', 'exam', 'handshake.json'), 'utf8')) as { format: string };
     expect(saved.format).toBe('nightwright.recording/1');
+  });
+
+  it('refuses an --out folder outside runs/: ../ paths, absolute paths and symlinks, before starting anything', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'nw-examine-'));
+    await mkdir(join(dir, 'runs'));
+    await mkdir(join(dir, 'outside'));
+    await symlink(join(dir, 'outside'), join(dir, 'runs', 'escape'));
+    for (const out of ['../outside', 'runs/../outside', 'runs/../../x', join(dir, 'outside'), '/tmp/nw-x', 'runs/escape', 'runs/escape/deeper', 'runs']) {
+      const result = io({}, dir);
+      expect(await runExamine(['--server', 'fixture-healthy', '--out', out], result.value, DEAD)).toBe(EXIT_USAGE);
+      expect(result.err.join('')).toMatch(/^refused \/.*: it is outside /);
+      expect(result.err.join('')).toContain(`it is outside ${join(dir, 'runs')}, the only folder this command may use`);
+      expect(result.out).toEqual([]);
+    }
+    expect(await readdir(join(dir, 'outside'))).toEqual([]);
   });
 });
 

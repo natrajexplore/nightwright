@@ -3,15 +3,16 @@
  * events.jsonl. With no argument, checks the newest night under runs/.
  */
 import { readFile, readdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isNotFound } from '../evidence/atomic-write.ts';
 import { formatReport, verifyLog } from '../evidence/verify-log.ts';
+import { confinePath } from './confine-path.ts';
 
 export interface VerifyLogIo {
   out: (text: string) => void;
   err: (text: string) => void;
-  /** The folder that holds runs/. */
+  /** The folder that holds runs/. Every log this command reads must be inside runs/. */
   cwd: string;
 }
 
@@ -37,7 +38,7 @@ async function exists(path: string): Promise<boolean> {
 /** Night folders are named so that sorting them by name puts the newest last. */
 async function newestNight(cwd: string): Promise<Target> {
   const runs = join(cwd, 'runs');
-  const names = (await exists(runs)) ? (await readdir(runs)).sort().reverse() : [];
+  const names = (await exists(runs)) ? (await readdir(runs)).sort((a, b) => b.localeCompare(a)) : [];
   for (const name of names) {
     const path = join(runs, name, LOG_FILE);
     if (await exists(path)) return { ok: true, path };
@@ -54,9 +55,10 @@ async function chooseTarget(argv: readonly string[], cwd: string): Promise<Targe
   }
   const { values, positionals } = parsed;
   if (positionals.length > 1 || (values.night !== undefined && positionals.length > 0)) return undefined;
-  if (values.night !== undefined) return { ok: true, path: join(cwd, 'runs', values.night, LOG_FILE) };
+  const runs = join(cwd, 'runs');
+  if (values.night !== undefined) return confinePath(runs, join(runs, values.night, LOG_FILE));
   const [path] = positionals;
-  return path === undefined ? newestNight(cwd) : { ok: true, path };
+  return path === undefined ? newestNight(cwd) : confinePath(runs, resolve(cwd, path));
 }
 
 export async function runVerifyLog(argv: readonly string[], io: VerifyLogIo): Promise<number> {

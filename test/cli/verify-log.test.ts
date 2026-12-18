@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { EXIT_BROKEN, EXIT_OK, EXIT_USAGE, runVerifyLog, type VerifyLogIo } from '../../src/cli/verify-log.ts';
@@ -40,12 +40,39 @@ describe('npm run verify-log', () => {
     const path = join(cwd, 'runs', 'n1', 'events.jsonl');
     await writeEvents(path, ['a']);
     expect(await runVerifyLog(['--night', 'n1'], io(cwd).value)).toBe(EXIT_OK);
-    expect(await runVerifyLog([path], io('/').value)).toBe(EXIT_OK);
+    expect(await runVerifyLog([path], io(cwd).value)).toBe(EXIT_OK);
+    expect(await runVerifyLog(['runs/n1/events.jsonl'], io(cwd).value)).toBe(EXIT_OK);
+  });
+
+  it('refuses any log outside runs/: ../ paths, absolute paths and symlinks', async () => {
+    const cwd = await workspace();
+    const outside = join(cwd, 'outside', 'events.jsonl');
+    await writeEvents(outside, ['a']);
+    await mkdir(join(cwd, 'runs', 'n1'), { recursive: true });
+    await symlink(join(cwd, 'outside'), join(cwd, 'runs', 'escape'));
+    await symlink(outside, join(cwd, 'runs', 'n1', 'events.jsonl'));
+    const cases = [
+      ['--night', '../outside'],
+      ['--night', '../../etc'],
+      ['--night', 'escape'],
+      ['--night', 'n1'],
+      ['outside/events.jsonl'],
+      ['runs/../outside/events.jsonl'],
+      [outside],
+      ['/etc/passwd'],
+      ['runs/escape/events.jsonl'],
+    ];
+    for (const argv of cases) {
+      const { value, out, err } = io(cwd);
+      expect(await runVerifyLog(argv, value)).toBe(EXIT_USAGE);
+      expect(err.join('')).toMatch(/^refused .*: it is outside .*runs, the only folder this command may use\n$/);
+      expect(out).toEqual([]);
+    }
   });
 
   it('exits 1 and lists the problems for a tampered log', async () => {
     const cwd = await workspace();
-    const path = join(cwd, 'events.jsonl');
+    const path = join(cwd, 'runs', 'n1', 'events.jsonl');
     await writeEvents(path, ['a', 'b']);
     await writeFile(path, (await readFile(path, 'utf8')).replace('"event":"a"', '"event":"z"'));
     const { value, out } = io(cwd);
@@ -55,7 +82,7 @@ describe('npm run verify-log', () => {
 
   it('exits 0 with a warning for a torn last line', async () => {
     const cwd = await workspace();
-    const path = join(cwd, 'events.jsonl');
+    const path = join(cwd, 'runs', 'n1', 'events.jsonl');
     await writeEvents(path, ['a']);
     await appendFile(path, '{"seq":2');
     const { value, out } = io(cwd);
@@ -71,7 +98,7 @@ describe('npm run verify-log', () => {
       expect(err.join('')).toContain('Usage: npm run verify-log');
     }
     const missing = io(cwd);
-    expect(await runVerifyLog([join(cwd, 'nope.jsonl')], missing.value)).toBe(EXIT_USAGE);
+    expect(await runVerifyLog([join(cwd, 'runs', 'nope.jsonl')], missing.value)).toBe(EXIT_USAGE);
     expect(missing.err.join('')).toContain('cannot read');
     const none = io(cwd);
     expect(await runVerifyLog([], none.value)).toBe(EXIT_USAGE);
@@ -87,16 +114,19 @@ describe('npm run verify-log', () => {
 
 describe('bin/verify-log.ts', () => {
   const savedArgv = process.argv;
+  const savedCwd = process.cwd();
   afterAll(() => {
     process.argv = savedArgv;
+    process.chdir(savedCwd);
     process.exitCode = undefined;
     vi.restoreAllMocks();
   });
 
   it('runs from its arguments and sets the exit code', async () => {
     const cwd = await workspace();
-    const path = join(cwd, 'events.jsonl');
+    const path = join(cwd, 'runs', 'n1', 'events.jsonl');
     await writeEvents(path, ['a']);
+    process.chdir(cwd);
     const written: string[] = [];
     vi.spyOn(process.stdout, 'write').mockImplementation((text) => {
       written.push(String(text));
@@ -105,6 +135,7 @@ describe('bin/verify-log.ts', () => {
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     process.argv = [process.execPath, 'verify-log.ts', path];
     await import('../../src/bin/verify-log.ts');
+    process.chdir(savedCwd);
     expect(process.exitCode).toBe(0);
     expect(written.join('')).toContain('Chain: OK');
     process.exitCode = undefined;

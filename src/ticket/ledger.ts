@@ -62,7 +62,7 @@ export function parseLedger(text: string): Ledger {
   const fields = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
   if (fields['version'] !== 1) throw new LedgerError('ledger version is not 1');
   if (!Array.isArray(fields['tickets'])) throw new LedgerError('ledger has no tickets list');
-  const tickets = fields['tickets'].map(parseTicket);
+  const tickets = fields['tickets'].map((ticket, index) => parseTicket(ticket, index));
   const ids = new Set(tickets.map((ticket) => ticket.id));
   if (ids.size !== tickets.length) throw new LedgerError('ledger lists a ticket id twice');
   return { version: 1, tickets };
