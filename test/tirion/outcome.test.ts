@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { classifyRun, findResetTime, isUsageLimit, outcomeForExit } from '../../src/tirion/outcome.ts';
+
+const NOW = new Date('2026-12-18T09:00:00.000Z');
+const EXIT = { exitCode: 1, timedOut: false, cancelled: false, diagnostics: '' };
+
+describe('outcomeForExit', () => {
+  it('maps every exit code Tirion documents, and the guard adds, to an outcome', () => {
+    expect(outcomeForExit(0)).toBe('DONE');
+    expect(outcomeForExit(1)).toBe('FAILED');
+    expect(outcomeForExit(2)).toBe('USAGE_ERROR');
+    expect(outcomeForExit(3)).toBe('NOT_FOUND');
+    expect(outcomeForExit(75)).toBe('CONNECTION_LOST');
+    expect(outcomeForExit(127)).toBe('NOT_FOUND');
+    expect(outcomeForExit(130)).toBe('INTERRUPTED');
+    expect(outcomeForExit(137)).toBe('INTERRUPTED');
+    expect(outcomeForExit(143)).toBe('TIMED_OUT');
+  });
+
+  it('calls any other exit code a failure', () => {
+    expect(outcomeForExit(42)).toBe('FAILED');
+    expect(outcomeForExit(-1)).toBe('FAILED');
+  });
+});
+
+describe('isUsageLimit', () => {
+  it.each([
+    'Usage limit reached',
+    "Your Claude plan's extra usage limit is reached",
+    'error: usage_limit_reached',
+    'quota exhausted; resets in 16m (09:16)',
+    'Quota exceeded',
+    '5-hour limit reached',
+    "Fable's weekly limit reached",
+    'Monthly usage limit reached',
+    'insufficient_quota',
+  ])('sees a usage limit in %j', (text) => {
+    expect(isUsageLimit(text)).toBe(true);
+  });
+
+  it.each(['', 'the Slack API rate limit is 50 calls a minute', 'provider unreachable after retrying', 'time limit'])(
+    'sees none in %j',
+    (text) => {
+      expect(isUsageLimit(text)).toBe(false);
+    },
+  );
+});
+
+describe('findResetTime', () => {
+  it('reads a wait of up to four units', () => {
+    expect(findResetTime('quota exhausted; resets in 1h 30m (10:30)', NOW)).toBe('2026-12-18T10:30:00.000Z');
+    expect(findResetTime('resets in 1d 3h', NOW)).toBe('2026-12-19T12:00:00.000Z');
+    expect(findResetTime('resets in 45s', NOW)).toBe('2026-12-18T09:00:45.000Z');
+  });
+
+  it('reads "less than a minute" as one minute', () => {
+    expect(findResetTime('resets in <1m', NOW)).toBe('2026-12-18T09:01:00.000Z');
+  });
+
+  it('reads a reset instant as ISO text, seconds or milliseconds', () => {
+    expect(findResetTime('{"resets_at":"2026-12-19T03:00:00Z"}', NOW)).toBe('2026-12-19T03:00:00.000Z');
+    expect(findResetTime('limit resets at 2026-12-19T03:00:00+01:00', NOW)).toBe('2026-12-19T02:00:00.000Z');
+    expect(findResetTime('resets_at: 1797649200', NOW)).toBe('2026-12-19T03:00:00.000Z');
+    expect(findResetTime('"resets_at_ms": 1797649200000', NOW)).toBe('2026-12-19T03:00:00.000Z');
+  });
+
+  it('reads a number of seconds until the reset', () => {
+    expect(findResetTime('{"resets_in_seconds": 120}', NOW)).toBe('2026-12-18T09:02:00.000Z');
+  });
+
+  it('gives nothing when there is no reset time, or it is not a real time', () => {
+    expect(findResetTime('Usage limit reached', NOW)).toBeUndefined();
+    expect(findResetTime('resets_at: 2026-13-45T99:00:00Z', NOW)).toBeUndefined();
+  });
+});
+
+describe('classifyRun', () => {
+  it('calls a run the supervisor had to stop HUNG, whatever its exit code', () => {
+    expect(classifyRun({ ...EXIT, exitCode: 143, timedOut: true }, NOW)).toEqual({ outcome: 'HUNG' });
+  });
+
+  it('calls a cancelled run INTERRUPTED', () => {
+    expect(classifyRun({ ...EXIT, cancelled: true }, NOW)).toEqual({ outcome: 'INTERRUPTED' });
+  });
+
+  it('pauses for a usage limit, with the reset time when one is given', () => {
+    expect(classifyRun({ ...EXIT, diagnostics: 'quota exhausted; resets in 2h' }, NOW)).toEqual({
+      outcome: 'QUOTA_PAUSED',
+      resetAt: '2026-12-18T11:00:00.000Z',
+    });
+    expect(classifyRun({ ...EXIT, exitCode: 75, diagnostics: 'Usage limit reached' }, NOW)).toEqual({
+      outcome: 'QUOTA_PAUSED',
+    });
+  });
+
+  it('ignores limit wording in a run that succeeded', () => {
+    expect(classifyRun({ ...EXIT, exitCode: 0, diagnostics: 'Usage limit reached' }, NOW)).toEqual({ outcome: 'DONE' });
+  });
+
+  it('otherwise goes by the exit code', () => {
+    expect(classifyRun({ ...EXIT, exitCode: 75, diagnostics: 'unreachable' }, NOW)).toEqual({ outcome: 'CONNECTION_LOST' });
+    expect(classifyRun({ ...EXIT, exitCode: 143 }, NOW)).toEqual({ outcome: 'TIMED_OUT' });
+  });
+});
