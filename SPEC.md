@@ -69,7 +69,7 @@ open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_rep
                                                               +---- gate red or REJECT (max 2 repair attempts) ---+
 ```
 
-- **One pull request per server**, branch `nw/<server>`, with one commit per accepted ticket. Tickets for the same server run one after another. This avoids a pile of conflicting PRs, and fits the free SonarQube plan, which analyses PRs only when they target main.
+- **One pull request per server**, branch `nw/<server>`, with two commits per accepted ticket: a proof commit, where the regression test fails, then a repair commit, where it passes. They are never squashed, so the history itself shows the test failing before the repair. Tickets for the same server run one after another. This avoids a pile of conflicting PRs, and fits the free SonarQube plan, which analyses PRs only when they target main.
 - A rejected ticket returns the branch to its last accepted commit.
 - Final statuses: `REPAIRED`, `REFUSED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED`.
 - **Statuses.** A ticket has one of ten statuses (`src/ticket/status.ts`). Four are active: `QUEUED` (waiting to be taken), `RUNNING` (its workflow is going; both repair attempts happen inside it), `QUOTA_PAUSED` (waiting for a usage limit to reset) and `DEFERRED` (a network or provider fault outlasted its retries; a later run picks it up). The other six are the final statuses above. Allowed transitions, and no others (a status never moves to itself):

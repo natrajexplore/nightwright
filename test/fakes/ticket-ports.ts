@@ -1,0 +1,232 @@
+/**
+ * In-memory fakes of every port a ticket's workflow uses. The fake git keeps
+ * real snapshots, so resets, commits and diffs behave; the fake worker edits
+ * files; the fake checks read those files. A script decides what the worker
+ * does and what the gate and the Skeptic say on each attempt.
+ */
+import { createHash } from 'node:crypto';
+import type {
+  ChecksPort,
+  CodingWorkerPort,
+  ForgePort,
+  GatePort,
+  GitPort,
+  RepairRequest,
+  SkepticPort,
+  SkepticRequest,
+  TicketLedgerPort,
+  TicketPorts,
+  TicketSpec,
+  Worktree,
+} from '../../src/ports/ticket.ts';
+import { emptyLedger, findTicket, moveTicket, addTicket, type Ledger } from '../../src/ticket/ledger.ts';
+import type { TicketStatus } from '../../src/ticket/status.ts';
+
+export const SERVER_FILE = 'src/index.ts';
+export const PROOF_FILE = 'test/hang.test.ts';
+
+export interface FakeScript {
+  /** Files the Prover writes. Default: one test file. */
+  proofFiles?: string[];
+  proverExit?: number;
+  /** The proof test passes even on the original server. */
+  proofPassesOnOriginal?: boolean;
+  /** The symptom's probe passes on the original server. */
+  symptomPassesOnOriginal?: boolean;
+  /** Exit code of each repair attempt. Default 0. */
+  surgeonExits?: number[];
+  /** Whether each repair attempt fixes the server. Default true. */
+  fixes?: boolean[];
+  surgeonEditsProof?: boolean;
+  /** The repair breaks the `handshake` probe, which passed before. */
+  breaksHandshake?: boolean;
+  buildFails?: boolean;
+  /** The gate on each attempt. Default green. */
+  gates?: boolean[];
+  /** The Skeptic's verdict on each attempt. Default ACCEPT. */
+  verdicts?: ('ACCEPT' | 'REJECT')[];
+  /** Methods that throw on their first call only, such as `forge.ensurePullRequest`. */
+  failOnce?: string[];
+}
+
+type Files = Record<string, string>;
+
+export class FakeWorld implements TicketPorts {
+  readonly calls: string[] = [];
+  readonly repairRequests: RepairRequest[] = [];
+  readonly skepticRequests: SkepticRequest[] = [];
+  ledgerState: Ledger;
+  files: Files = { [SERVER_FILE]: 'broken' };
+  readonly commits = new Map<string, Files>();
+  readonly accepted = new Map<string, string>();
+  readonly remote = new Map<string, string>();
+  readonly pullRequests = new Map<string, number>();
+  private readonly failed = new Set<string>();
+  private readonly startCommits = new Map<string, string>();
+
+  private readonly script: FakeScript;
+
+  constructor(ticket: TicketSpec, script: FakeScript = {}) {
+    this.script = script;
+    this.ledgerState = addTicket(emptyLedger(), ticket, 'T0');
+    this.commits.set('c0', { ...this.files });
+    this.head = 'c0';
+  }
+
+  head: string;
+
+  status(id: string): TicketStatus | undefined {
+    return findTicket(this.ledgerState, id)?.status;
+  }
+
+  count(call: string): number {
+    return this.calls.filter((name) => name === call).length;
+  }
+
+  private record(call: string): void {
+    this.calls.push(call);
+    if (this.script.failOnce?.includes(call) === true && !this.failed.has(call)) {
+      this.failed.add(call);
+      throw new Error(`${call} failed once`);
+    }
+  }
+
+  private attempt(): number {
+    return this.repairRequests.length;
+  }
+
+  private pick<T>(list: readonly T[] | undefined, fallback: T): T {
+    return list?.[this.attempt() - 1] ?? fallback;
+  }
+
+  ledger: TicketLedgerPort = {
+    move: async (ticketId, to) => {
+      this.record('ledger.move');
+      this.ledgerState = moveTicket(this.ledgerState, ticketId, to, 'T1');
+      await Promise.resolve();
+    },
+  };
+
+  git: GitPort = {
+    prepareWorktree: async (ticket): Promise<Worktree> => {
+      this.record('git.prepareWorktree');
+      const start = this.startCommits.get(ticket.id) ?? this.accepted.get(ticket.server) ?? 'c0';
+      this.startCommits.set(ticket.id, start);
+      this.checkout(start);
+      return Promise.resolve({ path: `/worktrees/${ticket.id}`, startCommit: start });
+    },
+    resetTo: async (_worktree, commit) => {
+      this.record('git.resetTo');
+      this.checkout(commit);
+      await Promise.resolve();
+    },
+    commitAll: async () => {
+      this.record('git.commitAll');
+      const current = this.commits.get(this.head);
+      if (JSON.stringify(current) === JSON.stringify(this.files)) return this.head;
+      const sha = `c${String(this.commits.size)}`;
+      this.commits.set(sha, { ...this.files });
+      this.head = sha;
+      return Promise.resolve(sha);
+    },
+    changedFiles: async (_worktree, from, to) => {
+      this.record('git.changedFiles');
+      const a = this.commits.get(from) ?? {};
+      const b = this.commits.get(to) ?? {};
+      const names = new Set([...Object.keys(a), ...Object.keys(b)]);
+      return Promise.resolve([...names].filter((name) => a[name] !== b[name]).sort((x, y) => x.localeCompare(y)));
+    },
+    diff: async (_worktree, from, to) => {
+      this.record('git.diff');
+      return Promise.resolve(`diff ${from}..${to}`);
+    },
+    push: async (server, commit) => {
+      this.record('git.push');
+      this.remote.set(server, commit);
+      await Promise.resolve();
+    },
+    markAccepted: async (server, commit) => {
+      this.record('git.markAccepted');
+      this.accepted.set(server, commit);
+      await Promise.resolve();
+    },
+    restoreBranch: async (server) => {
+      this.record('git.restoreBranch');
+      const commit = this.accepted.get(server) ?? 'c0';
+      this.checkout(commit);
+      return Promise.resolve(commit);
+    },
+  };
+
+  forge: ForgePort = {
+    ensurePullRequest: async (server) => {
+      this.record('forge.ensurePullRequest');
+      const number = this.pullRequests.get(server) ?? this.pullRequests.size + 1;
+      this.pullRequests.set(server, number);
+      return Promise.resolve(number);
+    },
+  };
+
+  gate: GatePort = {
+    waitForGate: async () => {
+      this.record('gate.waitForGate');
+      const green = this.pick(this.script.gates, true);
+      return Promise.resolve({ green, issues: green ? [] : [`S3776 complexity, attempt ${String(this.attempt())}`] });
+    },
+  };
+
+  worker: CodingWorkerPort = {
+    prove: async () => {
+      this.record('worker.prove');
+      for (const file of this.script.proofFiles ?? [PROOF_FILE]) this.files[file] = 'expect(call).toFinishWithin(30_000)';
+      return Promise.resolve({ exitCode: this.script.proverExit ?? 0 });
+    },
+    repair: async (request) => {
+      this.record('worker.repair');
+      this.repairRequests.push(request);
+      const exitCode = this.pick(this.script.surgeonExits, 0);
+      this.files[SERVER_FILE] = this.pick(this.script.fixes, true) ? `fixed ${String(request.attempt)}` : 'still broken';
+      if (this.script.surgeonEditsProof === true) this.files[PROOF_FILE] = 'expect(true).toBe(true)';
+      return Promise.resolve({ exitCode });
+    },
+  };
+
+  checks: ChecksPort = {
+    runTests: async () => {
+      this.record('checks.runTests');
+      return Promise.resolve(this.script.proofPassesOnOriginal === true || this.fixed());
+    },
+    runProbes: async () => {
+      this.record('checks.runProbes');
+      const symptom = this.fixed() || this.script.symptomPassesOnOriginal === true;
+      const handshake = !(this.fixed() && this.script.breaksHandshake === true);
+      return Promise.resolve({ handshake, bad_args: true, upstream_hang: symptom });
+    },
+    buildAndTest: async () => {
+      this.record('checks.buildAndTest');
+      return Promise.resolve(this.script.buildFails !== true);
+    },
+    sha256: async (_worktree, file) => {
+      this.record('checks.sha256');
+      return Promise.resolve(createHash('sha256').update(this.files[file] ?? '').digest('hex'));
+    },
+  };
+
+  skeptic: SkepticPort = {
+    review: async (request) => {
+      this.record('skeptic.review');
+      this.skepticRequests.push(request);
+      const verdict = this.pick(this.script.verdicts, 'ACCEPT');
+      return Promise.resolve({ verdict, reason: verdict === 'ACCEPT' ? 'timeout is bounded and tested' : 'the timeout is 10 minutes' });
+    },
+  };
+
+  private fixed(): boolean {
+    return this.files[SERVER_FILE]?.startsWith('fixed') === true;
+  }
+
+  private checkout(commit: string): void {
+    this.files = { ...(this.commits.get(commit) ?? {}) };
+    this.head = commit;
+  }
+}

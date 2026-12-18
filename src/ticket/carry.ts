@@ -1,0 +1,87 @@
+/**
+ * What one step of a ticket's workflow hands the next: the ticket and the
+ * facts found so far. It travels as the `content` of each tool step's result,
+ * so it is in every checkpoint and a resumed run has it.
+ */
+import type { JsonObject } from '@future-agi/omega-core';
+import type { GateVerdict, SkepticVerdict, TicketSpec } from '../ports/ticket.ts';
+import type { FinalStatus } from './status.ts';
+
+export interface Carry {
+  ticket: TicketSpec;
+  worktree?: string;
+  startCommit?: string;
+  proofCommit?: string;
+  proofFiles?: string[];
+  /** SHA-256 of each proof file when the Prover finished. */
+  proofHashes?: Record<string, string>;
+  /** The probes that passed on the original server. */
+  baselineProbes?: string[];
+  /** The repair attempt, 1 or 2. */
+  attempt?: number;
+  /** Why the last attempt was turned down, for the next one. */
+  feedback?: string;
+  repairCommit?: string;
+  pushed?: boolean;
+  pr?: number;
+  gate?: GateVerdict;
+  verdict?: SkepticVerdict;
+  /** Set by `judge`: whether the repair loop should go round again. */
+  retry?: boolean;
+  /** Set when the ticket has its final status; the workflow goes to `finish`. */
+  outcome?: FinalStatus;
+  reason?: string;
+}
+
+export class CarryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CarryError';
+  }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const TICKET_FIELDS = ['id', 'server', 'failure', 'probe'] as const;
+
+/** The workflow's input, checked. */
+export function parseTicketSpec(value: unknown): TicketSpec {
+  if (!isObject(value)) throw new CarryError('ticket is not an object');
+  const missing = TICKET_FIELDS.find((key) => typeof value[key] !== 'string' || value[key] === '');
+  if (missing) throw new CarryError(`ticket: ${missing} is not a non-empty string`);
+  const refusal = value['refusal'];
+  if (refusal !== undefined && typeof refusal !== 'string') throw new CarryError('ticket: refusal is not a string');
+  return value as unknown as TicketSpec;
+}
+
+/** The carry inside a tool step's result. */
+export function carryOf(result: unknown): Carry {
+  const content = isObject(result) ? result['content'] : undefined;
+  if (!isObject(content)) throw new CarryError('step result has no content object');
+  parseTicketSpec(content['ticket']);
+  return content as unknown as Carry;
+}
+
+/** The carry of step `id` from the run's map of step results, if that step ran. */
+export function carryFrom(nodes: unknown, id: string): Carry | undefined {
+  const result = isObject(nodes) ? nodes[id] : undefined;
+  return result === undefined ? undefined : carryOf(result);
+}
+
+/** The carry as a step's JSON output. Every field of `Carry` is JSON. */
+export function carryToJson(carry: Carry): JsonObject {
+  return carry as unknown as JsonObject;
+}
+
+export function ticketToJson(ticket: TicketSpec): JsonObject {
+  return ticket as unknown as JsonObject;
+}
+
+/** Field `key` of the carry, which must be set by now. */
+export function need<K extends keyof Carry>(carry: Carry, key: K): NonNullable<Carry[K]> {
+  const value = carry[key];
+  if (value === undefined) throw new CarryError(`${key} is not set for ticket ${carry.ticket.id}`);
+  return value;
+}
