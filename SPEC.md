@@ -1,0 +1,142 @@
+# Nightwright: design spec
+
+> "AI agents are only as good as their tools. Nightwright fixes the tools while you sleep."
+
+## 1. The chore
+MCP servers are how AI agents reach Slack, GitHub, maps and everything else. Many were written in a weekend, then abandoned. When one hangs or returns a raw parse error, the agent using it stalls or guesses, and nobody knows why. Somebody has to test, fix and modernise them, and nobody wants to.
+
+Scanners and fuzzers for MCP already exist. They hand you a list of problems. **Nightwright hands you repairs with proof.**
+
+**Target:** a personal fork of `modelcontextprotocol/servers-archived` (MIT), reference servers marked "no longer maintained". Measured by reading the code on 17 December 2026, in the six servers below:
+- 31 outbound HTTP calls, and not one has a timeout
+- No automated tests
+- Two SDK versions, 0.5.0 and 1.0.1, both long out of date
+
+**Patients, in order:** `slack`, `gitlab`, `github`, `google-maps`, `brave-search`, `everart`. All are TypeScript and talk to a web API, so one fake upstream serves them all.
+
+## 2. The crew
+
+| Role | Runs as | Job | Hands off |
+| --- | --- | --- | --- |
+| **Examiner** | Code | Start the server, talk real MCP to it, run every probe, record the symptoms | Recordings |
+| **Triage** | Omega agent, no tools | Group symptoms into tickets, rank by harm to an agent, or refuse with a reason | Work order |
+| **Prover** | Tirion, headless | Turn the symptom into a failing regression test. Test files only | Failing test |
+| **Surgeon** | Tirion, headless | Repair the server. May not touch the proof | Diff |
+| **Gatekeeper** | Code | Build, tests, replay every probe, push, SonarQube verdict | Evidence bundle |
+| **Skeptic** | Omega agent, no tools, different model from the Surgeon if possible | Try to refute the repair from the diff and evidence | `ACCEPT`, or `REJECT` with a reason |
+| **Newcomer** | Omega agent that sees only the server's tool list | Attempt everyday tasks, before and after | Usability score |
+| **Reporter** | Code, plus an Omega agent for the prose | Morning report | Report |
+
+Three rules shape everything:
+1. **The agent that writes the repair never grades it.**
+2. **Models give judgement. Code gives facts.**
+3. **Symptoms come from running the server, never from a model reading code and guessing.**
+
+## 3. The probes
+Each is deterministic: same server, same probe, same verdict.
+
+| Probe | What it does | A healthy server |
+| --- | --- | --- |
+| `handshake` | Connect, list tools | Connects, every tool has a valid schema and a description |
+| `bad_args` | Missing, wrong-typed and unknown arguments | Clear error naming the field, and still alive for the next call |
+| `upstream_error` | Fake upstream returns 401, 404, 429, 500 | `isError` result saying what happened and whether a retry makes sense |
+| `upstream_html` | Fake upstream returns a 502 HTML page | Readable error, not `Unexpected token '<'` |
+| `upstream_hang` | Fake upstream never answers | Gives up within 30 seconds and says so |
+| `odd_data` | Empty lists, missing fields, very large bodies | A sensible answer, with large output limited and labelled |
+| `secret_echo` | Every failure above, with a marked fake token | The token never appears in a result or on stderr |
+
+**The fake upstream.** A preload script (`node --import`) sends the server's outbound `fetch`, `http` and `https` calls to a local fake, keeping the original host in a header. Tested in a spike with both built-in `fetch` and `node-fetch` 3: ok, HTML and hang modes all worked through a real MCP client. Any call the fake doesn't recognise fails loudly. Nothing goes to the real internet.
+
+**Recordings.** Every probe saves the exact MCP messages with timings as JSON. That's the "before" picture.
+
+**Newcomer score.** For each server, 10 fixed tasks with a known right tool and arguments ("Find the last 5 messages in #general"). The Newcomer sees only the tool list. Code scores its choice. Report it as "7 of 10, then 9 of 10", with the number of trials. It's a model measurement, so it's shown as information and never used as proof.
+
+## 4. What counts as proof
+Checked by code, never by a model's claim:
+1. The regression test **fails** on the original server and **passes** after the repair.
+2. The probe that found the symptom now passes.
+3. **Every probe that passed before still passes.**
+4. The build and all tests pass.
+5. The proof file's SHA-256 is unchanged since the Prover finished.
+6. SonarQube's gate on the pull request is green for the exact commit.
+
+## 5. Workflow for one ticket
+A ticket is one server plus one kind of failure, such as "slack: every call hangs forever". Each is one Omega workflow (`defineWorkflow`, run by `AgentWorkflowRunner`):
+
+```
+open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_repair -> push -> wait_for_gate -> skeptic -> finish
+                                                              ^                                     |             |
+                                                              +---- gate red or REJECT (max 2 repair attempts) ---+
+```
+
+- **One pull request per server**, branch `nw/<server>`, with one commit per accepted ticket. Tickets for the same server run one after another. This avoids a pile of conflicting PRs, and fits the free SonarQube plan, which analyses PRs only when they target main.
+- A rejected ticket returns the branch to its last accepted commit.
+- Final statuses: `REPAIRED`, `REFUSED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED`.
+- A failed ticket never stops the night. A network or provider fault is retried with backoff, then marked `DEFERRED`.
+- **Usage limits.** If the model provider says the limit is reached, log `QUOTA_PAUSED` with the reset time if given, wait, and carry on. The log and the report show the pause honestly.
+
+## 6. Surviving a pulled plug
+Judges will test this themselves.
+
+**Save.** Write each `workflow.checkpointed` event to `state/<ticket>.checkpoint.json`: temp file, fsync, rename. Omega awaits the handler, so step N is on disk before step N+1 starts.
+
+**Resume.** At start-up: finish every unfinished ticket with `runner.resume(...)`, then take the next ticket. Tickets with a final status are never reopened.
+
+**The trap.** `kill -9` on the orchestrator does *not* kill the Tirion process it started. This was reproduced on Omega 1.4.2: the worker kept running as an orphan, so a restart would put two agents in one checkout. The same goes for MCP servers being probed. Two defences:
+1. `nw-guard`: a small wrapper that starts the child in its own process group, checks its parent PID twice a second, and kills the group when the parent is gone. Tested in a spike: no orphans two seconds after the kill.
+2. A lock file per run with PID **and process start time**, so a restart refuses to run beside a live orchestrator and isn't fooled by a reused PID.
+
+**The step in flight runs again.** So each step is safe to repeat:
+
+| Step | How a repeat is harmless |
+| --- | --- |
+| `prepare_worktree` | Deletes and recreates the worktree from the ticket's recorded start commit |
+| `prove` | Resets to the start commit first |
+| `repair` | Resets to the commit made after `verify_proof` first |
+| `push` | Pushes a known commit to `nw/<server>` with a lease. Looks for an open PR before creating one |
+| `wait_for_gate` | Reads only |
+
+## 7. Running Tirion
+Started through Omega's `SubagentSupervisor` with a `FileSubagentSessionStore`, a `createShellSubagentProfile`, and a `LocalSandbox` with `inheritEnv: false`. So Tirion never sees the GitHub or SonarQube tokens. Only the Gatekeeper can push.
+
+```
+node nw-guard.js tirion --prompt - --in-process --mode build --access workspace \
+  --prompt-permission-mode fail-on-ask --shell-sandbox required \
+  --timeout 1500 --format jsonl --result-file <run dir>/result.json
+```
+
+- These flags were accepted by Tirion 0.5.0. A full run with a model has not been tested yet.
+- Exit codes: `0` done, `1` failed, `75` provider connection lost (retry), `143` timed out.
+- The supervisor's own timeout must be longer than Tirion's `--timeout`. Its default is only 120 seconds.
+- **Two layers of SonarQube.** If Vortex is available to your organisation, Tirion checks itself while editing. If not, the pull request's analysis is the check. A red gate's issues go back to the Surgeon as its next prompt. The log says which layer ran.
+
+## 8. Evidence
+- `runs/<night>/events.jsonl`: append-only. Each line has `seq`, `ts` (UTC), `ticket`, `step`, `actor`, `event`, `detail`, `prevHash`, `hash`. Chaining the hashes makes later edits visible. `npm run verify-log` checks the chain and reports total span, longest gap, time paused for quota, restarts and human inputs.
+- A heartbeat each minute says what is running. It is labelled `heartbeat` and never counted as work.
+- `runs/<night>/<ticket>/`: prompts, Tirion result, diff, recordings before and after, gate response, Skeptic verdict.
+- A redactor runs on everything written.
+
+## 9. Morning report
+One self-contained HTML page plus a short text version, readable in under a minute:
+1. One-line verdict: "9 repaired, 2 refused, 3 failed. Nothing was merged."
+2. **A chart for each patient:** probes passing before and after, Newcomer score, PR link, gate status.
+3. **Before and after, as the AI agent saw it.** For example: `Unexpected token '<'`, then "Slack is unavailable (502). Safe to retry."
+4. **What went wrong:** every failure in plain words. Never hidden, never softened.
+5. **What I refused, and why.**
+6. The night's timeline, including crashes, resumes and quota pauses.
+
+Every number is computed from `events.jsonl`. A model may write sentences, but the build fails if the prose contains a number that is not in the computed facts.
+
+## 10. Commands
+| Command | Does |
+| --- | --- |
+| `npm run examine -- --server slack` | Probe one server and print its chart. No model needed |
+| `npm run night -- --hours 7` | Start the shift, or resume an unfinished one |
+| `npm run report` | Rebuild the morning report from the log |
+| `npm run verify-log` | Check the log |
+| `npm run plug-test` | Start, `kill -9` mid-step, restart, and show no finished step ran twice |
+
+`plug-test` uses fake SonarQube, GitHub and Tirion workers so a judge can run it without keys. It prints **FIXTURE MODE** on every screen. The video must show the real system.
+
+## 11. Out of scope
+Auto-merge, HTTP transport, Python servers, finding new security holes in other people's live servers, a web app. If time is short, drop the Newcomer first, the report styling second, and the crash tests never.
