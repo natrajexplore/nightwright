@@ -177,11 +177,14 @@ function redirectingFetch(context: RedirectContext, original: typeof fetch): typ
     const headers = new Headers(request.headers);
     headers.set(ORIGINAL_HOST_HEADER, url.host);
     headers.set(ORIGINAL_PROTOCOL_HEADER, url.protocol);
+    // The caller's own signal, not `request.signal`: undici links a Request's signal to its parent only
+    // through a WeakRef, so once this Request is collected a timeout the server set would never fire.
+    const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
     return original(new URL(`${url.pathname}${url.search}`, context.fake), {
       method: request.method,
       headers,
       body: request.body,
-      signal: request.signal,
+      signal,
       redirect: request.redirect,
       duplex: 'half',
     });

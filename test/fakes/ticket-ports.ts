@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import type {
   ChecksPort,
+  ClockPort,
   CodingWorkerPort,
   ForgePort,
   GatePort,
@@ -17,13 +18,20 @@ import type {
   TicketLedgerPort,
   TicketPorts,
   TicketSpec,
+  WorkerRun,
   Worktree,
 } from '../../src/ports/ticket.ts';
+import { outcomeForExit } from '../../src/tirion/outcome.ts';
 import { emptyLedger, findTicket, moveTicket, addTicket, type Ledger } from '../../src/ticket/ledger.ts';
 import type { TicketStatus } from '../../src/ticket/status.ts';
 
-export const SERVER_FILE = 'src/index.ts';
-export const PROOF_FILE = 'test/hang.test.ts';
+export const SERVER_FILE = 'src/slack/index.ts';
+export const PROOF_FILE = 'src/slack/test/hang.test.mjs';
+export const FAKE_NOW = new Date('2026-12-18T09:00:00.000Z');
+
+function exitRun(exitCode: number): WorkerRun {
+  return { outcome: outcomeForExit(exitCode), exitCode };
+}
 
 export interface FakeScript {
   /** Files the Prover writes. Default: one test file. */
@@ -47,6 +55,12 @@ export interface FakeScript {
   verdicts?: ('ACCEPT' | 'REJECT')[];
   /** Methods that throw on their first call only, such as `forge.ensurePullRequest`. */
   failOnce?: string[];
+  /** Runs the Prover returns, in turn, before its scripted one: usage limits, lost connections. */
+  proveFaults?: WorkerRun[];
+  /** Runs the Surgeon returns, in turn, before its scripted one. */
+  repairFaults?: WorkerRun[];
+  /** The regression test breaks the server's build. */
+  proofBreaksBuild?: boolean;
 }
 
 type Files = Record<string, string>;
@@ -69,6 +83,10 @@ export class FakeWorld implements TicketPorts {
   readonly calls: string[] = [];
   readonly repairRequests: RepairRequest[] = [];
   readonly skepticRequests: SkepticRequest[] = [];
+  /** Every wait the steps asked for, in milliseconds. */
+  readonly sleeps: number[] = [];
+  /** Every ledger move, with its note. */
+  readonly moves: { to: TicketStatus; resetAt?: string; reason?: string }[] = [];
   ledgerState: Ledger;
   files: Files = { [SERVER_FILE]: 'broken' };
   readonly commits = new Map<string, Files>();
@@ -151,9 +169,18 @@ export class FakeWorld implements TicketPorts {
   }
 
   ledger: TicketLedgerPort = {
-    move: async (ticketId, to) => {
+    move: async (ticketId, to, note) => {
       this.record('ledger.move');
-      this.ledgerState = moveTicket(this.ledgerState, ticketId, to, 'T1');
+      this.ledgerState = moveTicket(this.ledgerState, ticketId, to, 'T1', note);
+      this.moves.push({ to, ...note });
+      await Promise.resolve();
+    },
+  };
+
+  clock: ClockPort = {
+    now: () => FAKE_NOW,
+    sleep: async (ms) => {
+      this.sleeps.push(ms);
       await Promise.resolve();
     },
   };
@@ -229,16 +256,20 @@ export class FakeWorld implements TicketPorts {
   worker: CodingWorkerPort = {
     prove: async () => {
       this.record('worker.prove');
+      const fault = this.script.proveFaults?.shift();
+      if (fault !== undefined) return fault;
       for (const file of this.script.proofFiles ?? [PROOF_FILE]) this.files[file] = 'expect(call).toFinishWithin(30_000)';
-      return Promise.resolve({ exitCode: this.script.proverExit ?? 0 });
+      return Promise.resolve(exitRun(this.script.proverExit ?? 0));
     },
     repair: async (request) => {
       this.record('worker.repair');
       this.repairRequests.push(request);
+      const fault = this.script.repairFaults?.shift();
+      if (fault !== undefined) return fault;
       const exitCode = this.pick(this.script.surgeonExits, 0);
       this.files[SERVER_FILE] = this.pick(this.script.fixes, true) ? `fixed ${String(request.attempt)}` : 'still broken';
       if (this.script.surgeonEditsProof === true) this.files[PROOF_FILE] = 'expect(true).toBe(true)';
-      return Promise.resolve({ exitCode });
+      return Promise.resolve(exitRun(exitCode));
     },
   };
 
@@ -247,12 +278,18 @@ export class FakeWorld implements TicketPorts {
       this.record('checks.runTests');
       return Promise.resolve(this.script.proofPassesOnOriginal === true || this.fixed());
     },
+    build: async () => {
+      this.record('checks.build');
+      return Promise.resolve(this.script.proofBreaksBuild !== true);
+    },
     runProbes: async () => {
       this.record('checks.runProbes');
       const symptom = this.fixed() || this.script.symptomPassesOnOriginal === true;
       const handshake = !(this.fixed() && this.script.breaksHandshake === true);
-      return Promise.resolve({ handshake, bad_args: true, upstream_hang: symptom });
+      const verdict = (pass: boolean) => ({ status: pass ? ('PASS' as const) : ('FAIL' as const), summary: pass ? 'fine' : 'broken' });
+      return Promise.resolve({ handshake: verdict(handshake), bad_args: verdict(true), upstream_hang: verdict(symptom) });
     },
+    recordingPath: (ticket, label, probe) => `/runs/${ticket.id}/probes-${label}/${probe}.json`,
     buildAndTest: async () => {
       this.record('checks.buildAndTest');
       return Promise.resolve(this.script.buildFails !== true);

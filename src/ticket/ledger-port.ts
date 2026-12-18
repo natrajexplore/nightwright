@@ -4,8 +4,8 @@ import { moveTicket, updateLedger } from './ledger.ts';
 
 export function fileLedgerPort(path: string, now: () => Date): TicketLedgerPort {
   return {
-    async move(ticketId, to) {
-      await updateLedger(path, (ledger) => moveTicket(ledger, ticketId, to, now().toISOString()));
+    async move(ticketId, to, note) {
+      await updateLedger(path, (ledger) => moveTicket(ledger, ticketId, to, now().toISOString(), note));
     },
   };
 }

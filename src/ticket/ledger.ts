@@ -7,6 +7,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { isNotFound, writeFileAtomic } from '../evidence/atomic-write.ts';
+import type { StatusNote } from '../ports/ticket.ts';
 import { assertTransition, isTicketStatus, type TicketStatus } from './status.ts';
 
 export interface LedgerTicket {
@@ -17,6 +18,10 @@ export interface LedgerTicket {
   status: TicketStatus;
   /** UTC time of the last change. */
   updatedAt: string;
+  /** Why the ticket last moved, when the mover said. */
+  reason?: string;
+  /** While `QUOTA_PAUSED`: when the usage limit resets, if the provider said. */
+  resetAt?: string;
 }
 
 export interface Ledger {
@@ -103,15 +108,22 @@ export function addTicket(ledger: Ledger, ticket: NewTicket, now: string): Ledge
  * Moves a ticket to `to`, if the transition table allows it. A ticket that
  * already has status `to` is left alone: that is a repeated step, not a move.
  */
-export function moveTicket(ledger: Ledger, id: string, to: TicketStatus, now: string): Ledger {
+export function moveTicket(ledger: Ledger, id: string, to: TicketStatus, now: string, note: StatusNote = {}): Ledger {
   const ticket = findTicket(ledger, id);
   if (!ticket) throw new LedgerError(`no ticket ${id}`);
   if (ticket.status === to) return ledger;
   assertTransition(ticket.status, to);
-  return {
-    ...ledger,
-    tickets: ledger.tickets.map((item) => (item.id === id ? { ...item, status: to, updatedAt: now } : item)),
+  // The reason and reset time belong to the last move only.
+  const moved: LedgerTicket = {
+    id: ticket.id,
+    server: ticket.server,
+    failure: ticket.failure,
+    status: to,
+    updatedAt: now,
+    ...(note.reason === undefined ? {} : { reason: note.reason }),
+    ...(to === 'QUOTA_PAUSED' && note.resetAt !== undefined ? { resetAt: note.resetAt } : {}),
   };
+  return { ...ledger, tickets: ledger.tickets.map((item) => (item.id === id ? moved : item)) };
 }
 
 /** Loads, changes and saves the ledger. Saves only when something changed. */

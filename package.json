@@ -15,6 +15,7 @@
     "check": "npm run lint && npm run typecheck && npm run coverage",
     "examine": "node src/bin/examine.ts",
     "verify-log": "node src/bin/verify-log.ts",
+    "ticket": "node src/bin/ticket.ts",
     "plug-test": "node test/plug/plug-test.ts"
   },
   "repository": {

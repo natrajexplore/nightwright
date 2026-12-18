@@ -134,6 +134,18 @@ describe('installRedirect', () => {
     expect(() => modules.http.request('ftp://api.example.com/file')).toThrow('refused a ftp: request');
   });
 
+  it("passes the caller's own abort signal to the real fetch, from init or from a Request, and none when there is none", async () => {
+    const { modules, fetchStub } = stubModules();
+    const fromInit = new AbortController().signal;
+    await modules.global.fetch('https://api.example.com/a', { signal: fromInit });
+    const request = new Request('https://api.example.com/b', { signal: new AbortController().signal });
+    await modules.global.fetch(request);
+    await modules.global.fetch('https://api.example.com/c');
+    expect(fetchStub.mock.calls[0]?.[1]?.signal).toBe(fromInit);
+    expect(fetchStub.mock.calls[1]?.[1]?.signal).toBe(request.signal);
+    expect(fetchStub.mock.calls[2]?.[1]?.signal).toBeNull();
+  });
+
   it('redirects fetch with the original host, and passes through data: URLs', async () => {
     const { modules, fetchStub, warn } = stubModules();
     const response = await modules.global.fetch('https://api.example.com/v1/items?q=1', { method: 'POST', body: 'x' });

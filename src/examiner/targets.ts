@@ -5,6 +5,7 @@
  */
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TARGET_DIR_ENV } from '../config/config.ts';
 
 export interface ExamTarget {
   name: string;
@@ -19,7 +20,7 @@ export interface ExamTarget {
 }
 
 /** Where the target fork (servers-archived) is checked out and built. */
-export const FORK_DIR_ENV = 'NW_FORK_DIR';
+export const FORK_DIR_ENV = TARGET_DIR_ENV;
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const FIXTURE_HOST = 'api.fixture.test';
@@ -48,6 +49,11 @@ function slack(forkDir: string): ExamTarget {
 
 export const FIXTURE_NAMES = ['fixture-healthy', 'fixture-hang', 'fixture-leaky'] as const;
 export const PATIENT_NAMES = ['slack'] as const;
+
+/** A patient from the target fork, built in `checkoutDir`: the fork itself or a ticket's worktree. */
+export function patientTarget(name: string, checkoutDir: string): ExamTarget | undefined {
+  return name === 'slack' ? slack(checkoutDir) : undefined;
+}
 
 export type TargetLookup = { ok: true; target: ExamTarget } | { ok: false; error: string };
 

@@ -6,9 +6,19 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentWorkflowCheckpoint } from '@future-agi/omega-core';
 import type { TicketSpec } from '../../src/ports/ticket.ts';
-import { WORKER_CONNECTION_LOST } from '../../src/ticket/steps.ts';
-import { MAX_REPAIR_ATTEMPTS, defineTicketWorkflow, resumeTicket, runTicket, STEP_IDS } from '../../src/ticket/workflow.ts';
-import { FakeWorld, PROOF_FILE, type FakeScript } from '../fakes/ticket-ports.ts';
+import { CONNECTION_RETRY_DELAYS_MS, MAX_QUOTA_PAUSES, QUOTA_DEFAULT_WAIT_MS } from '../../src/ticket/worker-run.ts';
+import {
+  MAX_REPAIR_ATTEMPTS,
+  STOP_AFTER_STEP_IDS,
+  defineTicketWorkflow,
+  resumeTicket,
+  runTicket,
+  STEP_IDS,
+} from '../../src/ticket/workflow.ts';
+import { FakeWorld, PROOF_FILE, SERVER_FILE, type FakeScript } from '../fakes/ticket-ports.ts';
+
+const LOST = { outcome: 'CONNECTION_LOST', exitCode: 75 } as const;
+const LIMIT = { outcome: 'QUOTA_PAUSED', exitCode: 1, resetAt: '2026-12-18T10:30:00.000Z' } as const;
 
 const SLACK: TicketSpec = { id: 'slack-hang', server: 'slack', failure: 'every call hangs forever', probe: 'upstream_hang' };
 
@@ -31,7 +41,7 @@ describe('ticket workflow graph', () => {
 describe('ticket workflow final statuses', () => {
   it('REPAIRED: proof holds, repair passes every check, gate green, Skeptic accepts', async () => {
     const { world, result } = await run();
-    expect(result).toEqual({ ok: true, status: 'REPAIRED', reason: 'Skeptic accepted: timeout is bounded and tested', attempts: 1 });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIRED', reason: 'Skeptic accepted: timeout is bounded and tested', attempts: 1 });
     expect(world.status(SLACK.id)).toBe('REPAIRED');
     expect(world.remote.get('slack')).toBe(world.accepted.get('slack'));
     expect(world.pullRequests.get('slack')).toBe(1);
@@ -46,11 +56,15 @@ describe('ticket workflow final statuses', () => {
   });
 
   it.each<[string, FakeScript, string]>([
-    ['the Prover fails', { proverExit: 1 }, 'Prover exited 1'],
+    ['the Prover fails', { proverExit: 1 }, 'Prover ended FAILED (exit 1)'],
+    ['the Prover times out', { proverExit: 143 }, 'Prover ended TIMED_OUT (exit 143)'],
     ['the Prover writes no file', { proofFiles: [] }, 'the Prover changed no file'],
-    ['the Prover touches the server', { proofFiles: [PROOF_FILE, 'src/index.ts'] }, 'not tests: src/index.ts'],
+    ['the Prover touches the server', { proofFiles: [PROOF_FILE, SERVER_FILE] }, `not tests in src/slack/test/: ${SERVER_FILE}`],
+    ['the Prover writes a test outside its folder', { proofFiles: ['src/slack/hang.test.mjs'] }, 'src/slack/hang.test.mjs'],
+    ['the Prover writes a test of another server', { proofFiles: ['src/github/test/x.test.mjs'] }, 'src/github/test/x.test.mjs'],
+    ['the test breaks the build', { proofBreaksBuild: true }, 'does not build with the regression test'],
     ['the test passes on the original server', { proofPassesOnOriginal: true }, 'passes on the original server'],
-    ['the probe passes on the original server', { symptomPassesOnOriginal: true }, 'probe upstream_hang does not fail'],
+    ['the probe passes on the original server', { symptomPassesOnOriginal: true }, 'probe upstream_hang does not fail on the original server (PASS: fine)'],
   ])('NO_PROOF when %s', async (_name, script, reason) => {
     const { world, result } = await run(script);
     expect(result).toMatchObject({ ok: true, status: 'NO_PROOF' });
@@ -61,7 +75,8 @@ describe('ticket workflow final statuses', () => {
   });
 
   it.each<[string, FakeScript, string]>([
-    ['the Surgeon fails', { surgeonExits: [1] }, 'Surgeon exited 1'],
+    ['the Surgeon fails', { surgeonExits: [1] }, 'Surgeon ended FAILED (exit 1)'],
+    ['the Surgeon hangs', { surgeonExits: [143] }, 'Surgeon ended TIMED_OUT (exit 143)'],
     ['the build fails', { buildFails: true }, 'the build or the tests fail'],
     ['the repair does not fix it', { fixes: [false] }, 'the regression test still fails; probe upstream_hang still fails'],
     ['a probe that passed now fails', { breaksHandshake: true }, 'probes that passed before now fail: handshake'],
@@ -114,11 +129,42 @@ describe('ticket workflow repair loop', () => {
 });
 
 describe('ticket workflow faults and resume', () => {
-  it('a lost provider connection stops the run with no final status, still RUNNING', async () => {
-    const { world, result } = await run({ surgeonExits: [WORKER_CONNECTION_LOST] });
+  it('a lost connection is retried with backoff, and the ticket carries on', async () => {
+    const { world, result } = await run({ repairFaults: [LOST, LOST] });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIRED' });
+    expect(world.sleeps).toEqual(CONNECTION_RETRY_DELAYS_MS.slice(0, 2));
+    expect(world.count('worker.repair')).toBe(3);
+  });
+
+  it('a lost connection that outlasts its retries stops the run, DEFERRED, with no final status', async () => {
+    const faults = Array.from({ length: CONNECTION_RETRY_DELAYS_MS.length + 1 }, () => LOST);
+    const { world, result } = await run({ repairFaults: faults });
     expect(result.ok).toBe(false);
-    expect(!result.ok && result.error).toContain('lost its provider connection');
-    expect(world.status(SLACK.id)).toBe('RUNNING');
+    expect(!result.ok && result.error).toContain('Surgeon: provider connection lost, 3 retries used; the ticket is DEFERRED');
+    expect(world.status(SLACK.id)).toBe('DEFERRED');
+    expect(world.sleeps).toEqual([...CONNECTION_RETRY_DELAYS_MS]);
+  });
+
+  it('a usage limit pauses the ticket until the reset time, then the same worker runs again', async () => {
+    const { world, result } = await run({ proveFaults: [LIMIT] });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIRED' });
+    expect(world.moves.map((move) => move.to)).toEqual(['RUNNING', 'QUOTA_PAUSED', 'RUNNING', 'REPAIRED']);
+    expect(world.moves[1]).toMatchObject({ to: 'QUOTA_PAUSED', resetAt: LIMIT.resetAt });
+    // FAKE_NOW is 09:00, the limit resets at 10:30.
+    expect(world.sleeps).toEqual([90 * 60_000]);
+    expect(world.count('worker.prove')).toBe(2);
+  });
+
+  it('a usage limit with no reset time waits the default, and one that never lifts defers the ticket', async () => {
+    const noReset = { outcome: 'QUOTA_PAUSED', exitCode: 1 } as const;
+    const once = await run({ repairFaults: [noReset] });
+    expect(once.result).toMatchObject({ ok: true, status: 'REPAIRED' });
+    expect(once.world.sleeps).toEqual([QUOTA_DEFAULT_WAIT_MS]);
+
+    const always = await run({ repairFaults: Array.from({ length: MAX_QUOTA_PAUSES + 1 }, () => noReset) });
+    expect(always.result.ok).toBe(false);
+    expect(always.world.status(SLACK.id)).toBe('DEFERRED');
+    expect(always.world.sleeps).toHaveLength(MAX_QUOTA_PAUSES);
   });
 
   it('resumes a failed run from its saved checkpoint and re-runs only the step in flight', async () => {
@@ -136,6 +182,38 @@ describe('ticket workflow faults and resume', () => {
     expect(world.count('worker.repair')).toBe(1);
     expect(world.count('git.push')).toBe(2);
     expect(world.pullRequests.size).toBe(1);
+  });
+
+  it('stops after verify_repair when asked: the repair is VERIFIED, nothing is pushed, the ticket stays RUNNING', async () => {
+    const world = new FakeWorld(SLACK);
+    const { workflow } = defineTicketWorkflow(world, { stopAfter: 'verify_repair' });
+    expect(workflow.nodes.map((node) => node.id)).toEqual([...STOP_AFTER_STEP_IDS]);
+    const result = await runTicket(SLACK, world, { stopAfter: 'verify_repair' });
+    expect(result).toMatchObject({ ok: true, status: 'VERIFIED', reason: 'stopped after verify_repair', attempts: 1 });
+    if (!result.ok) throw new Error('unreachable');
+    expect(result.carry.proofCommit).toBe('c1');
+    expect(result.carry.repairCommit).toBe('c2');
+    expect(result.carry.probesBefore?.['upstream_hang']?.status).toBe('FAIL');
+    expect(result.carry.probesAfter?.['upstream_hang']?.status).toBe('PASS');
+    expect(world.count('git.push')).toBe(0);
+    expect(world.status(SLACK.id)).toBe('RUNNING');
+  });
+
+  it('a run that stops after verify_repair still records a final status reached before it', async () => {
+    const world = new FakeWorld(SLACK, { fixes: [false] });
+    const result = await runTicket(SLACK, world, { stopAfter: 'verify_repair' });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIR_FAILED' });
+    expect(world.status(SLACK.id)).toBe('REPAIR_FAILED');
+  });
+
+  it('gives the Surgeon the symptom, its paths, the proof and the probes from before', async () => {
+    const { world } = await run();
+    expect(world.repairRequests[0]).toMatchObject({
+      allowedPaths: ['src/slack/'],
+      proofFiles: [PROOF_FILE],
+      symptom: { probe: 'upstream_hang', summary: 'broken', recordingPath: '/runs/slack-hang/probes-before/upstream_hang.json' },
+      probesBefore: { handshake: { status: 'PASS' }, upstream_hang: { status: 'FAIL' } },
+    });
   });
 
   it('refuses a malformed ticket before running anything', async () => {

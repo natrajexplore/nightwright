@@ -91,6 +91,7 @@ export class FixtureWorld {
     const world = this.world;
     return {
       ledger: this.wrap('ledger', ledger),
+      clock: world.clock,
       git: this.wrap('git', world.git),
       forge: this.wrap('forge', world.forge),
       gate: this.wrap('gate', world.gate),
@@ -107,9 +108,9 @@ export class FixtureWorld {
       } satisfies TicketPorts['worker']),
       checks: this.wrap('checks', {
         ...world.checks,
-        runProbes: async (worktree, server) => {
+        runProbes: async (worktree, ticket, label) => {
           await this.probeServer();
-          return world.checks.runProbes(worktree, server);
+          return world.checks.runProbes(worktree, ticket, label);
         },
       } satisfies TicketPorts['checks']),
     };

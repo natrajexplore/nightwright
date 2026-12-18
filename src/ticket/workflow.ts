@@ -60,29 +60,37 @@ type StepRun = (input: JsonObject) => Promise<Carry> | Carry;
 /** Steps whose input is every step's latest result, not just the last edge's. */
 const READS_ALL_NODES: ReadonlySet<StepId> = new Set<StepId>(['repair']);
 
-function runRepair(input: JsonObject, ports: TicketPorts): Promise<Carry> {
+function runRepair(input: JsonObject, ports: TicketPorts, options: steps.StepOptions): Promise<Carry> {
   const verified = carryFrom(input, 'verify_proof');
   if (verified === undefined) throw new Error('repair ran before verify_proof');
   const earlier = carryFrom(input, 'repair');
   const judged = carryFrom(input, 'judge');
   const previous = { ...(earlier === undefined ? {} : { repair: earlier }), ...(judged === undefined ? {} : { judge: judged }) };
-  return steps.repair(verified, previous, ports);
+  return steps.repair(verified, previous, ports, options);
 }
 
-function stepRuns(ports: TicketPorts): Record<StepId, StepRun> {
+/** In a run that stops early, `finish` records a final status only for a ticket that has one. */
+function stopOrFinish(carry: Carry, ports: TicketPorts, stopAfter: StopAfter): Promise<Carry> {
+  if (carry.outcome !== undefined) return steps.finish(carry, ports);
+  return Promise.resolve({ ...carry, stoppedAfter: stopAfter });
+}
+
+function stepRuns(ports: TicketPorts, definition: TicketWorkflowOptions): Record<StepId, StepRun> {
   const on = (step: (carry: Carry, ports: TicketPorts) => Promise<Carry>): StepRun => (input) => step(carryOf(input), ports);
+  const options = definition.steps ?? {};
+  const { stopAfter } = definition;
   return {
     open_ticket: (input) => steps.openTicket(parseTicketSpec(input), ports),
     prepare_worktree: on(steps.prepareWorktree),
-    prove: on(steps.prove),
+    prove: (input) => steps.prove(carryOf(input), ports, options),
     verify_proof: on(steps.verifyProof),
-    repair: (input) => runRepair(input, ports),
+    repair: (input) => runRepair(input, ports, options),
     verify_repair: on(steps.verifyRepair),
     push: on(steps.push),
     wait_for_gate: on(steps.waitForGate),
     skeptic: on(steps.skeptic),
     judge: (input) => steps.judge(carryOf(input)),
-    finish: on(steps.finish),
+    finish: stopAfter === undefined ? on(steps.finish) : (input) => stopOrFinish(carryOf(input), ports, stopAfter),
   };
 }
 
@@ -106,13 +114,20 @@ function onwardOrFinish(from: StepId, next: StepId): AgentWorkflowEdge[] {
   return [workflowEdge(from, next, { condition: UNDECIDED }), workflowEdge(from, 'finish', { condition: DECIDED })];
 }
 
-function ticketEdges(): AgentWorkflowEdge[] {
+/** The edges up to `verify_repair`, the same in a whole run and in one that stops there. */
+function proofEdges(): AgentWorkflowEdge[] {
   return [
     ...onwardOrFinish('open_ticket', 'prepare_worktree'),
-    workflowEdge('prepare_worktree', 'prove'),
+    ...onwardOrFinish('prepare_worktree', 'prove'),
     ...onwardOrFinish('prove', 'verify_proof'),
     ...onwardOrFinish('verify_proof', 'repair'),
     ...onwardOrFinish('repair', 'verify_repair'),
+  ];
+}
+
+function ticketEdges(): AgentWorkflowEdge[] {
+  return [
+    ...proofEdges(),
     ...onwardOrFinish('verify_repair', 'push'),
     workflowEdge('push', 'wait_for_gate'),
     workflowEdge('wait_for_gate', 'skeptic', { condition: { path: 'output.content.gate.green', equals: true } }),
@@ -128,23 +143,39 @@ function ticketEdges(): AgentWorkflowEdge[] {
   ];
 }
 
+/** The steps of a run that stops after `verify_repair`: no push, no gate, no Skeptic. */
+export const STOP_AFTER_STEP_IDS: readonly StepId[] = ['open_ticket', 'prepare_worktree', 'prove', 'verify_proof', 'repair', 'verify_repair', 'finish'];
+
+export type StopAfter = 'verify_repair';
+
+export interface TicketWorkflowOptions {
+  steps?: steps.StepOptions;
+  /**
+   * Stop once the repair is verified, before anything leaves the machine. A
+   * ticket that gets a final status before then still gets it in `finish`.
+   */
+  stopAfter?: StopAfter;
+}
+
 export interface TicketWorkflow {
   workflow: AgentWorkflow;
   tools: readonly ToolDefinition[];
 }
 
-export function defineTicketWorkflow(ports: TicketPorts): TicketWorkflow {
-  const runs = stepRuns(ports);
-  const tools = STEP_IDS.map((id) => stepTool(id, runs[id]));
+export function defineTicketWorkflow(ports: TicketPorts, options: TicketWorkflowOptions = {}): TicketWorkflow {
+  const runs = stepRuns(ports, options);
+  const ids = options.stopAfter === undefined ? STEP_IDS : STOP_AFTER_STEP_IDS;
+  const tools = ids.map((id) => stepTool(id, runs[id]));
   const stepList: OmegaWorkflowStep[] = tools.map((tool) =>
     toolStep(tool.name, tool, READS_ALL_NODES.has(tool.name as StepId) ? { inputFrom: 'nodes' } : {}),
   );
+  const local = options.stopAfter !== undefined;
   const defined = defineWorkflow({
-    id: 'nightwright-ticket',
-    name: 'Nightwright ticket',
+    id: local ? 'nightwright-ticket-local' : 'nightwright-ticket',
+    name: local ? 'Nightwright ticket, stopping after verify_repair' : 'Nightwright ticket',
     description: 'Prove, repair, gate and judge one ticket (SPEC section 5)',
     steps: stepList,
-    edges: ticketEdges(),
+    edges: local ? [...proofEdges(), workflowEdge('verify_repair', 'finish')] : ticketEdges(),
     entryNodeIds: ['open_ticket'],
     outputNodeId: 'finish',
   });
@@ -152,11 +183,13 @@ export function defineTicketWorkflow(ports: TicketPorts): TicketWorkflow {
 }
 
 export type TicketRunResult =
-  | { ok: true; status: FinalStatus; reason: string; attempts: number }
+  | { ok: true; status: FinalStatus; reason: string; attempts: number; carry: Carry }
+  /** A run with `stopAfter`: the repair is verified, and the ticket is still RUNNING. */
+  | { ok: true; status: 'VERIFIED'; reason: string; attempts: number; carry: Carry }
   /** The run stopped before a final status, such as on a lost provider connection. Resume it from `checkpoint`. */
   | { ok: false; error: string; checkpoint: AgentWorkflowCheckpoint | undefined };
 
-export interface TicketRunOptions {
+export interface TicketRunOptions extends TicketWorkflowOptions {
   /** Awaited for each checkpoint, so step N is saved before step N+1 starts (SPEC section 6). */
   onCheckpoint?: (checkpoint: AgentWorkflowCheckpoint) => Promise<void> | void;
   /** Awaited for each runner event: step started, finished and failed, and `workflow.checkpointed`. */
@@ -180,7 +213,10 @@ function resultOf(output: AgentWorkflowRunOutput): TicketRunResult {
   if (output.status === 'succeeded') {
     const carry = carryOf(output.output);
     if (carry.outcome !== undefined) {
-      return { ok: true, status: carry.outcome, reason: carry.reason ?? '', attempts: carry.attempt ?? 0 };
+      return { ok: true, status: carry.outcome, reason: carry.reason ?? '', attempts: carry.attempt ?? 0, carry };
+    }
+    if (carry.stoppedAfter !== undefined) {
+      return { ok: true, status: 'VERIFIED', reason: `stopped after ${carry.stoppedAfter}`, attempts: carry.attempt ?? 0, carry };
     }
   }
   const failed = output.steps.findLast((step) => step.status === 'failed');
@@ -194,7 +230,7 @@ function runInput(ticket: TicketSpec): { input: JsonObject; sessionId: string } 
 
 /** Runs one ticket's workflow to its final status. */
 export async function runTicket(ticket: TicketSpec, ports: TicketPorts, options: TicketRunOptions = {}): Promise<TicketRunResult> {
-  const { workflow, tools } = defineTicketWorkflow(ports);
+  const { workflow, tools } = defineTicketWorkflow(ports, options);
   const output = await createRunner(tools, options).run(workflow, runInput(parseTicketSpec(ticket)));
   return resultOf(output);
 }
@@ -206,7 +242,7 @@ export async function resumeTicket(
   checkpoint: AgentWorkflowCheckpoint,
   options: TicketRunOptions = {},
 ): Promise<TicketRunResult> {
-  const { workflow, tools } = defineTicketWorkflow(ports);
+  const { workflow, tools } = defineTicketWorkflow(ports, options);
   const output = await createRunner(tools, options).resume(workflow, runInput(parseTicketSpec(ticket)), { checkpoint });
   return resultOf(output);
 }

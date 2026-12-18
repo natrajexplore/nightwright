@@ -4,7 +4,9 @@
  * in-memory fakes. Each method that changes something must be safe to call
  * twice, because the step in flight at a crash runs again (SPEC section 6).
  */
+import type { VerdictStatus } from '../examiner/types.ts';
 import type { TicketStatus } from '../ticket/status.ts';
+import type { TirionOutcome } from './tirion.ts';
 
 /** One ticket: one server plus one kind of failure, found by one probe. */
 export interface TicketSpec {
@@ -18,9 +20,22 @@ export interface TicketSpec {
   refusal?: string;
 }
 
+/** Why a ticket moved, for the ledger and the log. */
+export interface StatusNote {
+  reason?: string;
+  /** For `QUOTA_PAUSED`: when the usage limit resets, ISO 8601 UTC, if the provider said. */
+  resetAt?: string;
+}
+
 /** The ticket ledger. Moving a ticket to the status it already has is a no-op. */
 export interface TicketLedgerPort {
-  move(ticketId: string, to: TicketStatus): Promise<void>;
+  move(ticketId: string, to: TicketStatus, note?: StatusNote): Promise<void>;
+}
+
+/** Time, so waits for a usage limit or a retry are instant in tests. */
+export interface ClockPort {
+  now(): Date;
+  sleep(ms: number): Promise<void>;
 }
 
 export interface Worktree {
@@ -66,32 +81,72 @@ export interface GatePort {
   waitForGate(pr: number, commit: string): Promise<GateVerdict>;
 }
 
+/** The symptom as the Examiner recorded it on the original server. */
+export interface SymptomEvidence {
+  probe: string;
+  /** The probe's verdict summary on the original server. */
+  summary: string;
+  /** The saved recording of the probe, as the checks port wrote it. */
+  recordingPath: string;
+}
+
 export interface WorkerRequest {
   ticket: TicketSpec;
   worktree: string;
+  symptom: SymptomEvidence;
+  /** Repository paths the worker may change: a file, or a folder ending in `/`. */
+  allowedPaths: string[];
 }
 
 export interface RepairRequest extends WorkerRequest {
   /** 1 or 2. */
   attempt: number;
+  /** The regression test files. The Surgeon may not change them. */
+  proofFiles: string[];
+  /** Every probe on the original server: those that passed must still pass. */
+  probesBefore: ProbeVerdicts;
   /** Why the last attempt was turned down: the gate's issues or the Skeptic's reason. */
   feedback?: string;
 }
 
-/** The coding worker (Tirion, headless). Only its exit code is a fact. */
-export interface CodingWorkerPort {
-  prove(request: WorkerRequest): Promise<{ exitCode: number }>;
-  repair(request: RepairRequest): Promise<{ exitCode: number }>;
+/** How one worker run ended. Code decides it from the exit code and Tirion's diagnostics. */
+export interface WorkerRun {
+  outcome: TirionOutcome;
+  /** Null when the worker never ran. */
+  exitCode: number | null;
+  /** For `QUOTA_PAUSED`: when the limit resets, if the provider said. */
+  resetAt?: string;
 }
+
+/** The coding worker (Tirion, headless). Only how it ended is a fact. */
+export interface CodingWorkerPort {
+  prove(request: WorkerRequest): Promise<WorkerRun>;
+  repair(request: RepairRequest): Promise<WorkerRun>;
+}
+
+export interface ProbeResult {
+  status: VerdictStatus;
+  summary: string;
+}
+
+/** Every probe's verdict, by probe name. */
+export type ProbeVerdicts = Record<string, ProbeResult>;
 
 /** Facts about the worktree, checked by code. */
 export interface ChecksPort {
-  /** Whether every one of `files` runs and passes. */
-  runTests(worktree: string, files: readonly string[]): Promise<boolean>;
-  /** Every probe's verdict on the server in the worktree: `true` when it passes. */
-  runProbes(worktree: string, server: string): Promise<Record<string, boolean>>;
+  /** Whether the server builds. */
+  build(worktree: string, server: string): Promise<boolean>;
+  /** Whether every one of `files` runs and passes, on the server as last built. */
+  runTests(worktree: string, server: string, files: readonly string[]): Promise<boolean>;
+  /**
+   * Builds the server and runs every probe on it, behind the fake upstream.
+   * The recordings are saved as the ticket's `label` set, such as `before`.
+   */
+  runProbes(worktree: string, ticket: TicketSpec, label: string): Promise<ProbeVerdicts>;
+  /** Where `runProbes` saved the recording of `probe` in its `label` set. */
+  recordingPath(ticket: TicketSpec, label: string, probe: string): string;
   /** Whether the server builds and all its tests pass. */
-  buildAndTest(worktree: string): Promise<boolean>;
+  buildAndTest(worktree: string, server: string): Promise<boolean>;
   sha256(worktree: string, file: string): Promise<string>;
 }
 
@@ -111,6 +166,7 @@ export interface SkepticPort {
 
 export interface TicketPorts {
   ledger: TicketLedgerPort;
+  clock: ClockPort;
   git: GitPort;
   forge: ForgePort;
   gate: GatePort;

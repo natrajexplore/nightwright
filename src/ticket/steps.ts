@@ -5,23 +5,24 @@
  * Every fact here comes from code (exit codes, tests, probes, hashes, gate),
  * never from a model; the only judgement is the Skeptic's.
  */
-import type { TicketPorts, TicketSpec } from '../ports/ticket.ts';
+import type { ProbeVerdicts, RepairRequest, TicketPorts, TicketSpec, WorkerRequest } from '../ports/ticket.ts';
 import { need, type Carry } from './carry.ts';
+import { proofFilesProblem, proverPaths, repairFilesProblem, surgeonPaths } from './paths.ts';
+import { describeRun, runWorker, type WorkerRunOptions } from './worker-run.ts';
 
-/** The coding worker's exit code for "provider connection lost": retry later, not a verdict (SPEC section 7). */
-export const WORKER_CONNECTION_LOST = 75;
+export { isTestFile } from './paths.ts';
 
-export class WorkerFaultError extends Error {
-  readonly exitCode: number;
-  constructor(role: string, exitCode: number) {
-    super(`${role} lost its provider connection (exit ${String(exitCode)}); the ticket is to be retried`);
-    this.name = 'WorkerFaultError';
-    this.exitCode = exitCode;
-  }
+/** The label of the probe recordings made on the original server. */
+export const BEFORE = 'before';
+
+/** The label of the probe recordings made after repair attempt `attempt`. */
+export function afterLabel(attempt: number): string {
+  return `after-${String(attempt)}`;
 }
 
-function assertNoFault(role: string, exitCode: number): void {
-  if (exitCode === WORKER_CONNECTION_LOST) throw new WorkerFaultError(role, exitCode);
+/** Settings of the steps themselves, such as the worker's retry delays. */
+export interface StepOptions {
+  worker?: WorkerRunOptions;
 }
 
 /** A refused ticket goes straight to `finish`; any other is now RUNNING. */
@@ -31,29 +32,45 @@ export async function openTicket(ticket: TicketSpec, ports: TicketPorts): Promis
   return { ticket };
 }
 
+function passing(probes: ProbeVerdicts): string[] {
+  return Object.keys(probes)
+    .filter((name) => probes[name]?.status === 'PASS')
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * A fresh worktree at the start commit, and the recording from before: every
+ * probe on the original server. A symptom the probes do not show is no ticket.
+ */
 export async function prepareWorktree(carry: Carry, ports: TicketPorts): Promise<Carry> {
-  const worktree = await ports.git.prepareWorktree(carry.ticket);
-  return { ...carry, worktree: worktree.path, startCommit: worktree.startCommit };
+  const { ticket } = carry;
+  const worktree = await ports.git.prepareWorktree(ticket);
+  const probes = await ports.checks.runProbes(worktree.path, ticket, BEFORE);
+  const prepared: Carry = {
+    ...carry,
+    worktree: worktree.path,
+    startCommit: worktree.startCommit,
+    probesBefore: probes,
+    baselineProbes: passing(probes),
+  };
+  const symptom = probes[ticket.probe];
+  if (symptom?.status !== 'FAIL') {
+    const seen = symptom === undefined ? 'it did not run' : `${symptom.status}: ${symptom.summary}`;
+    return { ...prepared, outcome: 'NO_PROOF', reason: `probe ${ticket.probe} does not fail on the original server (${seen})` };
+  }
+  const recordingPath = ports.checks.recordingPath(ticket, BEFORE, ticket.probe);
+  return { ...prepared, symptom: { probe: ticket.probe, summary: symptom.summary, recordingPath } };
 }
 
 /** The Prover writes a failing regression test, starting from the start commit. */
-export async function prove(carry: Carry, ports: TicketPorts): Promise<Carry> {
+export async function prove(carry: Carry, ports: TicketPorts, options: StepOptions = {}): Promise<Carry> {
   const worktree = need(carry, 'worktree');
+  const { ticket } = carry;
   await ports.git.resetTo(worktree, need(carry, 'startCommit'));
-  const { exitCode } = await ports.worker.prove({ ticket: carry.ticket, worktree });
-  assertNoFault('Prover', exitCode);
-  if (exitCode !== 0) return { ...carry, outcome: 'NO_PROOF', reason: `Prover exited ${String(exitCode)}` };
+  const request: WorkerRequest = { ticket, worktree, symptom: need(carry, 'symptom'), allowedPaths: proverPaths(ticket.server) };
+  const run = await runWorker('Prover', ticket, ports, () => ports.worker.prove(request), options.worker);
+  if (run.outcome !== 'DONE') return { ...carry, outcome: 'NO_PROOF', reason: describeRun('Prover', run) };
   return carry;
-}
-
-export function isTestFile(file: string): boolean {
-  return /(^|\/)(test|tests|__tests__)\//.test(file) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(file);
-}
-
-function proofFilesProblem(files: readonly string[]): string | undefined {
-  if (files.length === 0) return 'the Prover changed no file';
-  const other = files.filter((file) => !isTestFile(file));
-  return other.length > 0 ? `the Prover changed files that are not tests: ${other.join(', ')}` : undefined;
 }
 
 async function hashAll(ports: TicketPorts, worktree: string, files: readonly string[]): Promise<Record<string, string>> {
@@ -62,25 +79,24 @@ async function hashAll(ports: TicketPorts, worktree: string, files: readonly str
   return hashes;
 }
 
-function passing(probes: Record<string, boolean>): string[] {
-  return Object.keys(probes)
-    .filter((name) => probes[name] === true)
-    .sort((a, b) => a.localeCompare(b));
-}
-
-/** Proof check 1, first half: the test fails on the original server, as does the symptom's probe. */
+/**
+ * Proof check 1, first half: the Prover changed test files only, the server
+ * still builds with them, and the regression test fails on the original
+ * server. The symptom's probe failed on it in `prepare_worktree`, and the
+ * server's code is unchanged since. Fixes the proof files' SHA-256 (check 5).
+ */
 export async function verifyProof(carry: Carry, ports: TicketPorts): Promise<Carry> {
   const worktree = need(carry, 'worktree');
-  const proofCommit = await ports.git.commitAll(worktree, `Regression test: ${carry.ticket.server}: ${carry.ticket.failure}`);
+  const { ticket } = carry;
+  const proofCommit = await ports.git.commitAll(worktree, `Regression test: ${ticket.server}: ${ticket.failure}`);
   const files = await ports.git.changedFiles(worktree, need(carry, 'startCommit'), proofCommit);
   const noProof = (reason: string): Carry => ({ ...carry, proofCommit, outcome: 'NO_PROOF', reason });
-  const filesProblem = proofFilesProblem(files);
+  const filesProblem = proofFilesProblem(ticket.server, files);
   if (filesProblem !== undefined) return noProof(filesProblem);
-  if (await ports.checks.runTests(worktree, files)) return noProof('the regression test passes on the original server');
-  const probes = await ports.checks.runProbes(worktree, carry.ticket.server);
-  if (probes[carry.ticket.probe] !== false) return noProof(`probe ${carry.ticket.probe} does not fail on the original server`);
+  if (!(await ports.checks.build(worktree, ticket.server))) return noProof('the server does not build with the regression test');
+  if (await ports.checks.runTests(worktree, ticket.server, files)) return noProof('the regression test passes on the original server');
   const proofHashes = await hashAll(ports, worktree, files);
-  return { ...carry, proofCommit, proofFiles: files, proofHashes, baselineProbes: passing(probes) };
+  return { ...carry, proofCommit, proofFiles: files, proofHashes };
 }
 
 /**
@@ -88,43 +104,80 @@ export async function verifyProof(carry: Carry, ports: TicketPorts): Promise<Car
  * is every step's latest result: `verify_proof` for the facts, and on a second
  * pass `judge` for why the first attempt was turned down.
  */
-export async function repair(verified: Carry, previous: { repair?: Carry; judge?: Carry }, ports: TicketPorts): Promise<Carry> {
+export async function repair(
+  verified: Carry,
+  previous: { repair?: Carry; judge?: Carry },
+  ports: TicketPorts,
+  options: StepOptions = {},
+): Promise<Carry> {
   const worktree = need(verified, 'worktree');
+  const { ticket } = verified;
   const attempt = (previous.repair?.attempt ?? 0) + 1;
   const feedback = previous.judge?.feedback;
   const carry: Carry = feedback === undefined ? { ...verified, attempt } : { ...verified, attempt, feedback };
   await ports.git.resetTo(worktree, need(verified, 'proofCommit'));
-  const request = { ticket: carry.ticket, worktree, attempt, ...(feedback === undefined ? {} : { feedback }) };
-  const { exitCode } = await ports.worker.repair(request);
-  assertNoFault('Surgeon', exitCode);
-  if (exitCode !== 0) return { ...carry, outcome: 'REPAIR_FAILED', reason: `Surgeon exited ${String(exitCode)}` };
+  const request: RepairRequest = {
+    ticket,
+    worktree,
+    symptom: need(verified, 'symptom'),
+    allowedPaths: surgeonPaths(ticket.server),
+    attempt,
+    proofFiles: need(verified, 'proofFiles'),
+    probesBefore: need(verified, 'probesBefore'),
+    ...(feedback === undefined ? {} : { feedback }),
+  };
+  const run = await runWorker('Surgeon', ticket, ports, () => ports.worker.repair(request), options.worker);
+  if (run.outcome !== 'DONE') return { ...carry, outcome: 'REPAIR_FAILED', reason: describeRun('Surgeon', run) };
   return carry;
 }
 
-async function repairProblems(carry: Carry, ports: TicketPorts): Promise<string[]> {
-  const worktree = need(carry, 'worktree');
+/** Proof check 5: the proof files hash as they did when the Prover finished. */
+async function changedProof(carry: Carry, ports: TicketPorts): Promise<string[]> {
   const files = need(carry, 'proofFiles');
-  const problems: string[] = [];
-  if (!(await ports.checks.buildAndTest(worktree))) problems.push('the build or the tests fail');
-  if (!(await ports.checks.runTests(worktree, files))) problems.push('the regression test still fails');
-  const probes = await ports.checks.runProbes(worktree, carry.ticket.server);
-  if (probes[carry.ticket.probe] !== true) problems.push(`probe ${carry.ticket.probe} still fails`);
-  const lost = need(carry, 'baselineProbes').filter((name) => probes[name] !== true);
-  if (lost.length > 0) problems.push(`probes that passed before now fail: ${lost.join(', ')}`);
-  const hashes = await hashAll(ports, worktree, files);
+  const hashes = await hashAll(ports, need(carry, 'worktree'), files);
   const proofHashes = need(carry, 'proofHashes');
-  const touched = files.filter((file) => hashes[file] !== proofHashes[file]);
-  if (touched.length > 0) problems.push(`the Surgeon changed the proof: ${touched.join(', ')}`);
+  return files.filter((file) => hashes[file] !== proofHashes[file]);
+}
+
+/** Proof checks 2 and 3: the replayed probes against the recording from before. */
+export function probeProblems(carry: Carry, after: ProbeVerdicts): string[] {
+  const problems: string[] = [];
+  const probe = carry.ticket.probe;
+  if (after[probe]?.status !== 'PASS') problems.push(`probe ${probe} still fails`);
+  const lost = need(carry, 'baselineProbes').filter((name) => after[name]?.status !== 'PASS');
+  if (lost.length > 0) problems.push(`probes that passed before now fail: ${lost.join(', ')}`);
   return problems;
 }
 
-/** Proof checks 1 to 5, on the repaired worktree. */
+async function repairProblems(carry: Carry, ports: TicketPorts): Promise<{ problems: string[]; probes: ProbeVerdicts }> {
+  const worktree = need(carry, 'worktree');
+  const { ticket } = carry;
+  const problems: string[] = [];
+  const touched = await changedProof(carry, ports);
+  if (touched.length > 0) problems.push(`the Surgeon changed the proof: ${touched.join(', ')}`);
+  if (!(await ports.checks.buildAndTest(worktree, ticket.server))) problems.push('the build or the tests fail');
+  if (!(await ports.checks.runTests(worktree, ticket.server, need(carry, 'proofFiles')))) problems.push('the regression test still fails');
+  const probes = await ports.checks.runProbes(worktree, ticket, afterLabel(need(carry, 'attempt')));
+  return { problems: [...problems, ...probeProblems(carry, probes)], probes };
+}
+
+/**
+ * Proof checks 1 to 5 on the repaired worktree: the Surgeon kept to its paths
+ * and left the proof alone, the build and every test pass, the regression
+ * test passes, and every probe, replayed, passes where it passed before, and
+ * the symptom's probe now passes too.
+ */
 export async function verifyRepair(carry: Carry, ports: TicketPorts): Promise<Carry> {
   const worktree = need(carry, 'worktree');
-  const repairCommit = await ports.git.commitAll(worktree, `Repair ${carry.ticket.server}: ${carry.ticket.failure}`);
-  const problems = await repairProblems(carry, ports);
-  if (problems.length > 0) return { ...carry, repairCommit, outcome: 'REPAIR_FAILED', reason: problems.join('; ') };
-  return { ...carry, repairCommit };
+  const { ticket } = carry;
+  const repairCommit = await ports.git.commitAll(worktree, `Repair ${ticket.server}: ${ticket.failure}`);
+  const files = await ports.git.changedFiles(worktree, need(carry, 'proofCommit'), repairCommit);
+  const filesProblem = repairFilesProblem(ticket.server, files, need(carry, 'proofFiles'));
+  if (filesProblem !== undefined) return { ...carry, repairCommit, outcome: 'REPAIR_FAILED', reason: filesProblem };
+  const { problems, probes } = await repairProblems(carry, ports);
+  const checked: Carry = { ...carry, repairCommit, probesAfter: probes };
+  if (problems.length > 0) return { ...checked, outcome: 'REPAIR_FAILED', reason: problems.join('; ') };
+  return checked;
 }
 
 export async function push(carry: Carry, ports: TicketPorts): Promise<Carry> {
@@ -147,6 +200,8 @@ export async function skeptic(carry: Carry, ports: TicketPorts): Promise<Carry> 
     proofHashes: carry.proofHashes,
     baselineProbes: carry.baselineProbes,
     symptomProbe: carry.ticket.probe,
+    probesBefore: carry.probesBefore,
+    probesAfter: carry.probesAfter,
     gate: carry.gate,
   });
   const verdict = await ports.skeptic.review({ ticket: carry.ticket, diff, evidence });

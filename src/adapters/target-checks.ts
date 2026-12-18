@@ -1,0 +1,127 @@
+/**
+ * The checks port on a server of the target fork: build it with its own
+ * build script, run its tests with `node --test`, replay every probe with the
+ * Examiner, hash files. Facts only, from exit codes and probe verdicts.
+ *
+ * The tests run like the server under examination: behind the preload and
+ * the local fake upstream, with marked fake tokens and nothing else from this
+ * process's environment, so a test can neither reach the real internet nor
+ * see a real token.
+ */
+import { randomBytes } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import { writeFileAtomic } from '../evidence/atomic-write.ts';
+import type { Redactor } from '../evidence/redact.ts';
+import type { Examination } from '../examiner/examine.ts';
+import { serverEnv } from '../examiner/examine.ts';
+import { saveExamination } from '../examiner/report.ts';
+import { patientTarget, type ExamTarget } from '../examiner/targets.ts';
+import { SESSION_PROBES } from '../examiner/types.ts';
+import type { CommandPort, CommandResult } from '../ports/command.ts';
+import type { ChecksPort, ProbeVerdicts, TicketSpec } from '../ports/ticket.ts';
+import type { FakeUpstream } from '../upstream/fake-upstream.ts';
+import { sha256File } from './git-clone.ts';
+import { serverDir } from '../ticket/paths.ts';
+
+export const BUILD_TIMEOUT_MS = 300_000;
+export const TEST_TIMEOUT_MS = 600_000;
+/** One test may take this long before `node --test` fails it. */
+export const PER_TEST_TIMEOUT_MS = 120_000;
+const TEST_FILE = /\.(test|spec)\.[cm]?[jt]s$/;
+
+export interface TargetChecksOptions {
+  command: CommandPort;
+  /** `runs/<night>/`. Probe recordings go to `<ticket>/probes-<label>/`, command output to `checks/`. */
+  nightDir: string;
+  /** PATH and HOME for the build and the tests. */
+  env: Readonly<Record<string, string>>;
+  redactor: Redactor;
+  examine: (target: ExamTarget) => Promise<Examination>;
+  startUpstream: (hosts: readonly string[]) => Promise<FakeUpstream>;
+}
+
+function targetFor(server: string, worktree: string): ExamTarget {
+  const target = patientTarget(server, worktree);
+  if (target === undefined) throw new Error(`no examination target for server ${server}`);
+  return target;
+}
+
+async function findTests(dir: string, base: string): Promise<string[]> {
+  const found: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...(await findTests(path, base)));
+    else if (TEST_FILE.test(entry.name)) found.push(relative(base, path));
+  }
+  return found.sort((a, b) => a.localeCompare(b));
+}
+
+export function createTargetChecks(options: TargetChecksOptions): ChecksPort {
+  const probesDir = (ticket: TicketSpec, label: string): string => join(options.nightDir, ticket.id, `probes-${label}`);
+
+  const keep = async (name: string, result: CommandResult): Promise<void> => {
+    const head = `exit ${String(result.exitCode)}${result.timedOut ? ' (timed out)' : ''} after ${String(result.durationMs)} ms\n`;
+    await writeFileAtomic(join(options.nightDir, 'checks', `${name}.log`), options.redactor.text(`${head}\n${result.stdout}\n${result.stderr}`));
+  };
+
+  const build = async (worktree: string, server: string): Promise<boolean> => {
+    const cwd = join(worktree, serverDir(server));
+    const result = await options.command.run({ command: 'npm', args: ['run', 'build'], cwd, env: options.env, timeoutMs: BUILD_TIMEOUT_MS });
+    await keep(`${server}-build`, result);
+    return result.exitCode === 0;
+  };
+
+  /** `files` relative to the server's folder; `name` names the kept output. */
+  const runTestFiles = async (worktree: string, server: string, files: readonly string[], name: string): Promise<boolean> => {
+    if (files.length === 0) return true;
+    const target = targetFor(server, worktree);
+    const upstream = await options.startUpstream(target.upstreamHosts);
+    try {
+      const env = { ...options.env, ...serverEnv(target, upstream.url, randomBytes(12).toString('hex')) };
+      const args = ['--test', `--test-timeout=${String(PER_TEST_TIMEOUT_MS)}`, ...files];
+      const cwd = join(worktree, serverDir(server));
+      const result = await options.command.run({ command: process.execPath, args, cwd, env, timeoutMs: TEST_TIMEOUT_MS });
+      await keep(`${server}-${name}`, result);
+      return result.exitCode === 0;
+    } finally {
+      await upstream.close();
+    }
+  };
+
+  return {
+    build,
+
+    async runTests(worktree: string, server: string, files: readonly string[]): Promise<boolean> {
+      const dir = serverDir(server);
+      const outside = files.filter((file) => !file.startsWith(dir));
+      if (outside.length > 0) throw new Error(`test files outside ${dir}: ${outside.join(', ')}`);
+      // Helpers the proof imports, such as a fake fetch, are not tests of their own.
+      const tests = files.filter((file) => TEST_FILE.test(file));
+      return runTestFiles(worktree, server, tests.map((file) => file.slice(dir.length)), 'tests');
+    },
+
+    async buildAndTest(worktree: string, server: string): Promise<boolean> {
+      if (!(await build(worktree, server))) return false;
+      const base = join(worktree, serverDir(server));
+      return runTestFiles(worktree, server, await findTests(base, base), 'all-tests');
+    },
+
+    async runProbes(worktree: string, ticket: TicketSpec, label: string): Promise<ProbeVerdicts> {
+      await build(worktree, ticket.server);
+      const exam = await options.examine(targetFor(ticket.server, worktree));
+      await saveExamination(probesDir(ticket, label), exam);
+      return Object.fromEntries(exam.verdicts.map((verdict) => [verdict.probe, { status: verdict.status, summary: verdict.summary }]));
+    },
+
+    recordingPath(ticket: TicketSpec, label: string, probe: string): string {
+      const file = (SESSION_PROBES as readonly string[]).includes(probe) ? `${probe}.json` : 'verdicts.json';
+      return join(probesDir(ticket, label), file);
+    },
+
+    sha256(worktree: string, file: string): Promise<string> {
+      return sha256File(join(worktree, file));
+    },
+  };
+}

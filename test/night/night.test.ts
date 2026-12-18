@@ -50,7 +50,7 @@ async function setup(script: FakeScript = {}, ticket: TicketSpec = SLACK): Promi
     stateDir: join(scratch.dir, 'state'),
     logPath: join(scratch.dir, 'runs', 'night', 'events.jsonl'),
     workOrder: [ticket],
-    ports: (ledger) => ({ ledger, git: world.git, forge: world.forge, gate: world.gate, worker: world.worker, checks: world.checks, skeptic: world.skeptic }),
+    ports: (ledger) => ({ ledger, clock: world.clock, git: world.git, forge: world.forge, gate: world.gate, worker: world.worker, checks: world.checks, skeptic: world.skeptic }),
     processes: table(ME),
     self: ME,
     now: () => new Date('2026-12-18T01:00:00.000Z'),
@@ -131,6 +131,22 @@ describe('night orchestrator', () => {
     await saveLedger(join(s.options.stateDir, 'ledger.json'), moveTicket(queued, SLACK.id, 'RUNNING', 'T1'));
     expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
     expect(logFacts(s.options.logPath).resumedFrom.at(-1)).toEqual({ 'slack-hang': null });
+  });
+
+  it('logs a quota pause with its reset time, and picks a DEFERRED ticket up again on the next start', async () => {
+    const lost = { outcome: 'CONNECTION_LOST', exitCode: 75 } as const;
+    const limit = { outcome: 'QUOTA_PAUSED', exitCode: 1, resetAt: '2026-12-18T02:00:00.000Z' } as const;
+    const s = await setup({ proveFaults: [limit], repairFaults: [lost, lost, lost, lost] });
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'DEFERRED' } });
+    const moves = readRecords(s.options.logPath).filter((record) => record.event === 'ticket_status').map((record) => record.detail);
+    expect(moves).toEqual([
+      { from: 'QUEUED', to: 'RUNNING' },
+      { from: 'RUNNING', to: 'QUOTA_PAUSED', reason: "Prover hit the provider's usage limit", resetAt: '2026-12-18T02:00:00.000Z' },
+      { from: 'QUOTA_PAUSED', to: 'RUNNING', reason: 'Prover: usage limit wait over' },
+      { from: 'RUNNING', to: 'DEFERRED', reason: 'Surgeon: provider connection lost, 3 retries used' },
+    ]);
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
+    expect(s.world.count('worker.prove')).toBe(2);
   });
 
   it('closes a refused ticket', async () => {

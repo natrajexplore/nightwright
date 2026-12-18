@@ -78,8 +78,8 @@ describe('npm run examine', () => {
 
 describe('targets and chart', () => {
   it('needs the fork for a patient, and knows where its server is built', () => {
-    expect(findTarget('slack', {})).toMatchObject({ ok: false, error: expect.stringContaining('NW_FORK_DIR') as unknown });
-    const found = findTarget('slack', { NW_FORK_DIR: '/fork' });
+    expect(findTarget('slack', {})).toMatchObject({ ok: false, error: expect.stringContaining('NW_TARGET_DIR') as unknown });
+    const found = findTarget('slack', { NW_TARGET_DIR: '/fork' });
     expect(found).toMatchObject({ ok: true, target: { args: ['/fork/src/slack/dist/index.js'], upstreamHosts: ['slack.com'] } });
   });
 

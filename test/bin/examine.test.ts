@@ -9,15 +9,15 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 
 const savedArgv = process.argv;
 const savedCwd = process.cwd();
-const savedForkDir = process.env['NW_FORK_DIR'];
+const savedForkDir = process.env['NW_TARGET_DIR'];
 let scratch: string | undefined;
 
 afterAll(async () => {
   process.argv = savedArgv;
   process.exitCode = undefined;
   process.chdir(savedCwd);
-  if (savedForkDir === undefined) Reflect.deleteProperty(process.env, 'NW_FORK_DIR');
-  else process.env['NW_FORK_DIR'] = savedForkDir;
+  if (savedForkDir === undefined) Reflect.deleteProperty(process.env, 'NW_TARGET_DIR');
+  else process.env['NW_TARGET_DIR'] = savedForkDir;
   vi.restoreAllMocks();
   if (scratch) await rm(scratch, { recursive: true, force: true });
 });
@@ -36,7 +36,7 @@ describe('bin/examine.ts', () => {
     // A patient whose build is missing: every server start fails fast, for real.
     scratch = await mkdtemp(join(tmpdir(), 'nw-bin-'));
     process.chdir(scratch);
-    process.env['NW_FORK_DIR'] = join(scratch, 'no-fork');
+    process.env['NW_TARGET_DIR'] = join(scratch, 'no-fork');
     const out = capture(process.stdout);
     capture(process.stderr);
     process.argv = [process.execPath, 'examine.ts', '--server', 'slack'];

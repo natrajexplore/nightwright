@@ -17,11 +17,12 @@ import { EventLog } from '../evidence/event-log.ts';
 import { EVENTS, parseLine, splitLines, type JsonValue } from '../evidence/record.ts';
 import type { Redactor } from '../evidence/redact.ts';
 import type { ProcessIdentity, ProcessTable } from '../ports/process.ts';
-import type { TicketLedgerPort, TicketPorts, TicketSpec } from '../ports/ticket.ts';
-import { addTicket, findTicket, updateLedger, type Ledger } from '../ticket/ledger.ts';
+import type { ProbeVerdicts, TicketLedgerPort, TicketPorts, TicketSpec } from '../ports/ticket.ts';
+import type { Carry } from '../ticket/carry.ts';
+import { addTicket, findTicket, loadLedger, updateLedger, type Ledger } from '../ticket/ledger.ts';
 import { fileLedgerPort } from '../ticket/ledger-port.ts';
 import { isFinalStatus, type TicketStatus } from '../ticket/status.ts';
-import { resumeTicket, runTicket, type TicketRunResult } from '../ticket/workflow.ts';
+import { resumeTicket, runTicket, type TicketRunResult, type TicketWorkflowOptions } from '../ticket/workflow.ts';
 import { CheckpointStore } from './checkpoint-store.ts';
 import { acquireRunLock, type LockRecord, type TakeOver } from './run-lock.ts';
 import { StepRecorder, type RecorderHooks } from './step-recorder.ts';
@@ -34,6 +35,8 @@ export const NIGHT_EVENTS = Object.freeze({
   lockTakenOver: 'lock_taken_over',
   ticketFinal: 'ticket_final',
   ticketStopped: 'ticket_stopped',
+  ticketStatus: 'ticket_status',
+  ticketVerified: 'ticket_verified',
 });
 
 export interface NightOptions {
@@ -50,6 +53,10 @@ export interface NightOptions {
   now: () => Date;
   redactor?: Redactor;
   hooks?: RecorderHooks;
+  /** How each ticket's workflow runs, such as stopping after `verify_repair`. */
+  workflow?: TicketWorkflowOptions;
+  /** Told how each ticket's run ended. */
+  onResult?: (ticket: TicketSpec, result: TicketRunResult) => Promise<void> | void;
 }
 
 export type NightResult =
@@ -89,6 +96,25 @@ function append(log: EventLog, ticket: string | null, event: string, detail: Jso
   return log.append({ ticket, step: null, actor: NIGHT_ACTOR, event, detail });
 }
 
+/**
+ * The ledger port, with each real move also logged, so a quota pause and its
+ * reset time show in the log. A repeated move (a step run again) logs nothing.
+ */
+export function loggedLedgerPort(ledgerPath: string, now: () => Date, log: EventLog): TicketLedgerPort {
+  const ledger = fileLedgerPort(ledgerPath, now);
+  return {
+    async move(ticketId, to, note) {
+      const from = statusOf(await loadLedger(ledgerPath), ticketId);
+      await ledger.move(ticketId, to, note);
+      if (from === to) return;
+      const detail: Record<string, JsonValue> = { from, to };
+      if (note?.reason !== undefined) detail['reason'] = note.reason;
+      if (note?.resetAt !== undefined) detail['resetAt'] = note.resetAt;
+      await append(log, ticketId, NIGHT_EVENTS.ticketStatus, detail);
+    },
+  };
+}
+
 function statusOf(ledger: Ledger, id: string): TicketStatus {
   return findTicket(ledger, id)?.status ?? 'QUEUED';
 }
@@ -123,7 +149,7 @@ async function logFinal(night: Night, id: string, status: TicketStatus, reason: 
 
 async function runWorkflow(night: Night, ticket: TicketSpec): Promise<TicketRunResult> {
   const recorder = new StepRecorder(ticket.id, night.log, night.store, night.options.hooks ?? {});
-  const options = { onEvent: recorder.handle };
+  const options = { ...night.options.workflow, onEvent: recorder.handle };
   const checkpoint = await night.store.load(ticket.id);
   if (checkpoint === undefined) return runTicket(ticket, night.ports, options);
   return resumeTicket(ticket, night.ports, checkpoint, options);
@@ -136,9 +162,30 @@ async function runOne(night: Night, ticket: TicketSpec): Promise<void> {
     await logFinal(night, ticket.id, status, null);
     return;
   }
+  // A ticket a fault or a usage limit stopped earlier carries on now.
+  if (status === 'DEFERRED' || status === 'QUOTA_PAUSED') await night.ports.ledger.move(ticket.id, 'RUNNING', { reason: 'picked up again' });
   const result = await runWorkflow(night, ticket);
-  if (result.ok) await logFinal(night, ticket.id, result.status, result.reason);
-  else await append(night.log, ticket.id, NIGHT_EVENTS.ticketStopped, { error: result.error });
+  if (!result.ok) await append(night.log, ticket.id, NIGHT_EVENTS.ticketStopped, { error: result.error });
+  else if (result.status === 'VERIFIED') await append(night.log, ticket.id, NIGHT_EVENTS.ticketVerified, verifiedDetail(result.carry));
+  else await logFinal(night, ticket.id, result.status, result.reason);
+  await night.options.onResult?.(ticket, result);
+}
+
+/** The facts of a repair verified by a run that stopped before the push. */
+export function verifiedDetail(carry: Carry): JsonValue {
+  return {
+    startCommit: carry.startCommit ?? null,
+    proofCommit: carry.proofCommit ?? null,
+    repairCommit: carry.repairCommit ?? null,
+    proofFiles: carry.proofFiles ?? [],
+    proofHashes: carry.proofHashes ?? {},
+    probesBefore: statuses(carry.probesBefore),
+    probesAfter: statuses(carry.probesAfter),
+  };
+}
+
+function statuses(probes: ProbeVerdicts | undefined): Record<string, string> {
+  return Object.fromEntries(Object.entries(probes ?? {}).map(([name, result]) => [name, result.status]));
 }
 
 async function addWorkOrder(night: Night): Promise<Ledger> {
@@ -151,7 +198,7 @@ async function addWorkOrder(night: Night): Promise<Ledger> {
   );
 }
 
-async function statuses(night: Night): Promise<Record<string, TicketStatus>> {
+async function ticketStatuses(night: Night): Promise<Record<string, TicketStatus>> {
   const ledger = await updateLedger(night.ledgerPath, (current) => current);
   return Object.fromEntries(night.options.workOrder.map((ticket) => [ticket.id, statusOf(ledger, ticket.id)]));
 }
@@ -166,12 +213,12 @@ export async function runNight(options: NightOptions): Promise<NightResult> {
       ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
     });
     const ledgerPath = join(options.stateDir, 'ledger.json');
-    const ports = options.ports(fileLedgerPort(ledgerPath, options.now));
+    const ports = options.ports(loggedLedgerPort(ledgerPath, options.now, log));
     const night: Night = { options, log, store: new CheckpointStore(options.stateDir), ledgerPath, ports };
     const ledger = await addWorkOrder(night);
     await logStart(night, ledger, lock.takenOver);
     for (const ticket of options.workOrder) await runOne(night, ticket);
-    return { status: 'done', tickets: await statuses(night) };
+    return { status: 'done', tickets: await ticketStatuses(night) };
   } finally {
     await lock.release();
   }

@@ -1,0 +1,98 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createTirionWorker, workerRunDir } from '../../src/adapters/tirion-worker.ts';
+import { REPO_ROOT } from '../../src/config/config.ts';
+import { createRedactor } from '../../src/evidence/redact.ts';
+import type { RepairRequest, WorkerRequest } from '../../src/ports/ticket.ts';
+import type { TirionPort, TirionRequest, TirionResult } from '../../src/ports/tirion.ts';
+
+const SECRET = 'nw-real-looking-secret-value';
+let base: string;
+let request: WorkerRequest;
+let runs: TirionRequest[];
+
+function fakeTirion(result: Partial<TirionResult>): TirionPort {
+  return {
+    run: (tirionRequest) => {
+      runs.push(tirionRequest);
+      return Promise.resolve({
+        outcome: 'DONE',
+        exitCode: 0,
+        stdout: `{"event":"done","echo":"${SECRET}"}\n`,
+        stderr: '',
+        resultFile: join(tirionRequest.runDir, 'result.json'),
+        durationMs: 12,
+        ...result,
+      });
+    },
+  };
+}
+
+function worker(result: Partial<TirionResult> = {}) {
+  return createTirionWorker({
+    tirion: fakeTirion(result),
+    promptsDir: join(REPO_ROOT, 'prompts'),
+    nightDir: join(base, 'runs', 'night-1'),
+    redactor: createRedactor([SECRET]),
+    boundary: () => 'NW-DATA-fixed',
+  });
+}
+
+beforeEach(async () => {
+  base = await mkdtemp(join(tmpdir(), 'nw-worker-'));
+  runs = [];
+  const recordingPath = join(base, 'upstream_hang.json');
+  await writeFile(recordingPath, '{"probe":"upstream_hang"}');
+  request = {
+    ticket: { id: 'slack-upstream_hang', server: 'slack', failure: 'every call hangs forever', probe: 'upstream_hang' },
+    worktree: join(base, 'worktree'),
+    symptom: { probe: 'upstream_hang', summary: 'no answer within 30 s', recordingPath },
+    allowedPaths: ['src/slack/test/'],
+  };
+});
+
+afterEach(async () => {
+  await rm(base, { recursive: true, force: true });
+});
+
+describe('createTirionWorker', () => {
+  it('runs the Prover once in the worktree with the prover prompt, and keeps the evidence', async () => {
+    const run = await worker().prove(request);
+    expect(run).toEqual({ outcome: 'DONE', exitCode: 0 });
+    const runDir = workerRunDir(join(base, 'runs', 'night-1'), 'slack-upstream_hang', 'prove');
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.worktree).toBe(request.worktree);
+    expect(runs[0]?.runDir).toBe(runDir);
+    expect(runs[0]?.prompt).toContain('# You are the Prover');
+    expect(runs[0]?.prompt).toContain('<<<NW-DATA-fixed BEGIN recording>>>\n{"probe":"upstream_hang"}');
+    expect(await readFile(join(runDir, 'prompt.md'), 'utf8')).toBe(runs[0]?.prompt);
+    const stream = await readFile(join(runDir, 'tirion.jsonl'), 'utf8');
+    expect(stream).not.toContain(SECRET);
+    expect(stream).toContain('[REDACTED]');
+    expect(JSON.parse(await readFile(join(runDir, 'outcome.json'), 'utf8'))).toMatchObject({ outcome: 'DONE', exitCode: 0, durationMs: 12 });
+  });
+
+  it('runs the Surgeon in a folder per attempt with the surgeon prompt', async () => {
+    const repair: RepairRequest = {
+      ...request,
+      allowedPaths: ['src/slack/'],
+      attempt: 2,
+      proofFiles: ['src/slack/test/hang.test.mjs'],
+      probesBefore: { upstream_hang: { status: 'FAIL', summary: 'no answer' } },
+    };
+    await worker().repair(repair);
+    expect(runs[0]?.runDir).toBe(workerRunDir(join(base, 'runs', 'night-1'), 'slack-upstream_hang', 'repair-2'));
+    expect(runs[0]?.prompt).toContain('# You are the Surgeon');
+  });
+
+  it('passes on a usage limit with its reset time, and a lost connection, as they are', async () => {
+    expect(await worker({ outcome: 'QUOTA_PAUSED', exitCode: 1, resetAt: '2026-12-18T10:30:00.000Z' }).prove(request)).toEqual({
+      outcome: 'QUOTA_PAUSED',
+      exitCode: 1,
+      resetAt: '2026-12-18T10:30:00.000Z',
+    });
+    expect(await worker({ outcome: 'CONNECTION_LOST', exitCode: 75 }).prove(request)).toEqual({ outcome: 'CONNECTION_LOST', exitCode: 75 });
+  });
+});

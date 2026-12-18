@@ -1,0 +1,158 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createTargetChecks } from '../../src/adapters/target-checks.ts';
+import { createRedactor } from '../../src/evidence/redact.ts';
+import type { Examination } from '../../src/examiner/examine.ts';
+import type { ExamTarget } from '../../src/examiner/targets.ts';
+import type { CommandPort, CommandRequest, CommandResult } from '../../src/ports/command.ts';
+import type { ChecksPort, TicketSpec } from '../../src/ports/ticket.ts';
+
+const TICKET: TicketSpec = { id: 'slack-upstream_hang', server: 'slack', failure: 'every call hangs forever', probe: 'upstream_hang' };
+const SECRET = 'nw-a-secret-that-must-not-be-kept';
+
+let base: string;
+let worktree: string;
+let nightDir: string;
+let requests: CommandRequest[];
+let exits: (number | null)[];
+let examined: ExamTarget[];
+let upstreams: { closed: boolean }[];
+
+function fakeCommand(): CommandPort {
+  return {
+    run: (request) => {
+      requests.push(request);
+      const exitCode = exits.length > 0 ? (exits.shift() ?? null) : 0;
+      const result: CommandResult = { exitCode, stdout: `ran ${SECRET}`, stderr: '', timedOut: exitCode === null, durationMs: 5 };
+      return Promise.resolve(result);
+    },
+  };
+}
+
+function checks(): ChecksPort {
+  return createTargetChecks({
+    command: fakeCommand(),
+    nightDir,
+    env: { PATH: '/bin', HOME: '/home/n' },
+    redactor: createRedactor([SECRET]),
+    examine: (target) => {
+      examined.push(target);
+      const exam: Examination = {
+        server: 'slack',
+        recordings: [],
+        verdicts: [
+          { probe: 'handshake', status: 'PASS', summary: '8 tools', findings: [] },
+          { probe: 'upstream_hang', status: 'FAIL', summary: 'no answer within 30 s', findings: [] },
+        ],
+        pids: [],
+      };
+      return Promise.resolve(exam);
+    },
+    startUpstream: () => {
+      const upstream = { closed: false };
+      upstreams.push(upstream);
+      return Promise.resolve({
+        url: 'http://127.0.0.1:9',
+        setMode: () => undefined,
+        takeCalls: () => [],
+        close: () => {
+          upstream.closed = true;
+          return Promise.resolve();
+        },
+      });
+    },
+  });
+}
+
+beforeEach(async () => {
+  base = await mkdtemp(join(tmpdir(), 'nw-checks-'));
+  worktree = join(base, 'worktree');
+  nightDir = join(base, 'runs', 'night');
+  requests = [];
+  exits = [];
+  examined = [];
+  upstreams = [];
+  await mkdir(join(worktree, 'src', 'slack', 'test', 'deep'), { recursive: true });
+  await mkdir(join(worktree, 'src', 'slack', 'node_modules', 'x'), { recursive: true });
+  await writeFile(join(worktree, 'src', 'slack', 'test', 'hang.test.mjs'), '');
+  await writeFile(join(worktree, 'src', 'slack', 'test', 'deep', 'b.test.mjs'), '');
+  await writeFile(join(worktree, 'src', 'slack', 'test', 'fake-fetch.mjs'), '');
+  await writeFile(join(worktree, 'src', 'slack', 'node_modules', 'x', 'y.test.js'), '');
+});
+
+afterEach(async () => {
+  await rm(base, { recursive: true, force: true });
+});
+
+describe('createTargetChecks', () => {
+  it("builds the server with its own build script, in its folder, and keeps the output redacted", async () => {
+    expect(await checks().build(worktree, 'slack')).toBe(true);
+    expect(requests[0]).toMatchObject({ command: 'npm', args: ['run', 'build'], cwd: join(worktree, 'src/slack/'), env: { PATH: '/bin', HOME: '/home/n' } });
+    const kept = await readFile(join(nightDir, 'checks', 'slack-build.log'), 'utf8');
+    expect(kept).toContain('exit 0 after 5 ms');
+    expect(kept).not.toContain(SECRET);
+    exits = [2];
+    expect(await checks().build(worktree, 'slack')).toBe(false);
+  });
+
+  it('runs the proof tests with node --test behind the fake upstream, with fake tokens and no other environment', async () => {
+    const ok = await checks().runTests(worktree, 'slack', ['src/slack/test/hang.test.mjs', 'src/slack/test/fake-fetch.mjs']);
+    expect(ok).toBe(true);
+    const request = requests[0];
+    expect(request?.command).toBe(process.execPath);
+    expect(request?.args).toEqual(['--test', '--test-timeout=120000', 'test/hang.test.mjs']);
+    expect(request?.env['NW_FAKE_UPSTREAM']).toBe('http://127.0.0.1:9');
+    expect(request?.env['NODE_OPTIONS']).toContain('--import=');
+    expect(request?.env['SLACK_BOT_TOKEN']).toMatch(/^xoxb-nwfake-/);
+    expect(Object.keys(request?.env ?? {}).sort()).toEqual(
+      ['HOME', 'NODE_OPTIONS', 'NW_FAKE_UPSTREAM', 'NW_UPSTREAM_HOSTS', 'PATH', 'SLACK_BOT_TOKEN', 'SLACK_TEAM_ID'].sort(),
+    );
+    expect(upstreams).toEqual([{ closed: true }]);
+  });
+
+  it('reports a failing or hung test run as failing, and closes the upstream', async () => {
+    exits = [1];
+    expect(await checks().runTests(worktree, 'slack', ['src/slack/test/hang.test.mjs'])).toBe(false);
+    exits = [null];
+    expect(await checks().runTests(worktree, 'slack', ['src/slack/test/hang.test.mjs'])).toBe(false);
+    expect(upstreams.every((upstream) => upstream.closed)).toBe(true);
+  });
+
+  it('refuses test files outside the server, and runs nothing for no tests', async () => {
+    await expect(checks().runTests(worktree, 'slack', ['src/github/test/x.test.mjs'])).rejects.toThrow('outside src/slack/');
+    expect(await checks().runTests(worktree, 'slack', ['src/slack/test/fake-fetch.mjs'])).toBe(true);
+    expect(requests).toEqual([]);
+  });
+
+  it('builds, then runs every test of the server, but not those of its packages', async () => {
+    expect(await checks().buildAndTest(worktree, 'slack')).toBe(true);
+    expect(requests.map((request) => request.args.at(-1))).toEqual(['build', 'test/hang.test.mjs']);
+    expect(requests[1]?.args).toContain('test/deep/b.test.mjs');
+    exits = [1];
+    expect(await checks().buildAndTest(worktree, 'slack')).toBe(false);
+  });
+
+  it('replays every probe on the built server in the worktree and saves the recordings by label', async () => {
+    const probes = await checks().runProbes(worktree, TICKET, 'after-1');
+    expect(probes).toEqual({
+      handshake: { status: 'PASS', summary: '8 tools' },
+      upstream_hang: { status: 'FAIL', summary: 'no answer within 30 s' },
+    });
+    expect(requests[0]?.args).toEqual(['run', 'build']);
+    expect(examined[0]?.args).toEqual([join(worktree, 'src', 'slack', 'dist', 'index.js')]);
+    const saved = JSON.parse(await readFile(join(nightDir, TICKET.id, 'probes-after-1', 'verdicts.json'), 'utf8')) as { server: string };
+    expect(saved.server).toBe('slack');
+  });
+
+  it('names where a recording is saved', () => {
+    expect(checks().recordingPath(TICKET, 'before', 'upstream_hang')).toBe(join(nightDir, TICKET.id, 'probes-before', 'upstream_hang.json'));
+    expect(checks().recordingPath(TICKET, 'before', 'secret_echo')).toBe(join(nightDir, TICKET.id, 'probes-before', 'verdicts.json'));
+  });
+
+  it('hashes a file in the worktree, and refuses a server it cannot examine', async () => {
+    expect(await checks().sha256(worktree, 'src/slack/test/hang.test.mjs')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+    await expect(checks().runProbes(worktree, { ...TICKET, server: 'gitlab' }, 'before')).rejects.toThrow('no examination target');
+  });
+});

@@ -1,0 +1,86 @@
+/**
+ * The night's configuration, from environment variables only (AGENTS.md: no
+ * secrets in files). Every path the crew writes is fixed here, so a restart
+ * after a crash finds what the run before it saved.
+ *
+ * - `NW_TARGET_DIR`: the checkout of the target fork. Required.
+ * - `NW_TARGET_REPO`: the fork on GitHub, `owner/name`. Only the Gatekeeper's
+ *   push reads it; never a `modelcontextprotocol/*` repository.
+ *
+ * Omega keeps the key that encrypts its file stores (the Tirion session store
+ * among them) in `$OMEGA_HOME/store.key`, else `~/.omega/store.key`. The night
+ * pins `OMEGA_HOME` to `state/omega/`, so a restarted run opens the sessions
+ * the crashed one saved. `state/` is never committed.
+ */
+import { isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const TARGET_DIR_ENV = 'NW_TARGET_DIR';
+export const TARGET_REPO_ENV = 'NW_TARGET_REPO';
+export const OMEGA_HOME_ENV = 'OMEGA_HOME';
+
+export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+export interface NightConfig {
+  /** The checkout of the target fork. */
+  targetDir: string;
+  /** `owner/name` of the fork on GitHub, when set. */
+  targetRepo?: string;
+  /** Ledger, run lock, checkpoints, git bookkeeping and the Omega home. Ignored by git. */
+  stateDir: string;
+  /** Omega's home: its store key lives here. Inside `stateDir`. */
+  omegaHome: string;
+  /** Tirion's supervisor sessions, kept by Omega's `FileSubagentSessionStore`. */
+  sessionStorePath: string;
+  /** One clone of the fork per server. Ignored by git. */
+  worktreesDir: string;
+  /** `runs/<night>/`: the event log and each ticket's evidence. */
+  runsDir: string;
+  /** The Prover and Surgeon prompt templates. */
+  promptsDir: string;
+}
+
+export type ConfigResult = { ok: true; config: NightConfig } | { ok: false; error: string };
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+const PROTECTED_OWNER = 'modelcontextprotocol/';
+
+function targetRepo(env: Env): { ok: true; repo?: string } | { ok: false; error: string } {
+  const repo = env[TARGET_REPO_ENV]?.trim();
+  if (!repo) return { ok: true };
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return { ok: false, error: `${TARGET_REPO_ENV} must be owner/name, not ${repo}` };
+  if (repo.toLowerCase().startsWith(PROTECTED_OWNER)) {
+    return { ok: false, error: `${TARGET_REPO_ENV} names ${repo}; the crew never works on a modelcontextprotocol repository` };
+  }
+  return { ok: true, repo };
+}
+
+export function loadConfig(env: Env, root: string = REPO_ROOT): ConfigResult {
+  const target = env[TARGET_DIR_ENV]?.trim();
+  if (!target) return { ok: false, error: `set ${TARGET_DIR_ENV} to the checkout of the target fork` };
+  if (!isAbsolute(target)) return { ok: false, error: `${TARGET_DIR_ENV} must be an absolute path, not ${target}` };
+  const repo = targetRepo(env);
+  if (!repo.ok) return repo;
+  const stateDir = join(root, 'state');
+  const config: NightConfig = {
+    targetDir: resolve(target),
+    stateDir,
+    omegaHome: join(stateDir, 'omega'),
+    sessionStorePath: join(stateDir, 'tirion-sessions.json'),
+    worktreesDir: join(root, 'worktrees'),
+    runsDir: join(root, 'runs'),
+    promptsDir: join(root, 'prompts'),
+    ...(repo.repo === undefined ? {} : { targetRepo: repo.repo }),
+  };
+  return { ok: true, config };
+}
+
+/**
+ * Points Omega at the night's own home before any store opens. Omega reads
+ * `OMEGA_HOME` from the environment at each store call, so this must run
+ * first, in the orchestrator's own process.
+ */
+export function applyOmegaHome(config: Pick<NightConfig, 'omegaHome'>, env: Record<string, string | undefined> = process.env): void {
+  env[OMEGA_HOME_ENV] = config.omegaHome;
+}

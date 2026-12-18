@@ -4,7 +4,7 @@
  * so it is in every checkpoint and a resumed run has it.
  */
 import type { JsonObject } from '@future-agi/omega-core';
-import type { GateVerdict, SkepticVerdict, TicketSpec } from '../ports/ticket.ts';
+import type { GateVerdict, ProbeVerdicts, SkepticVerdict, SymptomEvidence, TicketSpec } from '../ports/ticket.ts';
 import type { FinalStatus } from './status.ts';
 
 export interface Carry {
@@ -15,8 +15,14 @@ export interface Carry {
   proofFiles?: string[];
   /** SHA-256 of each proof file when the Prover finished. */
   proofHashes?: Record<string, string>;
+  /** Every probe on the original server; the recording from before. */
+  probesBefore?: ProbeVerdicts;
+  /** The symptom's recording on the original server, for the Prover and the Surgeon. */
+  symptom?: SymptomEvidence;
   /** The probes that passed on the original server. */
   baselineProbes?: string[];
+  /** Every probe replayed on the repaired server. */
+  probesAfter?: ProbeVerdicts;
   /** The repair attempt, 1 or 2. */
   attempt?: number;
   /** Why the last attempt was turned down, for the next one. */
@@ -28,6 +34,8 @@ export interface Carry {
   verdict?: SkepticVerdict;
   /** Set by `judge`: whether the repair loop should go round again. */
   retry?: boolean;
+  /** Set by a run that stops early, once its last step passed. */
+  stoppedAfter?: string;
   /** Set when the ticket has its final status; the workflow goes to `finish`. */
   outcome?: FinalStatus;
   reason?: string;

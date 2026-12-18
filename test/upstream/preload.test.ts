@@ -7,6 +7,7 @@ import { startFakeUpstream, type FakeUpstream } from '../../src/upstream/fake-up
 
 const run = promisify(execFile);
 const CLIENT = fileURLToPath(new URL('../fixtures/preload-client.ts', import.meta.url));
+const ABORT_CLIENT = fileURLToPath(new URL('../fixtures/preload-abort-client.ts', import.meta.url));
 
 let fake: FakeUpstream;
 
@@ -40,6 +41,25 @@ async function client(cases: string[], env: Record<string, string> = {}) {
 }
 
 describe('the preload, in a real server process', () => {
+  it("keeps the caller's abort signal working on a hung upstream, even after garbage collection", { timeout: 15_000 }, async () => {
+    fake.setMode({ kind: 'hang' });
+    try {
+      const { stdout } = await run(process.execPath, [ABORT_CLIENT], {
+        env: {
+          PATH: process.env['PATH'] ?? '',
+          NODE_OPTIONS: `--expose-gc --import=${pathToFileURL(PRELOAD_PATH).href}`,
+          NW_FAKE_UPSTREAM: fake.url,
+          NW_UPSTREAM_HOSTS: 'api.fixture.test',
+        },
+      });
+      const line = JSON.parse(stdout.trim()) as { ended: string; ms?: number };
+      expect(line.ended).toBe('TimeoutError');
+      expect(line.ms).toBeLessThan(3000);
+    } finally {
+      fake.setMode({ kind: 'ok' });
+    }
+  });
+
   it('sends fetch, http, https, https.get, named imports and node-fetch 3 calls to the fake', async () => {
     fake.takeCalls();
     const cases = ['fetch', 'http', 'https', 'https-get', 'named', 'node-fetch-style', 'node-fetch'];
