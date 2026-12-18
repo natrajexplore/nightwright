@@ -6,3 +6,4 @@
 | 2 | (hash) | Examiner, fake upstream, 7 probes, 3 fixture servers (90 tests, 99.65% lines). Fixed 0% coverage by measuring the preload in its child process, not excluding it | Gate: FILL IN |
 | 3 | (hash) | Event log with hash chain and redactor, verify-log, atomic ticket ledger | - |
 | fix | (hash) | Fixed SonarQube findings | Gate FAILED: reliability D, security C. 1 bug (S2871 unstable sort), 4 path traversal (S8707) in CLI args, 1 smell (S7727). Tirion added a shared path-confinement helper with ../, absolute-path and symlink tests, and made CI fail on a red gate. Gate now OK, 0 issues |
+| 6 | 4930360 | Tirion worker via Omega SubagentSupervisor, sandbox with no inherited env; exit codes and 3 usage-limit kinds mapped; real headless Tirion run edited a file (exit 0, 14.7 s). 291 tests | Gate: FILL IN |
