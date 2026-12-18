@@ -51,6 +51,20 @@ export interface FakeScript {
 
 type Files = Record<string, string>;
 
+export interface FakeWorldState {
+  calls: string[];
+  repairRequests: RepairRequest[];
+  skepticRequests: SkepticRequest[];
+  files: Files;
+  head: string;
+  commits: Record<string, Files>;
+  accepted: Record<string, string>;
+  remote: Record<string, string>;
+  pullRequests: Record<string, number>;
+  failed: string[];
+  startCommits: Record<string, string>;
+}
+
 export class FakeWorld implements TicketPorts {
   readonly calls: string[] = [];
   readonly repairRequests: RepairRequest[] = [];
@@ -91,8 +105,45 @@ export class FakeWorld implements TicketPorts {
     }
   }
 
+  /** The attempt of the latest repair request. A repeated attempt (after a crash) keeps its number. */
   private attempt(): number {
-    return this.repairRequests.length;
+    return this.repairRequests.at(-1)?.attempt ?? 0;
+  }
+
+  /** Everything the world remembers, as JSON, so a fixture can keep it on disk across a crash. */
+  snapshot(): FakeWorldState {
+    return {
+      calls: [...this.calls],
+      repairRequests: [...this.repairRequests],
+      skepticRequests: [...this.skepticRequests],
+      files: { ...this.files },
+      head: this.head,
+      commits: Object.fromEntries(this.commits),
+      accepted: Object.fromEntries(this.accepted),
+      remote: Object.fromEntries(this.remote),
+      pullRequests: Object.fromEntries(this.pullRequests),
+      failed: [...this.failed],
+      startCommits: Object.fromEntries(this.startCommits),
+    };
+  }
+
+  restore(state: FakeWorldState): void {
+    this.calls.splice(0, this.calls.length, ...state.calls);
+    this.repairRequests.splice(0, this.repairRequests.length, ...state.repairRequests);
+    this.skepticRequests.splice(0, this.skepticRequests.length, ...state.skepticRequests);
+    this.files = { ...state.files };
+    this.head = state.head;
+    const fill = <V>(map: Map<string, V>, entries: Record<string, V>) => {
+      map.clear();
+      for (const [key, value] of Object.entries(entries)) map.set(key, value);
+    };
+    fill(this.commits, state.commits);
+    fill(this.accepted, state.accepted);
+    fill(this.remote, state.remote);
+    fill(this.pullRequests, state.pullRequests);
+    fill(this.startCommits, state.startCommits);
+    this.failed.clear();
+    for (const call of state.failed) this.failed.add(call);
   }
 
   private pick<T>(list: readonly T[] | undefined, fallback: T): T {

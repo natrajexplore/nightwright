@@ -14,7 +14,8 @@
     "coverage": "vitest run --coverage",
     "check": "npm run lint && npm run typecheck && npm run coverage",
     "examine": "node src/bin/examine.ts",
-    "verify-log": "node src/bin/verify-log.ts"
+    "verify-log": "node src/bin/verify-log.ts",
+    "plug-test": "node test/plug/plug-test.ts"
   },
   "repository": {
     "type": "git",

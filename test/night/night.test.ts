@@ -1,0 +1,145 @@
+/**
+ * The orchestrator's start-up, in-process, on in-memory fakes and a real state
+ * folder. The real kill -9 tests are `npm run plug-test`.
+ */
+import { existsSync } from 'node:fs';
+import { writeFile, mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createRedactor } from '../../src/evidence/redact.ts';
+import { runNight, type NightOptions } from '../../src/night/night.ts';
+import { stepKey } from '../../src/night/step-recorder.ts';
+import { addTicket, emptyLedger, moveTicket, saveLedger } from '../../src/ticket/ledger.ts';
+import type { ProcessIdentity, ProcessTable } from '../../src/ports/process.ts';
+import type { TicketSpec } from '../../src/ports/ticket.ts';
+import { scratchDir } from '../evidence/helpers.ts';
+import { FakeWorld, type FakeScript } from '../fakes/ticket-ports.ts';
+import { logFacts, readRecords } from '../plug/log-checks.ts';
+
+const SLACK: TicketSpec = { id: 'slack-hang', server: 'slack', failure: 'every call hangs forever', probe: 'upstream_hang' };
+const ME: ProcessIdentity = { pid: 100, startTime: 'boot+100' };
+
+function table(...running: ProcessIdentity[]): ProcessTable {
+  return {
+    isAlive: (pid) => running.some((entry) => entry.pid === pid),
+    startTime: (pid) => Promise.resolve(running.find((entry) => entry.pid === pid)?.startTime),
+  };
+}
+
+let cleanup: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  await cleanup?.();
+  cleanup = undefined;
+});
+
+interface Setup {
+  dir: string;
+  world: FakeWorld;
+  options: NightOptions;
+  started: string[];
+  renames: string[][];
+}
+
+async function setup(script: FakeScript = {}, ticket: TicketSpec = SLACK): Promise<Setup> {
+  const scratch = await scratchDir();
+  cleanup = scratch.cleanup;
+  const world = new FakeWorld(ticket, script);
+  const started: string[] = [];
+  const renames: string[][] = [];
+  const options: NightOptions = {
+    stateDir: join(scratch.dir, 'state'),
+    logPath: join(scratch.dir, 'runs', 'night', 'events.jsonl'),
+    workOrder: [ticket],
+    ports: (ledger) => ({ ledger, git: world.git, forge: world.forge, gate: world.gate, worker: world.worker, checks: world.checks, skeptic: world.skeptic }),
+    processes: table(ME),
+    self: ME,
+    now: () => new Date('2026-12-18T01:00:00.000Z'),
+    redactor: createRedactor(),
+    hooks: {
+      onStepStarted: (_ticket, key) => {
+        started.push(key);
+      },
+      beforeCheckpointRename: (_ticket, covers) => {
+        renames.push([...covers]);
+      },
+    },
+  };
+  return { dir: scratch.dir, world, options, started, renames };
+}
+
+const events = (s: Setup) => readRecords(s.options.logPath).map((record) => record.event);
+
+describe('night orchestrator', () => {
+  it('runs a ticket to its final status, saving and logging a checkpoint after every step', async () => {
+    const s = await setup();
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
+    const facts = logFacts(s.options.logPath);
+    expect(facts.finished).toEqual(s.started);
+    expect(s.renames.flat()).toEqual(s.started);
+    expect(facts.finalStatuses).toEqual(['REPAIRED']);
+    expect(facts.chainOk).toBe(true);
+    expect(events(s)[0]).toBe('run_started');
+    expect(existsSync(join(s.options.stateDir, 'slack-hang.checkpoint.json'))).toBe(true);
+    expect(existsSync(join(s.options.stateDir, 'run.lock'))).toBe(false);
+  });
+
+  it('never reopens a final ticket, and logs its final status only once', async () => {
+    const s = await setup();
+    await runNight(s.options);
+    const calls = s.world.calls.length;
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
+    expect(s.world.calls.length).toBe(calls);
+    expect(events(s).filter((name) => name === 'ticket_final')).toHaveLength(1);
+  });
+
+  it('refuses to run beside a live orchestrator, and writes nothing', async () => {
+    const s = await setup();
+    const other = { pid: 200, startTime: 'boot+200' };
+    await runNight({ ...s.options, self: other, processes: table(other), workOrder: [] });
+    await mkdir(s.options.stateDir, { recursive: true });
+    await writeFile(join(s.options.stateDir, 'run.lock'), JSON.stringify({ ...other, takenAt: 'x' }));
+    const result = await runNight({ ...s.options, processes: table(ME, other) });
+    expect(result).toEqual({ status: 'locked', holder: { ...other, takenAt: 'x' } });
+    expect(s.world.calls).toEqual([]);
+  });
+
+  it('logs taking over a stale lock', async () => {
+    const s = await setup();
+    await mkdir(s.options.stateDir, { recursive: true });
+    await writeFile(join(s.options.stateDir, 'run.lock'), JSON.stringify({ pid: 300, startTime: 'gone', takenAt: 'x' }));
+    await runNight(s.options);
+    expect(logFacts(s.options.logPath).lockTakeOvers).toEqual(['holder is gone']);
+  });
+
+  it('leaves a stopped ticket for the next start, which resumes it from its checkpoint', async () => {
+    const s = await setup({ failOnce: ['forge.ensurePullRequest'] });
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'RUNNING' } });
+    expect(events(s)).toContain('ticket_stopped');
+    expect(events(s)).toContain('step_failed');
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
+    const facts = logFacts(s.options.logPath);
+    expect(facts.restarts).toBe(1);
+    expect(facts.resumedFrom).toEqual([{ 'slack-hang': 6 }]);
+    expect(facts.rerunAfterFinish).toEqual([]);
+    expect(facts.startedAgain).toEqual(['push#1']);
+    expect(s.world.count('worker.prove')).toBe(1);
+  });
+
+  it('starts a ticket again from the top when it died before its first checkpoint', async () => {
+    const s = await setup();
+    const queued = addTicket(emptyLedger(), SLACK, 'T0');
+    await saveLedger(join(s.options.stateDir, 'ledger.json'), moveTicket(queued, SLACK.id, 'RUNNING', 'T1'));
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
+    expect(logFacts(s.options.logPath).resumedFrom.at(-1)).toEqual({ 'slack-hang': null });
+  });
+
+  it('closes a refused ticket', async () => {
+    const s = await setup({}, { ...SLACK, refusal: 'not reproducible' });
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REFUSED' } });
+  });
+
+  it('names a step with its repair-loop pass', () => {
+    expect(stepKey('repair', { loopPasses: [{ edgeId: 'repair-loop', pass: 2, maxPasses: 2 }] })).toBe('repair#2');
+    expect(stepKey('prove', {})).toBe('prove#1');
+  });
+});

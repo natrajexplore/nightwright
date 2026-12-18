@@ -26,6 +26,7 @@ import {
   type AgentWorkflowCheckpoint,
   type AgentWorkflowEdge,
   type AgentWorkflowRunOutput,
+  type AgentWorkflowStreamEventHandler,
   type JsonObject,
   type OmegaWorkflowStep,
   type ToolDefinition,
@@ -158,17 +159,20 @@ export type TicketRunResult =
 export interface TicketRunOptions {
   /** Awaited for each checkpoint, so step N is saved before step N+1 starts (SPEC section 6). */
   onCheckpoint?: (checkpoint: AgentWorkflowCheckpoint) => Promise<void> | void;
+  /** Awaited for each runner event: step started, finished and failed, and `workflow.checkpointed`. */
+  onEvent?: AgentWorkflowStreamEventHandler;
 }
 
 function createRunner(tools: readonly ToolDefinition[], options: TicketRunOptions): AgentWorkflowRunner {
   const registry = new ToolRegistry({ validateInput: true });
   for (const tool of tools) registry.register(tool);
-  const onCheckpoint = options.onCheckpoint;
+  const { onCheckpoint, onEvent } = options;
   return new AgentWorkflowRunner({
     runtime: new OmegaRuntime({ tools: registry }),
     // Every step is safe to run twice by itself (SPEC section 6), so a resume re-runs the step in flight.
     journal: false,
     ...(onCheckpoint === undefined ? {} : { onCheckpoint: (checkpoint: AgentWorkflowCheckpoint) => onCheckpoint(checkpoint) }),
+    ...(onEvent === undefined ? {} : { onEvent }),
   });
 }
 

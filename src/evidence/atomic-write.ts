@@ -24,7 +24,12 @@ export function tempPathFor(path: string): string {
  * never a mix: temp file, fsync, rename, then fsync the directory so the
  * rename itself is on disk. Safe to run twice.
  */
-export async function writeFileAtomic(path: string, data: string): Promise<void> {
+export interface AtomicWriteOptions {
+  /** Awaited after the temp file is on disk and before the rename. A seam for crash tests. */
+  beforeRename?: () => Promise<void> | void;
+}
+
+export async function writeFileAtomic(path: string, data: string, options: AtomicWriteOptions = {}): Promise<void> {
   const dir = dirname(path);
   await mkdir(dir, { recursive: true });
   const temp = tempPathFor(path);
@@ -35,6 +40,7 @@ export async function writeFileAtomic(path: string, data: string): Promise<void>
   } finally {
     await handle.close();
   }
+  await options.beforeRename?.();
   await rename(temp, path);
   await syncPath(dir, 'r');
 }
