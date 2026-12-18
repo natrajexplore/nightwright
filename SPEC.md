@@ -109,7 +109,7 @@ Judges will test this themselves.
 Started through Omega's `SubagentSupervisor` with a `FileSubagentSessionStore`, a `createShellSubagentProfile`, and a `LocalSandbox` with `inheritEnv: false`. So Tirion never sees the GitHub or SonarQube tokens. Only the Gatekeeper can push.
 
 ```
-node nw-guard.js tirion --prompt - --in-process --mode build --access workspace \
+node nw-guard.ts tirion --prompt - --in-process --mode build --access workspace \
   --prompt-permission-mode fail-on-ask --shell-sandbox required \
   --timeout 1500 --format jsonl --result-file <run dir>/result.json
 ```
