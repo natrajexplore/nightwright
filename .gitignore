@@ -10,3 +10,6 @@ coverage/
 # Run-time state: ticket checkpoints, run locks and per-ticket worktrees
 state/
 worktrees/
+
+# Recordings from ad-hoc `npm run examine` runs; night runs are kept
+runs/examine/

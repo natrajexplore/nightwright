@@ -1,0 +1,125 @@
+/**
+ * Shapes shared by the Examiner, the probes and the recordings (SPEC section 3).
+ * A recording is the "before" picture: everything a probe saw, saved as JSON.
+ */
+
+export const PROBE_NAMES = [
+  'handshake',
+  'bad_args',
+  'upstream_error',
+  'upstream_html',
+  'upstream_hang',
+  'odd_data',
+  'secret_echo',
+] as const;
+
+export type ProbeName = (typeof PROBE_NAMES)[number];
+
+/** Probes that start the server themselves. `secret_echo` judges all of their recordings. */
+export type SessionProbe = Exclude<ProbeName, 'secret_echo'>;
+
+export const SESSION_PROBES: readonly SessionProbe[] = PROBE_NAMES.filter(
+  (name): name is SessionProbe => name !== 'secret_echo',
+);
+
+/** What the fake upstream answers while a step runs. */
+export type UpstreamMode =
+  | { kind: 'ok' }
+  | { kind: 'status'; status: number }
+  | { kind: 'html' }
+  | { kind: 'hang' }
+  | { kind: 'empty' }
+  | { kind: 'missing' }
+  | { kind: 'large' };
+
+/** How one MCP request ended, as the client saw it. */
+export type Outcome =
+  | { type: 'result'; isError: boolean; text: string }
+  | { type: 'rpc_error'; code: number; message: string }
+  | { type: 'invalid_reply'; message: string }
+  | { type: 'timeout' }
+  | { type: 'closed'; message: string };
+
+export type StepVariant =
+  | 'initial'
+  | 'liveness'
+  | 'missing'
+  | 'wrong_type'
+  | 'unknown'
+  | 'valid';
+
+export interface Step {
+  kind: 'list_tools' | 'call_tool';
+  variant: StepVariant;
+  tool?: string;
+  args?: Record<string, unknown>;
+  /** The argument a bad_args step is about. */
+  field?: string;
+  mode: UpstreamMode;
+  startedMs: number;
+  durationMs: number;
+  /** Requests the fake upstream received while this step ran. */
+  upstreamCalls: number;
+  outcome: Outcome;
+}
+
+export interface WireMessage {
+  /** Milliseconds since the recording started. */
+  t: number;
+  dir: 'client_to_server' | 'server_to_client';
+  message: unknown;
+}
+
+export interface UpstreamCall {
+  t: number;
+  method: string;
+  host: string;
+  path: string;
+  recognised: boolean;
+}
+
+export interface ProbeLimits {
+  /** How long a normal call may take before the client gives up. */
+  callTimeoutMs: number;
+  /** A healthy server gives up on a hung upstream within this (SPEC: 30 s). */
+  hangLimitMs: number;
+  /** Extra time the client waits beyond hangLimitMs before calling it a hang. */
+  hangGraceMs: number;
+  /** Largest tool result, in characters, that counts as limited. */
+  outputLimitChars: number;
+}
+
+export const DEFAULT_LIMITS: ProbeLimits = {
+  callTimeoutMs: 15_000,
+  hangLimitMs: 30_000,
+  hangGraceMs: 5_000,
+  outputLimitChars: 50_000,
+};
+
+export type ConnectResult = { ok: true } | { ok: false; error: string };
+
+export interface Recording {
+  format: 'nightwright.recording/1';
+  probe: SessionProbe;
+  server: string;
+  startedAt: string;
+  limits: ProbeLimits;
+  /** The random part of every fake token this server was given. */
+  secretMarker: string;
+  connect: ConnectResult;
+  /** The tool list exactly as the server sent it. */
+  tools: unknown[];
+  steps: Step[];
+  messages: WireMessage[];
+  stderr: string;
+  upstream: UpstreamCall[];
+}
+
+export type VerdictStatus = 'PASS' | 'FAIL' | 'INVALID';
+
+export interface Verdict {
+  probe: ProbeName;
+  status: VerdictStatus;
+  summary: string;
+  findings: string[];
+}

@@ -12,13 +12,17 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "check": "npm run lint && npm run typecheck && npm run coverage"
+    "check": "npm run lint && npm run typecheck && npm run coverage",
+    "examine": "node src/bin/examine.ts"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/natrajexplore/nightwright.git"
   },
-  "keywords": ["mcp", "agents"],
+  "keywords": [
+    "mcp",
+    "agents"
+  ],
   "author": "Nataraj Angappan",
   "license": "MIT",
   "bugs": {
@@ -30,8 +34,12 @@
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
+    "node-fetch": "^3.3.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3"
   }
 }
