@@ -1,0 +1,12 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Secrets: they come from environment variables only (AGENTS.md)
+.env
+.env.*
+
+# Run-time state: ticket checkpoints, run locks and per-ticket worktrees
+state/
+worktrees/
