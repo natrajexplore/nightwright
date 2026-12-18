@@ -7,6 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeFileAtomic } from '../evidence/atomic-write.ts';
+import { capText } from '../evidence/cap.ts';
 import type { Redactor } from '../evidence/redact.ts';
 import type { CodingWorkerPort, RepairRequest, WorkerRequest, WorkerRun } from '../ports/ticket.ts';
 import type { TirionPort, TirionResult } from '../ports/tirion.ts';
@@ -14,6 +15,8 @@ import { newBoundary, proverPrompt, surgeonPrompt, type PromptInput } from '../w
 
 export const PROVER_TEMPLATE = 'prover.md';
 export const SURGEON_TEMPLATE = 'surgeon.md';
+/** The longest Tirion stream kept per run, in characters; a longer one keeps its head, length and SHA-256. */
+export const STREAM_LIMIT_CHARS = 1_048_576;
 
 export interface TirionWorkerOptions {
   tirion: TirionPort;
@@ -50,8 +53,8 @@ export function createTirionWorker(options: TirionWorkerOptions): CodingWorkerPo
     const runDir = workerRunDir(options.nightDir, request.ticket.id, role);
     await writeFileAtomic(join(runDir, 'prompt.md'), redactor.text(prompt));
     const result = await options.tirion.run({ prompt, worktree: request.worktree, runDir });
-    await writeFileAtomic(join(runDir, 'tirion.jsonl'), redactor.text(result.stdout));
-    await writeFileAtomic(join(runDir, 'tirion.stderr.txt'), redactor.text(result.stderr));
+    await writeFileAtomic(join(runDir, 'tirion.jsonl'), capText(redactor.text(result.stdout), STREAM_LIMIT_CHARS).text);
+    await writeFileAtomic(join(runDir, 'tirion.stderr.txt'), capText(redactor.text(result.stderr), STREAM_LIMIT_CHARS).text);
     const summary = { ...toRun(result), durationMs: result.durationMs, resultFile: result.resultFile };
     await writeFileAtomic(join(runDir, 'outcome.json'), `${JSON.stringify(summary, null, 2)}\n`);
     return toRun(result);

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createTirionWorker, workerRunDir } from '../../src/adapters/tirion-worker.ts';
+import { STREAM_LIMIT_CHARS, createTirionWorker, workerRunDir } from '../../src/adapters/tirion-worker.ts';
 import { REPO_ROOT } from '../../src/config/config.ts';
 import { createRedactor } from '../../src/evidence/redact.ts';
 import type { RepairRequest, WorkerRequest } from '../../src/ports/ticket.ts';
@@ -72,6 +72,17 @@ describe('createTirionWorker', () => {
     expect(stream).not.toContain(SECRET);
     expect(stream).toContain('[REDACTED]');
     expect(JSON.parse(await readFile(join(runDir, 'outcome.json'), 'utf8'))).toMatchObject({ outcome: 'DONE', exitCode: 0, durationMs: 12 });
+  });
+
+  it('keeps the head of a very long Tirion stream, with its length and SHA-256', async () => {
+    const long = 'e'.repeat(STREAM_LIMIT_CHARS + 5);
+    await worker({ stdout: long, stderr: long }).prove(request);
+    const runDir = workerRunDir(join(base, 'runs', 'night-1'), 'slack-upstream_hang', 'prove');
+    for (const file of ['tirion.jsonl', 'tirion.stderr.txt']) {
+      const kept = await readFile(join(runDir, file), 'utf8');
+      expect(kept).toContain(`kept ${String(STREAM_LIMIT_CHARS)} of ${String(long.length)} characters; sha256 `);
+      expect(kept.length).toBeLessThan(STREAM_LIMIT_CHARS + 200);
+    }
   });
 
   it('runs the Surgeon in a folder per attempt with the surgeon prompt', async () => {

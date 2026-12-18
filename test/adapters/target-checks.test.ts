@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createTargetChecks } from '../../src/adapters/target-checks.ts';
+import { CHECK_LOG_LIMIT_CHARS, createTargetChecks } from '../../src/adapters/target-checks.ts';
 import { createRedactor } from '../../src/evidence/redact.ts';
 import type { Examination } from '../../src/examiner/examine.ts';
 import type { ExamTarget } from '../../src/examiner/targets.ts';
@@ -110,6 +110,21 @@ describe('createTargetChecks', () => {
       ['HOME', 'NODE_OPTIONS', 'NW_FAKE_UPSTREAM', 'NW_UPSTREAM_HOSTS', 'PATH', 'SLACK_BOT_TOKEN', 'SLACK_TEAM_ID'].sort(),
     );
     expect(upstreams).toEqual([{ closed: true }]);
+  });
+
+  it('keeps the head of a very long build log, with its length and SHA-256', async () => {
+    const port = createTargetChecks({
+      command: { run: () => Promise.resolve({ exitCode: 0, stdout: 'l'.repeat(CHECK_LOG_LIMIT_CHARS), stderr: '', timedOut: false, durationMs: 1 }) },
+      nightDir,
+      env: {},
+      redactor: createRedactor(),
+      examine: () => Promise.reject(new Error('unused')),
+      startUpstream: () => Promise.reject(new Error('unused')),
+    });
+    await port.build(worktree, 'slack');
+    const kept = await readFile(join(nightDir, 'checks', 'slack-build.log'), 'utf8');
+    expect(kept).toContain(`kept ${String(CHECK_LOG_LIMIT_CHARS)} of `);
+    expect(kept.length).toBeLessThan(CHECK_LOG_LIMIT_CHARS + 200);
   });
 
   it('reports a failing or hung test run as failing, and closes the upstream', async () => {

@@ -1,7 +1,22 @@
 /** The patient's chart for the terminal, and the recordings on disk. */
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { capStrings } from '../evidence/cap.ts';
 import type { Examination } from './examine.ts';
+import type { Recording } from './types.ts';
+
+/**
+ * The longest string a saved recording keeps, in characters. The probes judge
+ * the full recording first; only the copy on disk is cut, so a 2.8 MB body
+ * does not make a night's logs too big to commit.
+ */
+export const BODY_LIMIT_CHARS = 16_384;
+
+/** The recording as saved: long strings cut, and every cut listed with its length and SHA-256. */
+export function capRecording(recording: Recording, limit = BODY_LIMIT_CHARS): Recording {
+  const { value, truncations } = capStrings(recording, limit);
+  return { ...value, bodyLimitChars: limit, truncations };
+}
 
 const NAME_WIDTH = 16;
 
@@ -27,13 +42,13 @@ async function writeJson(path: string, value: unknown): Promise<void> {
   await rename(temp, path);
 }
 
-/** Writes one JSON file per probe recording, plus verdicts.json. Safe to run twice. */
-export async function saveExamination(dir: string, exam: Examination): Promise<string[]> {
+/** Writes one JSON file per probe recording, long bodies cut, plus verdicts.json. Safe to run twice. */
+export async function saveExamination(dir: string, exam: Examination, limit = BODY_LIMIT_CHARS): Promise<string[]> {
   await mkdir(dir, { recursive: true });
   const paths: string[] = [];
   for (const recording of exam.recordings) {
     const path = join(dir, `${recording.probe}.json`);
-    await writeJson(path, recording);
+    await writeJson(path, capRecording(recording, limit));
     paths.push(path);
   }
   const verdictsPath = join(dir, 'verdicts.json');

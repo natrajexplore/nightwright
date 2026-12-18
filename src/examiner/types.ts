@@ -2,6 +2,7 @@
  * Shapes shared by the Examiner, the probes and the recordings (SPEC section 3).
  * A recording is the "before" picture: everything a probe saw, saved as JSON.
  */
+import type { Truncation } from '../evidence/cap.ts';
 
 export const PROBE_NAMES = [
   'handshake',
@@ -113,6 +114,10 @@ export interface Recording {
   messages: WireMessage[];
   stderr: string;
   upstream: UpstreamCall[];
+  /** On disk only: every string longer than this, in characters, was cut. */
+  bodyLimitChars?: number;
+  /** On disk only: each cut string, with where it was, its full length and its SHA-256. */
+  truncations?: Truncation[];
 }
 
 export type VerdictStatus = 'PASS' | 'FAIL' | 'INVALID';

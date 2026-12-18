@@ -11,5 +11,7 @@ coverage/
 state/
 worktrees/
 
-# Recordings from ad-hoc `npm run examine` runs; night runs are kept
+# Recordings from ad-hoc `npm run examine` runs and local `npm run ticket`
+# runs (night names starting `local-`); real night runs are kept
 runs/examine/
+runs/local-*/

@@ -12,6 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { writeFileAtomic } from '../evidence/atomic-write.ts';
+import { capText } from '../evidence/cap.ts';
 import type { Redactor } from '../evidence/redact.ts';
 import type { Examination } from '../examiner/examine.ts';
 import { serverEnv } from '../examiner/examine.ts';
@@ -25,6 +26,8 @@ import { sha256File } from './git-clone.ts';
 import { serverDir } from '../ticket/paths.ts';
 
 export const BUILD_TIMEOUT_MS = 300_000;
+/** The longest build or test log kept, in characters; a longer one keeps its head, length and SHA-256. */
+export const CHECK_LOG_LIMIT_CHARS = 262_144;
 export const TEST_TIMEOUT_MS = 600_000;
 /** One test may take this long before `node --test` fails it. */
 export const PER_TEST_TIMEOUT_MS = 120_000;
@@ -63,7 +66,8 @@ export function createTargetChecks(options: TargetChecksOptions): ChecksPort {
 
   const keep = async (name: string, result: CommandResult): Promise<void> => {
     const head = `exit ${String(result.exitCode)}${result.timedOut ? ' (timed out)' : ''} after ${String(result.durationMs)} ms\n`;
-    await writeFileAtomic(join(options.nightDir, 'checks', `${name}.log`), options.redactor.text(`${head}\n${result.stdout}\n${result.stderr}`));
+    const text = capText(options.redactor.text(`${head}\n${result.stdout}\n${result.stderr}`), CHECK_LOG_LIMIT_CHARS).text;
+    await writeFileAtomic(join(options.nightDir, 'checks', `${name}.log`), text);
   };
 
   const build = async (worktree: string, server: string): Promise<boolean> => {
