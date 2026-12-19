@@ -1,0 +1,240 @@
+# Nightwright
+
+> AI agents are only as good as their tools. Nightwright fixes the tools while you sleep.
+
+Nightwright is a night crew of agents that repairs abandoned MCP servers. It starts each server, talks real MCP to it against a local fake upstream, and records what breaks. Then it writes a failing regression test, repairs the server, proves the repair with code-checked facts, and opens a draft pull request on a fork. Every repair carries a before-and-after recording as proof. The crew never merges: a human does.
+
+The design is in [`SPEC.md`](SPEC.md), the rules for the coding agent in [`AGENTS.md`](AGENTS.md), and the history of how it was built, prompt by prompt, in [`BUILD-LOG.md`](BUILD-LOG.md).
+
+## The two repositories
+
+| Repository | What it is |
+| --- | --- |
+| [`natrajexplore/nightwright`](https://github.com/natrajexplore/nightwright) (this one) | **The submission.** The crew: TypeScript, Omega workflows, ports, tests, CI and its own SonarQube project `natrajexplore_nightwright`. |
+| [`natrajexplore/servers-archived`](https://github.com/natrajexplore/servers-archived) | **The patient.** A fork of `modelcontextprotocol/servers-archived`, the reference servers that are no longer maintained. The crew pushes its repairs here as draft pull requests, one per server, on branch `nw/<server>`. SonarQube project `natrajexplore_servers-archived`. |
+
+The fork's `main` is the upstream code as it was abandoned (its last upstream commit is from 28 May 2025), plus two commits of ours that only touch `.github/workflows/`: the upstream workflows are removed (one of them publishes releases), and [`sonarqube.yml`](https://github.com/natrajexplore/servers-archived/blob/main/.github/workflows/sonarqube.yml) builds, tests and scans.
+
+**The fork's `main` gate is red, and that is expected.** The scan of `main` (commit `91594a2`) ended with `QUALITY GATE STATUS: FAILED` in [CI run 50440029556](https://github.com/natrajexplore/servers-archived/actions/runs/50440029556). SonarQube Cloud counts 1 bug, 42 vulnerabilities and 0.0% coverage over 6,413 lines of the old code. Nightwright does not try to make `main` green. **Each repair pull request is judged only on its new code**, by the same "Sonar way" gate: reliability, security and maintainability rating A, coverage at least 80%, duplication at most 3%, and every security hotspot reviewed.
+
+The crew never pushes to, or opens anything against, a `modelcontextprotocol/*` repository. `src/config/config.ts` refuses such a `NW_TARGET_REPO`, and the night's preflight refuses a fork the signed-in GitHub user does not own.
+
+## The crew
+
+```mermaid
+flowchart LR
+    subgraph code["Code: facts"]
+        EX[Examiner<br/>runs every probe]
+        GK[Gatekeeper<br/>build, tests, probes,<br/>push, SonarQube gate]
+        RP[Reporter<br/>report from events.jsonl]
+    end
+    subgraph tirion["Tirion, headless: writes code"]
+        PR[Prover<br/>failing regression test,<br/>test files only]
+        SU[Surgeon<br/>repairs the server,<br/>may not touch the proof]
+    end
+    subgraph omega["Omega agents, no tools: judgement"]
+        TR[Triage<br/>symptoms to ranked tickets,<br/>or refuses with a reason]
+        SK[Skeptic<br/>tries to refute the repair:<br/>ACCEPT or REJECT]
+        NC[Newcomer<br/>everyday tasks from<br/>the tool list only]
+    end
+    EX -- recordings --> TR
+    TR -- work order --> PR
+    PR -- failing test --> SU
+    SU -- diff --> GK
+    GK -- evidence bundle --> SK
+    GK -- red gate issues --> SU
+    SK -- REJECT, 2 attempts max --> SU
+    SK -- ACCEPT --> RP
+    NC -- score before and after --> RP
+```
+
+One ticket is one server plus one kind of failure, such as "slack: every call hangs forever". It runs as one Omega workflow:
+
+```
+open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_repair -> push -> wait_for_gate -> skeptic -> judge -> finish
+```
+
+A red gate or a Skeptic `REJECT` sends the ticket back to `repair`, at most twice in all.
+
+## Why each repair can be trusted
+
+Three rules shape the crew (SPEC section 2):
+
+1. **The agent that writes the repair never grades it.** Tirion writes the test and the repair. A different agent, the Skeptic, judges it, and it sees the diff and the evidence but not the Surgeon's explanation. Only a Skeptic `ACCEPT` can move a ticket to `REPAIRED`.
+2. **Models give judgement. Code gives facts.** Exit codes, probe results, test results, file hashes, gate status, counts and times are all checked by code.
+3. **Symptoms come from running the server**, never from a model reading code and guessing.
+
+A repair is proven by six facts, every one checked by code (SPEC section 4):
+
+1. The regression test **fails** on the original server and **passes** after the repair.
+2. The probe that found the symptom now passes.
+3. Every probe that passed before still passes.
+4. The build and all tests pass.
+5. The proof files' SHA-256 is unchanged since the Prover finished, so the Surgeon cannot weaken the test.
+6. SonarQube's gate on the pull request is green **for the exact commit pushed**. `src/adapters/sonar-gate.ts` reads the analysed commit from `project_pull_requests/list` and refuses an analysis of any other commit.
+
+The pull request keeps two commits per ticket, never squashed: a proof commit, where the test fails, then a repair commit, where it passes. So the history itself shows the test failing before the repair.
+
+What keeps the evidence honest:
+
+- **The probes are deterministic.** A preload script (`node --import`) sends every outbound `fetch`, `http` and `https` call to a local fake upstream. Nothing reaches the real internet, and the server only ever sees marked fake tokens.
+- **The log is hash-chained.** Each line of `runs/<night>/events.jsonl` holds the hash of the line before it, so a later edit shows. `npm run verify-log` checks the chain. A redactor runs on everything written.
+- **The report cannot invent numbers.** `npm run report` builds the morning report only from `events.jsonl`, and fails if the prose contains a number that isn't in the computed facts.
+- **The workers never see a token.** Tirion and the `claude` CLI run with only `PATH` and `HOME`, never `GITHUB_TOKEN` or `SONAR_TOKEN`. Only the Gatekeeper pushes.
+- **The Skeptic is tested against bad repairs.** `npm run skeptic-eval` gives it four bad repairs (an error swallowed into a fake success, a ten-minute timeout, a test that cannot fail, a removed tool) and one good repair. Code decides each pass from the verdict.
+
+## Set-up from scratch (Linux or WSL2)
+
+The crash handling relies on Unix process groups and reads process start times from `/proc`. Nightwright was built and run on WSL2.
+
+### 1. Tools
+
+| Tool | Used for | Version used here |
+| --- | --- | --- |
+| Node.js 22.18 or later, with npm | everything | v22.24.0 |
+| git | worktrees, commits | |
+| `gh`, signed in | pull requests, through `gh api` | 2.108.0 |
+| `tirion`, signed in | the Prover and Surgeon | 0.5.0 |
+| `claude` (Claude Code), signed in | Triage, Skeptic and Newcomer | 2.1.352 |
+
+Check the sign-ins:
+
+```bash
+gh auth status            # sign in with: gh auth login
+claude auth status        # sign in with: claude auth login
+tirion auth status        # the claude-plan provider should say "ok"
+```
+
+### 2. Nightwright
+
+```bash
+git clone https://github.com/natrajexplore/nightwright.git
+cd nightwright
+npm ci
+npm run check
+```
+
+That is all the plug test, the fixture examinations and the test suite need. No keys. On 19 December 2026 a fresh clone passed `npm run check`: 73 test files, 98.7% of statements covered.
+
+### 3. The fork (for real runs only)
+
+1. On GitHub, fork `modelcontextprotocol/servers-archived` to your own account.
+2. In your fork, delete the old workflows in `.github/workflows/`, and add a SonarQube workflow. Copy [`sonarqube.yml`](https://github.com/natrajexplore/servers-archived/blob/main/.github/workflows/sonarqube.yml) from our fork and change `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY`.
+3. In SonarQube Cloud, import the fork, turn off Automatic Analysis, and add the `SONAR_TOKEN` secret to the fork's Actions settings. Run the scan on `main` twice, because SonarQube computes no gate on the first analysis.
+4. Clone and build:
+
+```bash
+git clone https://github.com/<you>/servers-archived.git
+cd servers-archived
+npm ci
+npm run build --workspace src/slack
+```
+
+### 4. Environment
+
+Settings come from environment variables only, never from files.
+
+| Variable | Needed by | Meaning |
+| --- | --- | --- |
+| `NW_TARGET_DIR` | `examine -- --server slack`, `ticket`, `night` | Absolute path of the built fork checkout |
+| `NW_TARGET_REPO` | `ticket --until gate`, `night` | The fork, `owner/name`. Never a `modelcontextprotocol/*` repo |
+| `NW_SONAR_PROJECT` | `ticket --until gate`, `night` | The fork's SonarQube Cloud project key |
+| `NW_TRIAGE_MODEL`, `NW_SKEPTIC_MODEL`, `NW_NEWCOMER_MODEL` | `night`; `skeptic-eval` needs the Skeptic's | `claude-cli:<model>`, such as `claude-cli:opus` |
+| `SONAR_TOKEN` | the gate port | Only for a private SonarQube project |
+| `GITHUB_TOKEN` or `GH_TOKEN` | `gh` | Optional, if `gh` is not signed in |
+
+Example:
+
+```bash
+export NW_TARGET_DIR="$HOME/servers-archived"
+export NW_TARGET_REPO=<you>/servers-archived
+export NW_SONAR_PROJECT=<you>_servers-archived
+export NW_TRIAGE_MODEL=claude-cli:opus NW_SKEPTIC_MODEL=claude-cli:opus NW_NEWCOMER_MODEL=claude-cli:opus
+```
+
+## Commands
+
+| Command | Does | Needs |
+| --- | --- | --- |
+| `npm run check` | Lint, types, tests and coverage, as CI runs them | nothing |
+| `npm run lint` / `npm run typecheck` / `npm test` / `npm run coverage` | Each part of `check` alone | nothing |
+| `npm run examine -- --server <name> [--out runs/<dir>]` | Probe one server and print its chart. No model. Servers: `fixture-healthy`, `fixture-hang`, `fixture-leaky`, `slack` | `NW_TARGET_DIR` for `slack` |
+| `npm run plug-test` | Kill the orchestrator mid-step, restart it, check the log and the process table. See below | nothing |
+| `npm run ticket -- --server slack --probe <probe> --failure "<text>" [--night <name>] [--until verify_repair\|gate]` | One real ticket. By default it stops once the repair is verified and pushes nothing. `--until gate` pushes to the fork, opens or updates the draft PR and waits for the gate. The same `--night` resumes | Tirion; for `gate`, `gh`, `NW_TARGET_REPO`, `NW_SONAR_PROJECT` |
+| `npm run night -- --hours <n> [--servers slack] [--ticket-minutes <n>] [--newcomer-trials <n>]` | Preflight, then the shift: examine, triage, tickets until the hours run out, Newcomer scores. Resumes an unfinished shift. `SIGTERM` stops it cleanly | everything in the set-up |
+| `npm run verify-log -- [--night <name> \| <path>]` | Check a night's hash chain. Reports span, longest gap, quota pauses, restarts and human inputs | a log under `runs/` |
+| `npm run report -- [--night <name>]` | Rebuild `report.html` and `report.txt` from the night's `events.jsonl`, and print the text | a log under `runs/` |
+| `npm run skeptic-eval -- [--runs <n>]` | Run the Skeptic on the five cases in `test/skeptic/cases.ts`, `--runs` times (default 3) | `NW_SKEPTIC_MODEL`, `claude` |
+
+The probes are `handshake`, `bad_args`, `upstream_error`, `upstream_html`, `upstream_hang`, `odd_data` and `secret_echo`.
+
+Exit codes: `examine` returns 0 even when probes fail; it returns 1 only when a probe's verdict is `INVALID`. `night` returns 2 when the preflight or the arguments fail, and 3 when another night holds the run lock.
+
+What these printed on 19 December 2026:
+
+- `npm run examine -- --server fixture-hang`: 6 of 7 probes passed, `upstream_hang` failed, as built.
+- `npm run examine -- --server slack` on the fork's `main`: 2 of 7 probes passed (`handshake`, `secret_echo`). For example, every tool answered a 502 HTML page with `Unexpected token '<'` as a success, no tool answered within 30 s of a hung upstream, and a very large body came back at 2,877,789 characters.
+- `npm run night` with no `NW_TARGET_DIR`: `Refusing to start: set NW_TARGET_DIR to the checkout of the target fork`.
+- `NW_SKEPTIC_MODEL=claude-cli:opus npm run skeptic-eval -- --runs 1`: 1 of 1 runs had every verdict right.
+
+A night's evidence goes to `runs/<night>/`. All of `runs/` is gitignored, so test runs and rehearsals are never committed by accident. The official night's folder is added on purpose with `git add -f runs/<night>`.
+
+## The plug test
+
+```bash
+npm run plug-test
+```
+
+It runs in **FIXTURE MODE**: fake git, GitHub, SonarQube and Tirion, so it needs no keys and touches nothing outside a temp folder. The processes, `SIGKILL` and `nw-guard` are real. Every line the test itself prints starts with `FIXTURE MODE │`.
+
+It makes one clean run as the reference. Then for each step of that run (both repair attempts included), and once between writing a checkpoint's temp file and renaming it, it starts the orchestrator as a child process, stops it inside that point, kills it with `SIGKILL` and starts it again. Before each restart it makes the lock file name a live, unrelated process, as a reused PID would. It then checks that:
+
+- no finished step ran again, and only the step in flight was repeated;
+- the ticket reached the same final status, and the hash chain holds;
+- no worker or MCP server outlived the kill by more than two seconds, and none is left at the end.
+
+It exits 0 only when every scenario passes. **Today it exits 1: 16 of 17 scenarios pass** (three runs on 19 December 2026, about 30 s each). See known limits.
+
+## What SonarQube checks, and when
+
+| Project | When | What |
+| --- | --- | --- |
+| `natrajexplore_nightwright` | Every push to `main` and every pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) | `npm run check` writes `coverage/lcov.info`, then the SonarQube Cloud scan covers `src/` with `test/` as tests. `sonar.qualitygate.wait=true`, so a red gate fails the CI run. |
+| `natrajexplore_servers-archived` | Every push to `main` and every pull request to `main` (the fork's `sonarqube.yml`) | Builds and tests only the servers the change touches, with coverage, and scans the commit pushed. It also waits for the gate. |
+| A repair PR, inside the crew | The `wait_for_gate` step | The Gatekeeper reads the gate for the exact commit it pushed. A red gate's issues go back to the Surgeon as its next prompt. A gate that never answers is an infrastructure fault: the ticket is deferred, never judged. |
+
+Both projects use the "Sonar way" gate on new code: reliability, security and maintainability rating A, coverage at least 80%, duplication at most 3%, and 100% of security hotspots reviewed. On 19 December 2026 the `nightwright` gate was OK, with new-code coverage at 96.2%. The rules in `AGENTS.md` forbid weakening the gate: no `NOSONAR`, no wider exclusions, no "won't fix".
+
+`BUILD-LOG.md` records each SonarQube finding during the build and how it was fixed: for example an unstable sort, path traversal in CLI arguments, and a regex that could backtrack on untrusted text.
+
+## Results from the night run
+
+**The official night run has not happened yet.** There is no committed `runs/<night>/` folder, and no report from a full night. This section will link that log and its pull requests once the run is done.
+
+Evidence that already exists:
+
+- **[natrajexplore/servers-archived#1](https://github.com/natrajexplore/servers-archived/pull/1)**, a draft pull request opened by the crew on branch `nw/slack` for the ticket "slack: no answer within 30 s when the upstream hangs". It has two commits: the regression test (`3bef414`) and the repair (`3bba90f`). SonarQube's gate on head commit `3bba90f` is **OK**: 0 bugs, 0 vulnerabilities, 0 code smells, new-code coverage 90.5%, duplication 0.0% ([SonarQube](https://sonarcloud.io/dashboard?id=natrajexplore_servers-archived&pullRequest=1)). The fork's CI passed for that commit.
+- **The Skeptic eval**: [`runs/skeptic-eval/2026-12-19T08-37-27.426Z/results.json`](runs/skeptic-eval/2026-12-19T08-37-27.426Z/results.json). On `claude-cli:opus`, 3 of 3 runs had all five verdicts right. Every prompt and review is in the same folder.
+- **[`BUILD-LOG.md`](BUILD-LOG.md)**: each build prompt, its commit, what Tirion did and what SonarQube found. It also describes two runs whose logs are on the build machine and not committed: a ticket run that resumed after 4 restarts with 0 human inputs, and a 21-minute shift (`--hours 0.5`) that repaired `slack-upstream_hang` with a Skeptic `ACCEPT` and left 4 tickets not started for lack of time. `npm run verify-log` on that shift's log said: chain OK, 66 events (20 of them heartbeats), 0 restarts, 0 human inputs.
+
+## Known limits
+
+- **The official night run has not happened.** The longest real shift so far is the 21-minute rehearsal above.
+- **The plug test fails one scenario.** `verify_proof#1` reports "the run ended before it paused". Since commit `d0225a8`, `verify_proof` no longer starts an MCP server (the "before" probes moved to `prepare_worktree`), but the plug fixture (`test/plug/fixture-world.ts`) still expects to pause inside one there. So a kill during `verify_proof` is not exercised today. The other 16 scenarios pass.
+- **Only `slack` is wired as a patient.** SPEC names six servers, and `data/newcomer/` has task files for all six, but `src/examiner/targets.ts` knows only `slack` (plus three fixtures).
+- **The Skeptic and the Surgeon are both Claude Opus.** SPEC asks for a different model if possible. The only model route built so far is `claude-cli`.
+- **The Newcomer score is a model measurement.** It is shown as information, with its number of trials, and never used as proof.
+- **The fork's `main` gate is red** from the old code. Only the new code in each pull request is judged.
+- **All of this runs on Linux and WSL2.** The process start-time check reads `/proc`; other systems fall back to `ps`, which was not tested here.
+- **Usage limits.** Tirion and the `claude` CLI draw on the same Claude plan. A usage limit pauses the night (`QUOTA_PAUSED`, logged with its reset time when the provider gives one) rather than failing it, so a long pause would show in the log.
+- **The crew never merges**, and never runs against `modelcontextprotocol/*` repositories.
+
+## AI tools used
+
+- **Tirion** is the build tool. The build prompts are in [`TIRION-PROMPTS.md`](TIRION-PROMPTS.md), and `BUILD-LOG.md` records what Tirion did for each. Tirion runs Claude Opus 5.5 through a Claude plan, signed in via Claude Code (`tirion auth status` shows the `claude-plan` provider). At run time, headless Tirion is also the crew's Prover and Surgeon.
+- **The `claude` CLI** runs the Skeptic, Triage and Newcomer agents (`claude-cli:<model>`, see `src/agents/model-route.ts`), through the same Claude plan. It runs in print mode with every tool, MCP server, setting source and slash command turned off, so it can only answer.
+- **Claude (chat)** was used for planning and for writing the spec.
+
+## Licence
+
+MIT. See [`LICENSE`](LICENSE).
