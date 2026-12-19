@@ -67,7 +67,7 @@ export function parseTaskFile(value: unknown, server: string): NewcomerTaskFile 
   if (!isObject(value) || value['server'] !== server) throw new Error(`newcomer tasks for ${server}: the file does not name server ${server}`);
   const tasks = value['tasks'];
   if (!Array.isArray(tasks) || tasks.length !== TASKS_PER_SERVER) throw new Error(`newcomer tasks for ${server}: there must be exactly ${String(TASKS_PER_SERVER)} tasks`);
-  const problem = tasks.map(taskProblem).find((found) => found !== undefined);
+  const problem = tasks.map((task, index) => taskProblem(task, index)).find((found) => found !== undefined);
   if (problem !== undefined) throw new Error(`newcomer tasks for ${server}: ${problem}`);
   const checked = tasks as NewcomerTask[];
   const ids = checked.map((task) => task.id);

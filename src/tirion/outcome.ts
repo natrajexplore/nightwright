@@ -31,9 +31,13 @@ export function isUsageLimit(text: string): boolean {
 }
 
 const ISO_INSTANT = String.raw`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})`;
-const RESET_INSTANT = new RegExp(String.raw`resets?[ _]at(_ms)?["']?\s*[:=]?\s*["']?(${ISO_INSTANT}|\d{10,13})`, 'i');
+// Every quantifier below is followed by a character it cannot match, so no input backtracks.
+const RESET_INSTANT = new RegExp(String.raw`resets?[ _]at(_ms)?["']?\s*(?:[:=]\s*)?["']?(${ISO_INSTANT}|\d{10,13})`, 'i');
 const RESET_SECONDS = /resets_in_seconds["']?\s*[:=]\s*(\d+)/i;
-const RESET_WAIT = /resets in\s+(<\s*1m|(?:\d+\s*[dhms]\b\s*)+)/i;
+const WAIT_START = /resets in/gi;
+const SPACE = /\s/;
+const DIGIT = /\d/;
+const WORD_CHAR = /\w/;
 const UNIT_MS: Readonly<Record<string, number>> = { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1000 };
 
 function instantMs(value: string, inMilliseconds: boolean): number {
@@ -42,13 +46,44 @@ function instantMs(value: string, inMilliseconds: boolean): number {
   return inMilliseconds || value.length > 10 ? number : number * 1000;
 }
 
-function waitMs(wait: string): number {
-  if (wait.startsWith('<')) return UNIT_MS['m'] ?? 0;
-  let total = 0;
-  for (const [, amount, unit] of wait.matchAll(/(\d+)\s*([dhms])/gi)) {
-    total += Number(amount) * (UNIT_MS[(unit ?? '').toLowerCase()] ?? 0);
+function skipWhile(text: string, from: number, pattern: RegExp): number {
+  let at = from;
+  while (at < text.length && pattern.test(text.charAt(at))) at += 1;
+  return at;
+}
+
+/** One `<digits> <unit>` part of a wait, the unit ending a word, and where the next part starts. */
+function waitPart(text: string, from: number): { ms: number; end: number } | undefined {
+  const digitsEnd = skipWhile(text, from, DIGIT);
+  if (digitsEnd === from) return undefined;
+  const unitAt = skipWhile(text, digitsEnd, SPACE);
+  const unitMs = UNIT_MS[text.charAt(unitAt).toLowerCase()];
+  if (unitMs === undefined || WORD_CHAR.test(text.charAt(unitAt + 1))) return undefined;
+  return { ms: Number(text.slice(from, digitsEnd)) * unitMs, end: skipWhile(text, unitAt + 1, SPACE) };
+}
+
+/** The wait after a `resets in` that ends at `from`: whitespace, then `<1m` or parts like `1h 30m`. */
+function waitAt(text: string, from: number): number | undefined {
+  const start = skipWhile(text, from, SPACE);
+  if (start === from) return undefined;
+  if (text.charAt(start) === '<') {
+    const oneAt = skipWhile(text, start + 1, SPACE);
+    return text.slice(oneAt, oneAt + 2).toLowerCase() === '1m' ? UNIT_MS['m'] : undefined;
+  }
+  let total: number | undefined;
+  for (let part = waitPart(text, start); part !== undefined; part = waitPart(text, part.end)) {
+    total = (total ?? 0) + part.ms;
   }
   return total;
+}
+
+/** The first readable `resets in <wait>`, scanned in one pass with no backtracking. */
+function waitMs(text: string): number | undefined {
+  for (const match of text.matchAll(WAIT_START)) {
+    const ms = waitAt(text, match.index + match[0].length);
+    if (ms !== undefined) return ms;
+  }
+  return undefined;
 }
 
 function resetMs(text: string, now: Date): number | undefined {
@@ -56,9 +91,8 @@ function resetMs(text: string, now: Date): number | undefined {
   if (instant?.[2] !== undefined) return instantMs(instant[2], instant[1] !== undefined);
   const seconds = RESET_SECONDS.exec(text);
   if (seconds?.[1] !== undefined) return now.getTime() + Number(seconds[1]) * 1000;
-  const wait = RESET_WAIT.exec(text);
-  if (wait?.[1] !== undefined) return now.getTime() + waitMs(wait[1]);
-  return undefined;
+  const wait = waitMs(text);
+  return wait === undefined ? undefined : now.getTime() + wait;
 }
 
 /** When a usage limit resets, as ISO 8601 UTC, if `text` says. */

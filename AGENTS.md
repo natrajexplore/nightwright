@@ -25,3 +25,5 @@ Every repair it offers carries a before-and-after recording as proof. Read `SPEC
 - Every side effect must be safe to run twice: the step in flight at a crash WILL run again.
 - Finish a task by running `npm run check` (lint, types, tests, coverage) and reporting its real output.
 - One task, one commit, with a plain message saying what changed and why.
+- Wrap a named function passed to `map`, `filter` or `forEach` in an arrow: `xs.map((x) => f(x))`, not `xs.map(f)`.
+- Never run a regex with nested or overlapping quantifiers on untrusted text; scan it with plain string code, or a regex that cannot backtrack.

@@ -57,6 +57,40 @@ describe('findResetTime', () => {
     expect(findResetTime('resets in <1m', NOW)).toBe('2026-12-18T09:01:00.000Z');
   });
 
+  it.each([
+    ['quota exhausted; resets in 16m (09:16)', '2026-12-18T09:16:00.000Z'],
+    ['resets in 1d 2h 3m 4s', '2026-12-19T11:03:04.000Z'],
+    ['RESETS IN 2H', '2026-12-18T11:00:00.000Z'],
+    ['resets in 5 m', '2026-12-18T09:05:00.000Z'],
+    ['resets in \t 10m', '2026-12-18T09:10:00.000Z'],
+    ['resets in < 1m', '2026-12-18T09:01:00.000Z'],
+    ['resets in soon; resets in 3m', '2026-12-18T09:03:00.000Z'],
+    ['resets in 2h and more', '2026-12-18T11:00:00.000Z'],
+  ])('reads the wait in %j', (text, expected) => {
+    expect(findResetTime(text, NOW)).toBe(expected);
+  });
+
+  it.each(['resets in 5 hours', 'resets in5m', 'resets in 5x', 'resets in <2m', 'resets in m', 'resets in 1h30m'])(
+    'reads no wait from %j',
+    (text) => {
+      expect(findResetTime(text, NOW)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ['digits with no unit', `resets in ${'1'.repeat(50_000)}x`],
+    ['spaces between digits', `resets in ${'1 '.repeat(50_000)}x`],
+    ['units glued to words', `resets in ${'1hx'.repeat(30_000)}`],
+    ['repeated openings', 'resets in '.repeat(20_000)],
+    ['whitespace after an instant key', `resets_at${' '.repeat(50_000)}x`],
+    ['whitespace after a seconds key', `resets_in_seconds${' '.repeat(50_000)}x`],
+  ])('finishes quickly on an adversarial line: %s', (_name, text) => {
+    const started = performance.now();
+    findResetTime(text, NOW);
+    isUsageLimit(text);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it('reads a reset instant as ISO text, seconds or milliseconds', () => {
     expect(findResetTime('{"resets_at":"2026-12-19T03:00:00Z"}', NOW)).toBe('2026-12-19T03:00:00.000Z');
     expect(findResetTime('limit resets at 2026-12-19T03:00:00+01:00', NOW)).toBe('2026-12-19T02:00:00.000Z');
