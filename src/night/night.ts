@@ -17,7 +17,7 @@ import { EventLog } from '../evidence/event-log.ts';
 import { EVENTS, parseLine, splitLines, type JsonValue } from '../evidence/record.ts';
 import type { Redactor } from '../evidence/redact.ts';
 import type { ProcessIdentity, ProcessTable } from '../ports/process.ts';
-import type { ProbeVerdicts, TicketLedgerPort, TicketPorts, TicketSpec } from '../ports/ticket.ts';
+import type { FaultLogPort, ProbeVerdicts, TicketLedgerPort, TicketPorts, TicketSpec } from '../ports/ticket.ts';
 import type { Carry } from '../ticket/carry.ts';
 import { addTicket, findTicket, loadLedger, updateLedger, type Ledger } from '../ticket/ledger.ts';
 import { fileLedgerPort } from '../ticket/ledger-port.ts';
@@ -37,6 +37,7 @@ export const NIGHT_EVENTS = Object.freeze({
   ticketStopped: 'ticket_stopped',
   ticketStatus: 'ticket_status',
   ticketVerified: 'ticket_verified',
+  infraFault: 'infra_fault',
 });
 
 export interface NightOptions {
@@ -111,6 +112,23 @@ export function loggedLedgerPort(ledgerPath: string, now: () => Date, log: Event
       if (note?.reason !== undefined) detail['reason'] = note.reason;
       if (note?.resetAt !== undefined) detail['resetAt'] = note.resetAt;
       await append(log, ticketId, NIGHT_EVENTS.ticketStatus, detail);
+    },
+  };
+}
+
+/** Records each infrastructure fault a step meets as an `infra_fault` event, with whether it is retried or deferred. */
+export function loggedFaultPort(log: EventLog): FaultLogPort {
+  return {
+    async record(ticketId, note) {
+      const detail: Record<string, JsonValue> = {
+        kind: 'infrastructure',
+        service: note.service,
+        error: note.error,
+        attempt: note.attempt,
+        next: note.deferred ? 'DEFERRED' : 'retry',
+      };
+      if (note.retryInMs !== undefined) detail['retryInMs'] = note.retryInMs;
+      await log.append({ ticket: ticketId, step: note.step, actor: NIGHT_ACTOR, event: NIGHT_EVENTS.infraFault, detail });
     },
   };
 }
@@ -215,7 +233,7 @@ export async function runNight(options: NightOptions): Promise<NightResult> {
       ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
     });
     const ledgerPath = join(options.stateDir, 'ledger.json');
-    const ports = options.ports(loggedLedgerPort(ledgerPath, options.now, log));
+    const ports = { ...options.ports(loggedLedgerPort(ledgerPath, options.now, log)), faults: loggedFaultPort(log) };
     const night: Night = { options, log, store: new CheckpointStore(options.stateDir), ledgerPath, ports };
     const ledger = await addWorkOrder(night);
     await logStart(night, ledger, lock.takenOver);

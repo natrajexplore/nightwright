@@ -1,22 +1,33 @@
 /**
- * The pull request port: gh is scripted, git is real, pushing to a local bare
- * repository that plays the fork on GitHub. Nothing leaves the machine.
+ * The pull request port. gh is scripted in-process, or a stand-in `gh`
+ * program on PATH; git is real, pushing to a local bare repository that plays
+ * the fork on GitHub. Nothing leaves the machine.
  */
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createLocalCommandPort } from '../../src/adapters/command-local.ts';
-import { GitHubError, createGitHubForge, forgeStateFile, ghEnv, numberFromUrl, ownerOf, type GitHubForge } from '../../src/adapters/github-gh.ts';
+import { GitHubError, apiArgs, createGitHubForge, forgeStateFile, ghEnv, numberOf, ownerOf, type GitHubForge } from '../../src/adapters/github-gh.ts';
 import { createRedactor } from '../../src/evidence/redact.ts';
 import type { CommandPort, CommandRequest, CommandResult } from '../../src/ports/command.ts';
+import { isInfrastructureError } from '../../src/ports/fault.ts';
+import type { TicketPorts, TicketSpec } from '../../src/ports/ticket.ts';
 import { sectionStart } from '../../src/ticket/evidence.ts';
+import { INFRA_RETRY_DELAYS_MS } from '../../src/ticket/infra-retry.ts';
+import { runTicket } from '../../src/ticket/workflow.ts';
+import { FakeWorld } from '../fakes/ticket-ports.ts';
+import { PROJECTS_CLASSIC_ERROR } from '../fixtures/gh-errors.ts';
 
 const exec = promisify(execFile);
 const ENV = { PATH: process.env['PATH'] ?? '', HOME: tmpdir() };
 const REPO = 'me/servers-archived';
+const PULLS = `repos/${REPO}/pulls`;
+const LIST = `${PULLS}?state=open&head=me%3Anw%2Fslack&base=main&per_page=100`;
+const STAND_IN = fileURLToPath(new URL('../fixtures/stand-in-gh.ts', import.meta.url));
 
 let base: string;
 let work: string;
@@ -41,6 +52,19 @@ interface Harness {
   gh: CommandRequest[];
 }
 
+function forgeOn(command: CommandPort, repo = REPO, env: Record<string, string> = ENV): GitHubForge {
+  return createGitHubForge({
+    command,
+    repo,
+    env,
+    cwd: base,
+    worktreeFor: () => work,
+    stateFile: forgeStateFile(join(base, 'state')),
+    redactor: createRedactor(['sekrit-value-123']),
+    remoteUrl: bare,
+  });
+}
+
 function harness(script: GhScript = () => ({}), repo = REPO): Harness {
   const real = createLocalCommandPort();
   const gh: CommandRequest[] = [];
@@ -51,18 +75,12 @@ function harness(script: GhScript = () => ({}), repo = REPO): Harness {
       return Promise.resolve({ exitCode: 0, stdout: '', stderr: '', timedOut: false, durationMs: 1, ...script(request.args, request.input) });
     },
   };
-  const forge = createGitHubForge({
-    command,
-    repo,
-    env: ENV,
-    cwd: base,
-    worktreeFor: () => work,
-    stateFile: forgeStateFile(join(base, 'state')),
-    redactor: createRedactor(['sekrit-value-123']),
-    remoteUrl: bare,
-  });
-  return { forge, gh };
+  return { forge: forgeOn(command, repo), gh };
 }
+
+/** The path of a `gh api` call: the argument after the method and the version header. */
+const pathOf = (args: readonly string[]): string => args[5] ?? '';
+const json = (value: unknown): Partial<CommandResult> => ({ stdout: `${JSON.stringify(value)}\n` });
 
 beforeEach(async () => {
   base = await mkdtemp(join(tmpdir(), 'nw-gh-'));
@@ -78,25 +96,25 @@ afterEach(async () => {
 
 describe('preflight', () => {
   const answers =
-    (login: string, push = 'true'): GhScript =>
-    (args) => ({ stdout: args[1] === 'user' ? `${login}\n` : `${push}\n` });
+    (login: string, push: unknown = true): GhScript =>
+    (args) =>
+      json(pathOf(args) === 'user' ? { login } : { permissions: { push } });
 
-  it('passes when the signed-in user owns the fork and may push to it', async () => {
+  it('passes when the signed-in user owns the fork and may push to it, asking the REST API by full path', async () => {
     const h = harness(answers('Me'));
     await expect(h.forge.preflight()).resolves.toBeUndefined();
-    expect(h.gh.map((request) => request.args.slice(0, 2))).toEqual([
-      ['api', 'user'],
-      ['api', `repos/${REPO}`],
-    ]);
+    expect(h.gh.map((request) => request.args)).toEqual([apiArgs('GET', 'user', false), apiArgs('GET', `repos/${REPO}`, false)]);
   });
 
-  it('refuses a fork another user owns', async () => {
-    await expect(harness(answers('someone-else')).forge.preflight()).rejects.toThrow('which the signed-in GitHub user someone-else does not own');
-    await expect(harness(answers('')).forge.preflight()).rejects.toThrow('(none)');
+  it('refuses a fork another user owns, or no user at all, and does not retry the refusal', async () => {
+    const refusal = harness(answers('someone-else')).forge.preflight();
+    await expect(refusal).rejects.toThrow('which the signed-in GitHub user someone-else does not own');
+    await expect(refusal).rejects.toMatchObject({ retryable: false });
+    await expect(harness(() => json(null)).forge.preflight()).rejects.toThrow('(none)');
   });
 
   it('refuses a fork the user may not push to', async () => {
-    await expect(harness(answers('me', 'false')).forge.preflight()).rejects.toThrow(`me may not push to ${REPO}`);
+    await expect(harness(answers('me', false)).forge.preflight()).rejects.toThrow(`me may not push to ${REPO}`);
   });
 
   it('refuses a modelcontextprotocol repository before asking gh anything', async () => {
@@ -105,11 +123,13 @@ describe('preflight', () => {
     expect(h.gh).toEqual([]);
   });
 
-  it('reports a failing gh with its stderr, redacted', async () => {
+  it('reports a failing gh with its stderr, redacted, as a GitHub infrastructure fault', async () => {
     const h = harness(() => ({ exitCode: 1, stderr: 'HTTP 401: token sekrit-value-123 rejected' }));
-    await expect(h.forge.preflight()).rejects.toThrow('gh api user failed: HTTP 401: token [REDACTED] rejected');
-    const slow = harness(() => ({ exitCode: null, timedOut: true }));
-    await expect(slow.forge.preflight()).rejects.toThrow('timed out');
+    const failed = h.forge.preflight();
+    await expect(failed).rejects.toThrow('gh api GET user failed: HTTP 401: token [REDACTED] rejected');
+    await expect(failed).rejects.toMatchObject({ service: 'GitHub', retryable: true });
+    await expect(harness(() => ({ exitCode: null, timedOut: true })).forge.preflight()).rejects.toThrow('timed out');
+    await expect(harness(() => ({ stdout: '<html>' })).forge.preflight()).rejects.toThrow('gh api GET user answered something that is not JSON: <html>');
   });
 });
 
@@ -142,14 +162,16 @@ describe('push', () => {
     expect(JSON.parse(await readFile(join(base, 'state', 'forge.json'), 'utf8'))).toEqual({ pushed: { slack: first } });
   });
 
-  it('refuses to overwrite a branch someone else moved', async () => {
+  it('refuses to overwrite a branch someone else moved, and does not retry the refusal', async () => {
     const { forge } = harness();
     const first = await commit('one');
     await forge.push('slack', first);
     const theirs = await commit('theirs');
     await git(work, 'push', '--quiet', bare, `${theirs}:refs/heads/nw/slack`);
     const ours = await commit('ours');
-    await expect(forge.push('slack', ours)).rejects.toThrow(`nw/slack on ${REPO} is at ${theirs}, not at ${first} where the crew left it`);
+    const refused = forge.push('slack', ours);
+    await expect(refused).rejects.toThrow(`nw/slack on ${REPO} is at ${theirs}, not at ${first} where the crew left it`);
+    await expect(refused).rejects.toMatchObject({ retryable: false });
     expect(await git(bare, 'rev-parse', 'refs/heads/nw/slack')).toBe(theirs);
   });
 
@@ -160,57 +182,156 @@ describe('push', () => {
     await expect(harness().forge.push('slack', ours)).rejects.toThrow('not at nothing where the crew left it');
   });
 
-  it('reports a failing git', async () => {
-    await expect(harness().forge.push('slack', 'f'.repeat(40))).rejects.toThrow(GitHubError);
+  it('reports a failing git as a GitHub infrastructure fault', async () => {
+    const failed = harness().forge.push('slack', 'f'.repeat(40));
+    await expect(failed).rejects.toThrow(GitHubError);
+    await expect(failed).rejects.toThrow('git push failed');
   });
 });
 
 describe('ensurePullRequest', () => {
   it("finds the server's open pull request from the fork itself, ignoring others' branches of the same name", async () => {
-    const h = harness(() => ({
-      stdout: JSON.stringify([
-        { number: 3, isCrossRepository: true },
-        { number: 9, isCrossRepository: false },
-        { number: 5, isCrossRepository: false },
+    const h = harness(() =>
+      json([
+        { number: 3, head: { repo: { full_name: 'someone/servers-archived' } } },
+        { number: 9, head: { repo: { full_name: REPO } } },
+        { number: 5, head: { repo: { full_name: 'ME/servers-archived' } } },
+        { number: 6, head: { repo: null } },
       ]),
-    }));
+    );
     expect(await h.forge.ensurePullRequest('slack')).toBe(5);
-    expect(h.gh).toHaveLength(1);
-    expect(h.gh[0]?.args).toEqual(['pr', 'list', '--repo', REPO, '--head', 'nw/slack', '--base', 'main', '--state', 'open', '--json', 'number,isCrossRepository']);
+    expect(h.gh.map((request) => request.args)).toEqual([apiArgs('GET', LIST, false)]);
   });
 
-  it('creates a draft on the fork, naming it with --repo, when there is none', async () => {
-    const h = harness((args) => ({ stdout: args[1] === 'list' ? '[]' : `https://github.com/${REPO}/pull/12\n` }));
+  it('creates a draft on the fork with a REST POST when there is none', async () => {
+    const h = harness((args) => json(args[2] === 'GET' ? [] : { number: 12, draft: true }));
     expect(await h.forge.ensurePullRequest('slack')).toBe(12);
     const create = h.gh[1];
-    expect(create?.args).toEqual(['pr', 'create', '--repo', REPO, '--draft', '--base', 'main', '--head', 'nw/slack', '--title', 'Nightwright: repairs for slack', '--body-file', '-']);
-    expect(create?.input).toContain('the crew never merges');
+    expect(create?.args).toEqual(apiArgs('POST', PULLS, true));
+    expect(JSON.parse(create?.input ?? '')).toEqual({
+      title: 'Nightwright: repairs for slack',
+      head: 'nw/slack',
+      base: 'main',
+      body: expect.stringContaining('the crew never merges') as unknown,
+      draft: true,
+    });
   });
 
-  it('fails when gh pr create prints no pull request URL', async () => {
-    const h = harness((args) => ({ stdout: args[1] === 'list' ? '[]' : 'Warning: something\n' }));
-    await expect(h.forge.ensurePullRequest('slack')).rejects.toThrow('did not print a pull request URL');
+  it('fails when GitHub answers without a list or a pull request number', async () => {
+    await expect(harness(() => json({ message: 'odd' })).forge.ensurePullRequest('slack')).rejects.toThrow(`gh api GET ${PULLS} did not return a list`);
+    const noNumber = harness((args) => json(args[2] === 'GET' ? [] : { message: 'Validation Failed' }));
+    await expect(noNumber.forge.ensurePullRequest('slack')).rejects.toThrow(`gh api POST ${PULLS} returned no pull request number`);
+    expect(() => numberOf({ number: 1.5 }, 'x')).toThrow(GitHubError);
   });
 });
 
 describe('publishEvidence', () => {
-  it("replaces this ticket's section of the body, redacted, with --repo on every call", async () => {
-    const h = harness((args) => ({ stdout: args[1] === 'view' ? 'Intro\n' : '' }));
+  it("replaces this ticket's section of the body, redacted, with a REST GET and PATCH", async () => {
+    const h = harness((args) => json(args[2] === 'GET' ? { number: 12, body: 'Intro' } : { number: 12 }));
     await h.forge.publishEvidence(12, 'slack-upstream_hang', 'gate green, token sekrit-value-123');
-    expect(h.gh.map((request) => request.args)).toEqual([
-      ['pr', 'view', '12', '--repo', REPO, '--json', 'body', '--jq', '.body'],
-      ['pr', 'edit', '12', '--repo', REPO, '--body-file', '-'],
-    ]);
-    const body = h.gh[1]?.input ?? '';
+    expect(h.gh.map((request) => request.args)).toEqual([apiArgs('GET', `${PULLS}/12`, false), apiArgs('PATCH', `${PULLS}/12`, true)]);
+    const body = (JSON.parse(h.gh[1]?.input ?? '{}') as { body: string }).body;
     expect(body.startsWith(`Intro\n\n${sectionStart('slack-upstream_hang')}`)).toBe(true);
     expect(body).toContain('gate green, token [REDACTED]');
   });
 
-  it('leaves a body that already says it alone', async () => {
+  it('starts an empty body, and leaves a body that already says it alone', async () => {
+    const empty = harness((args) => json(args[2] === 'GET' ? { body: null } : {}));
+    await empty.forge.publishEvidence(12, 't', 'first');
+    expect(JSON.parse(empty.gh[1]?.input ?? '{}')).toEqual({ body: `${sectionStart('t')}\nfirst\n<!-- /nightwright:ticket:t -->` });
     const current = `Intro\n\n${sectionStart('t')}\nsame\n<!-- /nightwright:ticket:t -->`;
-    const h = harness(() => ({ stdout: `${current}\n` }));
-    await h.forge.publishEvidence(12, 't', 'same');
-    expect(h.gh).toHaveLength(1);
+    const same = harness(() => json({ body: current }));
+    await same.forge.publishEvidence(12, 't', 'same');
+    expect(same.gh).toHaveLength(1);
+  });
+});
+
+describe('with a stand-in gh program that fails every gh pr command as gh 2.46 did', () => {
+  let logFile: string;
+  let stateFile: string;
+  let bin: string;
+
+  beforeEach(async () => {
+    bin = join(base, 'bin');
+    logFile = join(base, 'gh-calls.jsonl');
+    stateFile = join(base, 'gh-state.json');
+    await mkdir(bin);
+    await writeFile(join(bin, 'gh'), `#!/bin/sh\nexec '${process.execPath}' '${STAND_IN}' "$@"\n`);
+    await chmod(join(bin, 'gh'), 0o755);
+    await writeFile(stateFile, JSON.stringify({ login: 'me', push: true, repo: REPO, pulls: [] }));
+  });
+
+  const standIn = (fail = false): GitHubForge =>
+    forgeOn(createLocalCommandPort(), REPO, {
+      ...ENV,
+      PATH: `${bin}:${ENV.PATH}`,
+      STAND_IN_GH_LOG: logFile,
+      STAND_IN_GH_STATE: stateFile,
+      ...(fail ? { STAND_IN_GH_FAIL: '1' } : {}),
+    });
+  const calls = async (): Promise<string[][]> =>
+    (await readFile(logFile, 'utf8'))
+      .split('\n')
+      .filter((line) => line !== '')
+      .map((line) => (JSON.parse(line) as { args: string[] }).args);
+
+  it('works through gh api alone: preflight, one draft PR per server, its body kept up to date', async () => {
+    const forge = standIn();
+    await forge.preflight();
+    expect(await forge.ensurePullRequest('slack')).toBe(1);
+    expect(await forge.ensurePullRequest('slack')).toBe(1);
+    await forge.publishEvidence(1, 'slack-upstream_hang', 'attempt 1');
+    await forge.publishEvidence(1, 'slack-upstream_hang', 'gate green');
+    const state = JSON.parse(await readFile(stateFile, 'utf8')) as { pulls: { draft: boolean; body: string }[] };
+    expect(state.pulls).toHaveLength(1);
+    expect(state.pulls[0]?.draft).toBe(true);
+    expect(state.pulls[0]?.body).toContain('gate green');
+    expect(state.pulls[0]?.body).not.toContain('attempt 1');
+    const made = await calls();
+    expect(made.every((args) => args[0] === 'api')).toBe(true);
+    expect(made.filter((args) => pathOf(args) !== 'user').every((args) => pathOf(args).startsWith(`repos/${REPO}`))).toBe(true);
+  });
+
+  it('turns the GraphQL Projects (classic) error into a retryable GitHub infrastructure fault', async () => {
+    const failed = standIn(true).publishEvidence(1, 't', 'x');
+    await expect(failed).rejects.toThrow(`gh api GET ${PULLS}/1 failed: ${PROJECTS_CLASSIC_ERROR}`);
+    const error: unknown = await failed.catch((caught: unknown) => caught);
+    expect(isInfrastructureError(error) && error.service === 'GitHub' && error.retryable).toBe(true);
+  });
+
+  it('in a ticket, retries the error with backoff, then defers the ticket and logs an infrastructure fault, never crashing', async () => {
+    const ticket: TicketSpec = { id: 'slack-upstream_hang', server: 'slack', failure: 'every call hangs forever', probe: 'upstream_hang' };
+    const world = new FakeWorld(ticket);
+    const real = standIn(true);
+    const ports: TicketPorts = {
+      ledger: world.ledger,
+      clock: world.clock,
+      git: world.git,
+      gate: world.gate,
+      worker: world.worker,
+      checks: world.checks,
+      skeptic: world.skeptic,
+      faults: world.faults,
+      forge: {
+        push: (server, sha) => world.forge.push(server, sha),
+        ensurePullRequest: (server) => world.forge.ensurePullRequest(server),
+        publishEvidence: (pr, id, text) => real.publishEvidence(pr, id, text),
+      },
+    };
+    const result = await runTicket(ticket, ports);
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toContain(`infrastructure fault in push: GitHub: gh api GET ${PULLS}/1 failed: ${PROJECTS_CLASSIC_ERROR}`);
+    expect(!result.ok && result.error).toContain('(3 retries used); the ticket is DEFERRED to a later run');
+    expect(world.status(ticket.id)).toBe('DEFERRED');
+    expect(world.sleeps).toEqual([...INFRA_RETRY_DELAYS_MS]);
+    expect(world.faultNotes.map((note) => [note.step, note.service, note.attempt, note.deferred])).toEqual([
+      ['push', 'GitHub', 1, false],
+      ['push', 'GitHub', 2, false],
+      ['push', 'GitHub', 3, false],
+      ['push', 'GitHub', 4, true],
+    ]);
+    expect(world.faultNotes.every((note) => note.error.includes('Projects (classic) is being deprecated'))).toBe(true);
+    expect(await calls()).toHaveLength(INFRA_RETRY_DELAYS_MS.length + 1);
   });
 });
 
@@ -228,9 +349,9 @@ describe('helpers', () => {
     expect(ghEnv({ GITHUB_TOKEN: 'a', GH_TOKEN: 'b' })['GH_TOKEN']).toBe('b');
   });
 
-  it('reads the owner and the pull request number', () => {
+  it('reads the owner, names the pull request, and pins the API version on every call', () => {
     expect(ownerOf('me/fork')).toBe('me');
-    expect(numberFromUrl('https://github.com/me/fork/pull/42\n')).toBe(42);
     expect(harness().forge.pullRequestUrl(42)).toBe(`https://github.com/${REPO}/pull/42`);
+    expect(apiArgs('PATCH', 'repos/me/fork/pulls/1', true)).toEqual(['api', '--method', 'PATCH', '-H', 'X-GitHub-Api-Version: 2022-11-28', 'repos/me/fork/pulls/1', '--input', '-']);
   });
 });

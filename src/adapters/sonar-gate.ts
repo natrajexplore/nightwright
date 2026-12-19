@@ -13,8 +13,10 @@
  *    latest analysis is checked again, and if it changed, the read starts over.
  *
  * Only status `OK` is green. Nothing by the deadline is an error, never a
- * verdict: the step fails, and the ticket can be resumed. Reads only.
+ * verdict: an infrastructure fault, so the ticket is deferred and a later run
+ * resumes it. Reads only.
  */
+import { InfrastructureError } from '../ports/fault.ts';
 import type { HttpPort } from '../ports/http.ts';
 import type { ClockPort, GatePort, GateVerdict } from '../ports/ticket.ts';
 
@@ -34,16 +36,18 @@ export interface SonarGateOptions {
   pollMs?: number;
 }
 
-export class SonarError extends Error {
+/** SonarQube refused a request or answered nonsense: an infrastructure fault, retried by the step. */
+export class SonarError extends InfrastructureError {
   constructor(message: string) {
-    super(message);
+    super('SonarQube', message);
     this.name = 'SonarError';
   }
 }
 
-export class GateTimeoutError extends Error {
+/** No gate for the commit by the deadline. It already waited, so the ticket is deferred at once. */
+export class GateTimeoutError extends InfrastructureError {
   constructor(message: string) {
-    super(message);
+    super('SonarQube', message, { retryable: false });
     this.name = 'GateTimeoutError';
   }
 }

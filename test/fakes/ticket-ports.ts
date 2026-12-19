@@ -9,7 +9,9 @@ import type {
   ChecksPort,
   ClockPort,
   CodingWorkerPort,
+  FaultLogPort,
   ForgePort,
+  InfraFaultNote,
   GatePort,
   GitPort,
   RepairRequest,
@@ -23,6 +25,7 @@ import type {
 } from '../../src/ports/ticket.ts';
 import { outcomeForExit } from '../../src/tirion/outcome.ts';
 import { upsertSection } from '../../src/ticket/evidence.ts';
+import { InfrastructureError } from '../../src/ports/fault.ts';
 import { emptyLedger, findTicket, moveTicket, addTicket, type Ledger } from '../../src/ticket/ledger.ts';
 import type { TicketStatus } from '../../src/ticket/status.ts';
 
@@ -62,6 +65,8 @@ export interface FakeScript {
   repairFaults?: WorkerRun[];
   /** The regression test breaks the server's build. */
   proofBreaksBuild?: boolean;
+  /** Calls that fail with an infrastructure fault, `times` times in a row, such as `forge.publishEvidence`. */
+  infraFaults?: { call: string; times: number; message: string; service?: string; retryable?: boolean }[];
 }
 
 type Files = Record<string, string>;
@@ -98,6 +103,9 @@ export class FakeWorld implements TicketPorts {
   /** Each pull request's body, by number. */
   readonly bodies = new Map<string, string>();
   private readonly failed = new Set<string>();
+  /** Every infrastructure fault the steps recorded. */
+  readonly faultNotes: InfraFaultNote[] = [];
+  private readonly infraFailures = new Map<string, number>();
   private readonly startCommits = new Map<string, string>();
 
   private readonly script: FakeScript;
@@ -125,7 +133,20 @@ export class FakeWorld implements TicketPorts {
       this.failed.add(call);
       throw new Error(`${call} failed once`);
     }
+    const fault = this.script.infraFaults?.find((entry) => entry.call === call);
+    const seen = this.infraFailures.get(call) ?? 0;
+    if (fault !== undefined && seen < fault.times) {
+      this.infraFailures.set(call, seen + 1);
+      throw new InfrastructureError(fault.service ?? 'GitHub', fault.message, fault.retryable === undefined ? {} : { retryable: fault.retryable });
+    }
   }
+
+  faults: FaultLogPort = {
+    record: async (_ticketId, note) => {
+      this.faultNotes.push(note);
+      await Promise.resolve();
+    },
+  };
 
   /** The attempt of the latest repair request. A repeated attempt (after a crash) keeps its number. */
   private attempt(): number {

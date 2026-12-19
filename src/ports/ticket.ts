@@ -173,8 +173,27 @@ export interface SkepticPort {
   review(request: SkepticRequest): Promise<SkepticVerdict>;
 }
 
+/** One infrastructure fault a step met, for the log. */
+export interface InfraFaultNote {
+  step: string;
+  /** The service that failed, such as `GitHub`. */
+  service: string;
+  error: string;
+  /** 1 for the first failure of this call. */
+  attempt: number;
+  /** The wait before the next try. Unset when the ticket is deferred instead. */
+  retryInMs?: number;
+  deferred: boolean;
+}
+
+/** Where infrastructure faults are recorded. The night fills it in with its event log. */
+export interface FaultLogPort {
+  record(ticketId: string, note: InfraFaultNote): Promise<void>;
+}
+
 export interface TicketPorts {
   ledger: TicketLedgerPort;
+  faults?: FaultLogPort;
   clock: ClockPort;
   git: GitPort;
   forge: ForgePort;

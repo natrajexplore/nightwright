@@ -1,9 +1,15 @@
 /**
- * The pull request port on GitHub, through `gh` and `git`, for the fork named
- * in `NW_TARGET_REPO` and nothing else:
+ * The pull request port on GitHub, through `gh api` and `git`, for the fork
+ * named in `NW_TARGET_REPO` and nothing else:
  *
- * - Every `gh` call that acts on a repository names it with `--repo`, so gh's
- *   default repository is never used.
+ * - Pull requests are found, created, read and updated through GitHub's REST
+ *   API (`repos/<owner>/<name>/pulls`), never through `gh pr`, whose GraphQL
+ *   queries change with the gh version (gh 2.46 asks for the retired
+ *   `projectCards` and fails). The API version is pinned with a header.
+ * - Every path names the fork from `NW_TARGET_REPO` in full; gh's default
+ *   repository and its `{owner}/{repo}` placeholders are never used.
+ * - Every failure of gh, git or GitHub is a `GitHubError`, an infrastructure
+ *   fault: the step retries it with backoff, then defers the ticket.
  * - `preflight` refuses a fork the signed-in user does not own, or one under
  *   `modelcontextprotocol`, before anything is sent.
  * - `push` sends a known commit to `nw/<server>` with a lease on the commit the
@@ -21,6 +27,7 @@ import { join } from 'node:path';
 import { isNotFound, writeFileAtomic } from '../evidence/atomic-write.ts';
 import type { Redactor } from '../evidence/redact.ts';
 import type { CommandPort } from '../ports/command.ts';
+import { InfrastructureError, type InfrastructureErrorOptions } from '../ports/fault.ts';
 import type { ForgePort } from '../ports/ticket.ts';
 import { upsertSection } from '../ticket/evidence.ts';
 import { branchFor } from './git-clone.ts';
@@ -28,6 +35,7 @@ import { branchFor } from './git-clone.ts';
 export const GH_TIMEOUT_MS = 60_000;
 export const PUSH_TIMEOUT_MS = 120_000;
 export const BASE_BRANCH = 'main';
+export const API_VERSION = '2022-11-28';
 const PROTECTED_OWNER = 'modelcontextprotocol';
 const CREDENTIALS = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'];
 
@@ -55,11 +63,20 @@ export interface GitHubForge extends ForgePort {
   pullRequestUrl(pr: number): string;
 }
 
-export class GitHubError extends Error {
-  constructor(message: string) {
-    super(message);
+export class GitHubError extends InfrastructureError {
+  constructor(message: string, options: InfrastructureErrorOptions = {}) {
+    super('GitHub', message, options);
     this.name = 'GitHubError';
   }
+}
+
+type Method = 'GET' | 'POST' | 'PATCH';
+
+/** A pull request as the REST API returns it: the fields the port reads. */
+interface RestPull {
+  number?: unknown;
+  body?: unknown;
+  head?: { repo?: { full_name?: unknown } | null };
 }
 
 interface ForgeState {
@@ -91,11 +108,24 @@ export function pullRequestBody(server: string): string {
   ].join('\n');
 }
 
-/** The pull request number at the end of the URL `gh pr create` prints. */
-export function numberFromUrl(output: string): number {
-  const match = /\/pull\/(\d+)\s*$/.exec(output.trim());
-  if (match?.[1] === undefined) throw new GitHubError(`gh pr create did not print a pull request URL: ${output.trim()}`);
-  return Number(match[1]);
+/** The arguments of one `gh api` call: the method, the full path, the pinned API version, a JSON body on stdin. */
+export function apiArgs(method: Method, path: string, withBody: boolean): string[] {
+  return ['api', '--method', method, '-H', `X-GitHub-Api-Version: ${API_VERSION}`, path, ...(withBody ? ['--input', '-'] : [])];
+}
+
+function parseJson(text: string, what: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new GitHubError(`${what} answered something that is not JSON: ${text.trim().slice(0, 200)}`);
+  }
+}
+
+/** The pull request's number, which must be a positive whole number. */
+export function numberOf(pull: RestPull, what: string): number {
+  const value = pull.number;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) throw new GitHubError(`${what} returned no pull request number`);
+  return value;
 }
 
 async function loadState(file: string): Promise<ForgeState> {
@@ -111,20 +141,26 @@ export function createGitHubForge(options: GitHubForgeOptions): GitHubForge {
   const { command, repo, env, redactor } = options;
   const owner = ownerOf(repo);
 
-  const run = async (program: 'gh' | 'git', args: readonly string[], cwd: string, input?: string): Promise<string> => {
+  const run = async (program: 'gh' | 'git', label: string, args: readonly string[], cwd: string, input?: string): Promise<string> => {
     const timeoutMs = program === 'gh' ? GH_TIMEOUT_MS : PUSH_TIMEOUT_MS;
     const result = await command.run({ command: program, args, cwd, env, timeoutMs, ...(input === undefined ? {} : { input }) });
     if (result.exitCode !== 0) {
       const detail = result.timedOut ? 'timed out' : redactor.text(result.stderr.trim() || result.stdout.trim());
-      throw new GitHubError(`${program} ${args.slice(0, 2).join(' ')} failed: ${detail}`);
+      throw new GitHubError(`${label} failed: ${detail}`);
     }
     return result.stdout;
   };
-  const gh = (args: readonly string[], input?: string): Promise<string> => run('gh', args, options.cwd, input);
+  /** One REST call on GitHub, its answer parsed. */
+  const api = async (method: Method, path: string, body?: Record<string, unknown>): Promise<unknown> => {
+    const label = `gh api ${method} ${path}`;
+    const out = await run('gh', label, apiArgs(method, path, body !== undefined), options.cwd, body === undefined ? undefined : JSON.stringify(body));
+    return parseJson(out, label);
+  };
+  const pulls = `repos/${repo}/pulls`;
   const remoteUrl = options.remoteUrl ?? `https://github.com/${repo}.git`;
 
   const remoteHead = async (worktree: string, ref: string): Promise<string> => {
-    const out = await run('git', [...CREDENTIALS, 'ls-remote', remoteUrl, ref], worktree);
+    const out = await run('git', 'git ls-remote', [...CREDENTIALS, 'ls-remote', remoteUrl, ref], worktree);
     return out.split('\t')[0]?.trim() ?? '';
   };
 
@@ -137,13 +173,15 @@ export function createGitHubForge(options: GitHubForgeOptions): GitHubForge {
 
   return {
     async preflight(): Promise<void> {
-      if (owner.toLowerCase() === PROTECTED_OWNER) throw new GitHubError(`NW_TARGET_REPO is ${repo}: the crew never works on a modelcontextprotocol repository`);
-      const login = (await gh(['api', 'user', '--jq', '.login'])).trim();
-      if (login.toLowerCase() !== owner.toLowerCase()) {
-        throw new GitHubError(`NW_TARGET_REPO is ${repo}, which the signed-in GitHub user ${login || '(none)'} does not own`);
-      }
-      const canPush = (await gh(['api', `repos/${repo}`, '--jq', '.permissions.push'])).trim();
-      if (canPush !== 'true') throw new GitHubError(`${login} may not push to ${repo}`);
+      const refuse = (message: string): never => {
+        throw new GitHubError(message, { retryable: false });
+      };
+      if (owner.toLowerCase() === PROTECTED_OWNER) refuse(`NW_TARGET_REPO is ${repo}: the crew never works on a modelcontextprotocol repository`);
+      const user = (await api('GET', 'user')) as { login?: unknown } | null;
+      const login = typeof user?.login === 'string' ? user.login : '';
+      if (login.toLowerCase() !== owner.toLowerCase()) refuse(`NW_TARGET_REPO is ${repo}, which the signed-in GitHub user ${login || '(none)'} does not own`);
+      const fork = (await api('GET', `repos/${repo}`)) as { permissions?: { push?: unknown } } | null;
+      if (fork?.permissions?.push !== true) refuse(`${login} may not push to ${repo}`);
     },
 
     pullRequestUrl(pr: number): string {
@@ -158,32 +196,45 @@ export function createGitHubForge(options: GitHubForgeOptions): GitHubForge {
       if (remote !== commit) {
         const expected = (await loadState(options.stateFile)).pushed[server] ?? '';
         if (remote !== expected) {
-          throw new GitHubError(`${branch} on ${repo} is at ${remote || 'nothing'}, not at ${expected || 'nothing'} where the crew left it; refusing to overwrite it`);
+          throw new GitHubError(`${branch} on ${repo} is at ${remote || 'nothing'}, not at ${expected || 'nothing'} where the crew left it; refusing to overwrite it`, {
+            retryable: false,
+          });
         }
-        await run('git', [...CREDENTIALS, 'push', '--quiet', `--force-with-lease=${ref}:${expected}`, remoteUrl, `${commit}:${ref}`], worktree);
+        await run('git', 'git push', [...CREDENTIALS, 'push', '--quiet', `--force-with-lease=${ref}:${expected}`, remoteUrl, `${commit}:${ref}`], worktree);
       }
       await record(server, commit);
     },
 
     async ensurePullRequest(server: string): Promise<number> {
       const branch = branchFor(server);
-      const listed = await gh(['pr', 'list', '--repo', repo, '--head', branch, '--base', BASE_BRANCH, '--state', 'open', '--json', 'number,isCrossRepository']);
-      const own = (JSON.parse(listed) as { number: number; isCrossRepository: boolean }[])
-        .filter((pr) => !pr.isCrossRepository)
-        .map((pr) => pr.number)
+      const query = new URLSearchParams({ state: 'open', head: `${owner}:${branch}`, base: BASE_BRANCH, per_page: '100' });
+      const listed = await api('GET', `${pulls}?${query.toString()}`);
+      if (!Array.isArray(listed)) throw new GitHubError(`gh api GET ${pulls} did not return a list`);
+      const own = (listed as RestPull[])
+        .filter((pull) => {
+          const name = pull.head?.repo?.full_name;
+          return typeof name === 'string' && name.toLowerCase() === repo.toLowerCase();
+        })
+        .map((pull) => numberOf(pull, `gh api GET ${pulls}`))
         .sort((a, b) => a - b);
       if (own[0] !== undefined) return own[0];
-      const title = `Nightwright: repairs for ${server}`;
-      const created = await gh(['pr', 'create', '--repo', repo, '--draft', '--base', BASE_BRANCH, '--head', branch, '--title', title, '--body-file', '-'], pullRequestBody(server));
-      return numberFromUrl(created);
+      const created = await api('POST', pulls, {
+        title: `Nightwright: repairs for ${server}`,
+        head: branch,
+        base: BASE_BRANCH,
+        body: pullRequestBody(server),
+        draft: true,
+      });
+      return numberOf(created as RestPull, `gh api POST ${pulls}`);
     },
 
     async publishEvidence(pr: number, ticketId: string, evidence: string): Promise<void> {
-      const body = await gh(['pr', 'view', String(pr), '--repo', repo, '--json', 'body', '--jq', '.body']);
-      const current = body.replace(/\n$/, '');
+      const path = `${pulls}/${String(pr)}`;
+      const pull = (await api('GET', path)) as RestPull | null;
+      const current = typeof pull?.body === 'string' ? pull.body : '';
       const next = upsertSection(current, ticketId, redactor.text(evidence));
       if (next === current) return;
-      await gh(['pr', 'edit', String(pr), '--repo', repo, '--body-file', '-'], next);
+      await api('PATCH', path, { body: next });
     },
   };
 }

@@ -70,14 +70,17 @@ function runRepair(input: JsonObject, ports: TicketPorts, options: steps.StepOpt
 }
 
 /** In a run that stops early, `finish` records a final status only for a ticket that has one. */
-function stopOrFinish(carry: Carry, ports: TicketPorts, stopAfter: StopAfter): Promise<Carry> {
-  if (carry.outcome !== undefined) return steps.finish(carry, ports);
+function stopOrFinish(carry: Carry, ports: TicketPorts, stopAfter: StopAfter, options: steps.StepOptions): Promise<Carry> {
+  if (carry.outcome !== undefined) return steps.finish(carry, ports, options);
   return Promise.resolve({ ...carry, stoppedAfter: stopAfter });
 }
 
 function stepRuns(ports: TicketPorts, definition: TicketWorkflowOptions): Record<StepId, StepRun> {
-  const on = (step: (carry: Carry, ports: TicketPorts) => Promise<Carry>): StepRun => (input) => step(carryOf(input), ports);
   const options = definition.steps ?? {};
+  const on =
+    (step: (carry: Carry, ports: TicketPorts, options: steps.StepOptions) => Promise<Carry>): StepRun =>
+    (input) =>
+      step(carryOf(input), ports, options);
   const { stopAfter } = definition;
   return {
     open_ticket: (input) => steps.openTicket(parseTicketSpec(input), ports),
@@ -90,7 +93,7 @@ function stepRuns(ports: TicketPorts, definition: TicketWorkflowOptions): Record
     wait_for_gate: on(steps.waitForGate),
     skeptic: on(steps.skeptic),
     judge: (input) => steps.judge(carryOf(input)),
-    finish: stopAfter === undefined ? on(steps.finish) : (input) => stopOrFinish(carryOf(input), ports, stopAfter),
+    finish: stopAfter === undefined ? on(steps.finish) : (input) => stopOrFinish(carryOf(input), ports, stopAfter, options),
   };
 }
 

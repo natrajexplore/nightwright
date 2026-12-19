@@ -17,6 +17,8 @@ import {
   STEP_IDS,
 } from '../../src/ticket/workflow.ts';
 import { FakeWorld, PROOF_FILE, SERVER_FILE, type FakeScript } from '../fakes/ticket-ports.ts';
+import { PROJECTS_CLASSIC_ERROR } from '../fixtures/gh-errors.ts';
+import { INFRA_RETRY_DELAYS_MS } from '../../src/ticket/infra-retry.ts';
 
 const LOST = { outcome: 'CONNECTION_LOST', exitCode: 75 } as const;
 const LIMIT = { outcome: 'QUOTA_PAUSED', exitCode: 1, resetAt: '2026-12-18T10:30:00.000Z' } as const;
@@ -147,6 +149,41 @@ describe('ticket workflow faults and resume', () => {
     expect(!result.ok && result.error).toContain('Surgeon: provider connection lost, 3 retries used; the ticket is DEFERRED');
     expect(world.status(SLACK.id)).toBe('DEFERRED');
     expect(world.sleeps).toEqual([...CONNECTION_RETRY_DELAYS_MS]);
+  });
+
+  it('a GitHub fault is retried with backoff, and the ticket carries on', async () => {
+    const { world, result } = await run({ infraFaults: [{ call: 'forge.publishEvidence', times: 2, message: PROJECTS_CLASSIC_ERROR }] });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIRED' });
+    expect(world.sleeps).toEqual(INFRA_RETRY_DELAYS_MS.slice(0, 2));
+    expect(world.faultNotes.map((note) => [note.step, note.attempt, note.retryInMs, note.deferred])).toEqual([
+      ['push', 1, INFRA_RETRY_DELAYS_MS[0], false],
+      ['push', 2, INFRA_RETRY_DELAYS_MS[1], false],
+    ]);
+    expect(world.moves.map((move) => move.to)).toEqual(['RUNNING', 'REPAIRED']);
+  });
+
+  it('a GitHub fault that outlasts its retries defers the ticket, with no final status', async () => {
+    const { world, result } = await run({ infraFaults: [{ call: 'forge.push', times: 9, message: 'ECONNRESET' }] });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toBe('infrastructure fault in push: GitHub: ECONNRESET (3 retries used); the ticket is DEFERRED to a later run');
+    expect(world.status(SLACK.id)).toBe('DEFERRED');
+    expect(world.moves.at(-1)).toEqual({ to: 'DEFERRED', reason: 'infrastructure fault in push: GitHub: ECONNRESET' });
+    expect(world.count('forge.push')).toBe(INFRA_RETRY_DELAYS_MS.length + 1);
+  });
+
+  it('a gate that waited out its deadline is not retried: the ticket is deferred at once', async () => {
+    const { world, result } = await run({ infraFaults: [{ call: 'gate.waitForGate', times: 1, message: 'no quality gate', service: 'SonarQube', retryable: false }] });
+    expect(!result.ok && result.error).toBe('infrastructure fault in wait_for_gate: SonarQube: no quality gate (not retried); the ticket is DEFERRED to a later run');
+    expect(world.sleeps).toEqual([]);
+    expect(world.status(SLACK.id)).toBe('DEFERRED');
+    expect(world.faultNotes).toEqual([{ step: 'wait_for_gate', service: 'SonarQube', error: 'no quality gate', attempt: 1, deferred: true }]);
+  });
+
+  it('uses the retry delays the steps are given', async () => {
+    const world = new FakeWorld(SLACK, { gates: [false, false], infraFaults: [{ call: 'forge.publishEvidence', times: 99, message: 'HTTP 502' }] });
+    const result = await runTicket(SLACK, world, { steps: { infraRetryDelaysMs: [5] } });
+    expect(!result.ok && result.error).toContain('infrastructure fault in push: GitHub: HTTP 502 (1 retries used)');
+    expect(world.sleeps).toEqual([5]);
   });
 
   it('a usage limit pauses the ticket until the reset time, then the same worker runs again', async () => {

@@ -15,6 +15,7 @@ import type { TicketSpec } from '../../src/ports/ticket.ts';
 import { scratchDir } from '../evidence/helpers.ts';
 import { FakeWorld, type FakeScript } from '../fakes/ticket-ports.ts';
 import { logFacts, readRecords } from '../plug/log-checks.ts';
+import { PROJECTS_CLASSIC_ERROR } from '../fixtures/gh-errors.ts';
 
 const SLACK: TicketSpec = { id: 'slack-hang', server: 'slack', failure: 'every call hangs forever', probe: 'upstream_hang' };
 const ME: ProcessIdentity = { pid: 100, startTime: 'boot+100' };
@@ -122,6 +123,27 @@ describe('night orchestrator', () => {
     expect(facts.resumedFrom).toEqual([{ 'slack-hang': 6 }]);
     expect(facts.rerunAfterFinish).toEqual([]);
     expect(facts.startedAgain).toEqual(['push#1']);
+    expect(s.world.count('worker.prove')).toBe(1);
+  });
+
+  it('logs each GitHub fault as an infrastructure fault, defers the ticket, and a later start finishes it', async () => {
+    const s = await setup({ infraFaults: [{ call: 'forge.publishEvidence', times: 4, message: PROJECTS_CLASSIC_ERROR }] });
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'DEFERRED' } });
+    const records = readRecords(s.options.logPath);
+    const faults = records.filter((record) => record.event === 'infra_fault');
+    expect(faults.map((record) => [record.step, record.detail])).toEqual([
+      ['push', { kind: 'infrastructure', service: 'GitHub', error: PROJECTS_CLASSIC_ERROR, attempt: 1, next: 'retry', retryInMs: 30_000 }],
+      ['push', { kind: 'infrastructure', service: 'GitHub', error: PROJECTS_CLASSIC_ERROR, attempt: 2, next: 'retry', retryInMs: 120_000 }],
+      ['push', { kind: 'infrastructure', service: 'GitHub', error: PROJECTS_CLASSIC_ERROR, attempt: 3, next: 'retry', retryInMs: 480_000 }],
+      ['push', { kind: 'infrastructure', service: 'GitHub', error: PROJECTS_CLASSIC_ERROR, attempt: 4, next: 'DEFERRED' }],
+    ]);
+    expect(records.find((record) => record.event === 'ticket_status' && JSON.stringify(record.detail).includes('DEFERRED'))?.detail).toEqual({
+      from: 'RUNNING',
+      to: 'DEFERRED',
+      reason: `infrastructure fault in push: GitHub: ${PROJECTS_CLASSIC_ERROR}`,
+    });
+    expect(events(s)).toContain('ticket_stopped');
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
     expect(s.world.count('worker.prove')).toBe(1);
   });
 

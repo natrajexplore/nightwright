@@ -8,6 +8,7 @@
 import type { ProbeVerdicts, RepairRequest, TicketPorts, TicketSpec, WorkerRequest } from '../ports/ticket.ts';
 import { need, type Carry } from './carry.ts';
 import { gateFeedback, renderEvidence } from './evidence.ts';
+import { withInfraRetry } from './infra-retry.ts';
 import { proofFilesProblem, proverPaths, repairFilesProblem, surgeonPaths } from './paths.ts';
 import { describeRun, runWorker, type WorkerRunOptions } from './worker-run.ts';
 
@@ -24,6 +25,8 @@ export function afterLabel(attempt: number): string {
 /** Settings of the steps themselves, such as the worker's retry delays. */
 export interface StepOptions {
   worker?: WorkerRunOptions;
+  /** Waits before each retry of a GitHub or SonarQube fault. Default `INFRA_RETRY_DELAYS_MS`. */
+  infraRetryDelaysMs?: readonly number[];
 }
 
 /** A refused ticket goes straight to `finish`; any other is now RUNNING. */
@@ -181,25 +184,40 @@ export async function verifyRepair(carry: Carry, ports: TicketPorts): Promise<Ca
   return checked;
 }
 
+type Retry = <T>(call: () => Promise<T>) => Promise<T>;
+
+/** Calls to GitHub and SonarQube in `step`, retried on an infrastructure fault, then deferred. */
+function infra(step: string, carry: Carry, ports: TicketPorts, options: StepOptions): Retry {
+  const context = { step, ticket: carry.ticket, ports, ...(options.infraRetryDelaysMs === undefined ? {} : { delaysMs: options.infraRetryDelaysMs }) };
+  return (call) => withInfraRetry(context, call);
+}
+
 /** Writes this ticket's evidence into the pull request body. Replacing a section is safe to repeat. */
-async function publish(carry: Carry, ports: TicketPorts): Promise<void> {
-  if (carry.pr !== undefined) await ports.forge.publishEvidence(carry.pr, carry.ticket.id, renderEvidence(carry));
+async function publish(carry: Carry, ports: TicketPorts, retry: Retry): Promise<void> {
+  const { pr } = carry;
+  if (pr !== undefined) await retry(() => ports.forge.publishEvidence(pr, carry.ticket.id, renderEvidence(carry)));
 }
 
 /** Pushes the repair to `nw/<server>`, finds or opens the server's draft pull request, and records the evidence there. */
-export async function push(carry: Carry, ports: TicketPorts): Promise<Carry> {
-  await ports.forge.push(carry.ticket.server, need(carry, 'repairCommit'));
-  const pr = await ports.forge.ensurePullRequest(carry.ticket.server);
+export async function push(carry: Carry, ports: TicketPorts, options: StepOptions = {}): Promise<Carry> {
+  const retry = infra('push', carry, ports, options);
+  const { server } = carry.ticket;
+  const commit = need(carry, 'repairCommit');
+  await retry(() => ports.forge.push(server, commit));
+  const pr = await retry(() => ports.forge.ensurePullRequest(server));
   const pushed: Carry = { ...carry, pushed: true, pr };
   // A gate read for an earlier attempt is not this commit's.
   delete pushed.gate;
-  await publish(pushed, ports);
+  await publish(pushed, ports, retry);
   return pushed;
 }
 
 /** Proof check 6: the gate on the pull request, for the exact commit. */
-export async function waitForGate(carry: Carry, ports: TicketPorts): Promise<Carry> {
-  const gate = await ports.gate.waitForGate(need(carry, 'pr'), need(carry, 'repairCommit'));
+export async function waitForGate(carry: Carry, ports: TicketPorts, options: StepOptions = {}): Promise<Carry> {
+  const retry = infra('wait_for_gate', carry, ports, options);
+  const pr = need(carry, 'pr');
+  const commit = need(carry, 'repairCommit');
+  const gate = await retry(() => ports.gate.waitForGate(pr, commit));
   const read: Carry = {
     ...carry,
     gate: {
@@ -209,7 +227,7 @@ export async function waitForGate(carry: Carry, ports: TicketPorts): Promise<Car
       ...(gate.url === undefined ? {} : { url: gate.url }),
     },
   };
-  await publish(read, ports);
+  await publish(read, ports, retry);
   return read;
 }
 
@@ -252,16 +270,17 @@ export function judge(carry: Carry): Carry {
  * accepted commit; any other ticket that touched the branch returns it there.
  * The ledger moves last, so a crash before it runs this step again.
  */
-export async function finish(carry: Carry, ports: TicketPorts): Promise<Carry> {
+export async function finish(carry: Carry, ports: TicketPorts, options: StepOptions = {}): Promise<Carry> {
+  const retry = infra('finish', carry, ports, options);
   const outcome = need(carry, 'outcome');
   const server = carry.ticket.server;
   if (outcome === 'REPAIRED') {
     await ports.git.markAccepted(server, need(carry, 'repairCommit'));
   } else if (outcome !== 'REFUSED') {
     const accepted = await ports.git.restoreBranch(server);
-    if (carry.pushed === true) await ports.forge.push(server, accepted);
+    if (carry.pushed === true) await retry(() => ports.forge.push(server, accepted));
   }
-  await publish(carry, ports);
+  await publish(carry, ports, retry);
   await ports.ledger.move(carry.ticket.id, outcome);
   return carry;
 }
