@@ -9,6 +9,10 @@
  * - `NW_SONAR_PROJECT`: the fork's SonarQube Cloud project key, for the gate.
  *   `SONAR_TOKEN` (read only by the gate port) is needed for a private project.
  *
+ * - `NW_TRIAGE_MODEL`, `NW_SKEPTIC_MODEL`, `NW_NEWCOMER_MODEL`: the model each
+ *   judging agent runs on, as `<route>:<model>` (see `src/agents/model-route.ts`),
+ *   such as `claude-cli:opus`. An agent whose model is not set is not built.
+ *
  * Omega keeps the key that encrypts its file stores (the Tirion session store
  * among them) in `$OMEGA_HOME/store.key`, else `~/.omega/store.key`. The night
  * pins `OMEGA_HOME` to `state/omega/`, so a restarted run opens the sessions
@@ -16,11 +20,17 @@
  */
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseModelRoute } from '../agents/model-route.ts';
 
 export const TARGET_DIR_ENV = 'NW_TARGET_DIR';
 export const TARGET_REPO_ENV = 'NW_TARGET_REPO';
 export const SONAR_PROJECT_ENV = 'NW_SONAR_PROJECT';
 export const OMEGA_HOME_ENV = 'OMEGA_HOME';
+
+/** The model string of each judging agent, by its config field. */
+export const MODEL_ENV = { triageModel: 'NW_TRIAGE_MODEL', skepticModel: 'NW_SKEPTIC_MODEL', newcomerModel: 'NW_NEWCOMER_MODEL' } as const;
+
+export type AgentModels = Partial<Record<keyof typeof MODEL_ENV, string>>;
 
 export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -43,6 +53,12 @@ export interface NightConfig {
   runsDir: string;
   /** The Prover and Surgeon prompt templates. */
   promptsDir: string;
+  /** Triage's model string, when set. */
+  triageModel?: string;
+  /** The Skeptic's model string, when set. */
+  skepticModel?: string;
+  /** The Newcomer's model string, when set. */
+  newcomerModel?: string;
 }
 
 export type ConfigResult = { ok: true; config: NightConfig } | { ok: false; error: string };
@@ -61,6 +77,19 @@ function targetRepo(env: Env): { ok: true; repo?: string } | { ok: false; error:
   return { ok: true, repo };
 }
 
+/** The model strings that are set, each checked to be a known route. */
+export function agentModels(env: Env): { ok: true; models: AgentModels } | { ok: false; error: string } {
+  const models: AgentModels = {};
+  for (const [field, name] of Object.entries(MODEL_ENV) as [keyof typeof MODEL_ENV, string][]) {
+    const text = env[name]?.trim();
+    if (!text) continue;
+    const parsed = parseModelRoute(text);
+    if (!parsed.ok) return { ok: false, error: `${name}: ${parsed.error}` };
+    models[field] = parsed.route.id;
+  }
+  return { ok: true, models };
+}
+
 export function loadConfig(env: Env, root: string = REPO_ROOT): ConfigResult {
   const target = env[TARGET_DIR_ENV]?.trim();
   if (!target) return { ok: false, error: `set ${TARGET_DIR_ENV} to the checkout of the target fork` };
@@ -69,6 +98,8 @@ export function loadConfig(env: Env, root: string = REPO_ROOT): ConfigResult {
   if (!repo.ok) return repo;
   const sonarProject = env[SONAR_PROJECT_ENV]?.trim();
   if (sonarProject && !/^[\w.:-]+$/.test(sonarProject)) return { ok: false, error: `${SONAR_PROJECT_ENV} is not a SonarQube project key: ${sonarProject}` };
+  const models = agentModels(env);
+  if (!models.ok) return models;
   const stateDir = join(root, 'state');
   const config: NightConfig = {
     targetDir: resolve(target),
@@ -80,6 +111,7 @@ export function loadConfig(env: Env, root: string = REPO_ROOT): ConfigResult {
     promptsDir: join(root, 'prompts'),
     ...(repo.repo === undefined ? {} : { targetRepo: repo.repo }),
     ...(sonarProject ? { sonarProject } : {}),
+    ...models.models,
   };
   return { ok: true, config };
 }

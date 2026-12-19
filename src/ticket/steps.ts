@@ -232,9 +232,15 @@ export async function waitForGate(carry: Carry, ports: TicketPorts, options: Ste
   return read;
 }
 
+/**
+ * The Skeptic tries to refute the repair from the repair diff, the proof diff
+ * and the facts code checked. It is never shown what the Surgeon said.
+ */
 export async function skeptic(carry: Carry, ports: TicketPorts): Promise<Carry> {
   const worktree = need(carry, 'worktree');
-  const diff = await ports.git.diff(worktree, need(carry, 'proofCommit'), need(carry, 'repairCommit'));
+  const proofCommit = need(carry, 'proofCommit');
+  const diff = await ports.git.diff(worktree, proofCommit, need(carry, 'repairCommit'));
+  const proof = await ports.git.diff(worktree, need(carry, 'startCommit'), proofCommit);
   const evidence = JSON.stringify({
     proofFiles: carry.proofFiles,
     proofHashes: carry.proofHashes,
@@ -244,7 +250,7 @@ export async function skeptic(carry: Carry, ports: TicketPorts): Promise<Carry> 
     probesAfter: carry.probesAfter,
     gate: carry.gate,
   });
-  const verdict = await ports.skeptic.review({ ticket: carry.ticket, diff, evidence });
+  const verdict = await ports.skeptic.review({ ticket: carry.ticket, attempt: need(carry, 'attempt'), diff, proof, evidence });
   return { ...carry, verdict: { verdict: verdict.verdict, reason: verdict.reason } };
 }
 
@@ -275,6 +281,7 @@ export async function finish(carry: Carry, ports: TicketPorts, options: StepOpti
   const retry = infra('finish', carry, ports, options);
   const outcome = need(carry, 'outcome');
   const server = carry.ticket.server;
+  if (outcome === 'REPAIRED' && carry.verdict?.verdict !== 'ACCEPT') throw new Error(`ticket ${carry.ticket.id} is marked REPAIRED without a Skeptic ACCEPT`);
   if (outcome === 'REPAIRED') {
     await ports.git.markAccepted(server, need(carry, 'repairCommit'));
   } else if (outcome !== 'REFUSED') {

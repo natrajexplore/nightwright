@@ -1,0 +1,15 @@
+{
+  "server": "slack",
+  "tasks": [
+    { "id": "slack-01", "task": "Find the last 5 messages in the channel C01GENERAL.", "expect": { "tool": "slack_get_channel_history", "arguments": { "channel_id": "C01GENERAL", "limit": 5 } } },
+    { "id": "slack-02", "task": "Post the message \"Deploy finished\" in the channel C02DEPLOYS.", "expect": { "tool": "slack_post_message", "arguments": { "channel_id": "C02DEPLOYS", "text": { "$contains": ["deploy finished"] } } } },
+    { "id": "slack-03", "task": "List up to 20 public channels in the workspace.", "expect": { "tool": "slack_list_channels", "arguments": { "limit": 20 } } },
+    { "id": "slack-04", "task": "Reply \"On it\" in the thread 1712345678.000100 in channel C03SUPPORT.", "expect": { "tool": "slack_reply_to_thread", "arguments": { "channel_id": "C03SUPPORT", "thread_ts": "1712345678.000100", "text": { "$contains": ["on it"] } } } },
+    { "id": "slack-05", "task": "React with the thumbsup emoji to the message 1712345678.000200 in channel C01GENERAL.", "expect": { "tool": "slack_add_reaction", "arguments": { "channel_id": "C01GENERAL", "timestamp": "1712345678.000200", "reaction": { "$oneOf": ["thumbsup", "+1", "thumbs_up", ":thumbsup:"] } } } },
+    { "id": "slack-06", "task": "Show every reply in the thread 1712345678.000300 in channel C04RANDOM.", "expect": { "tool": "slack_get_thread_replies", "arguments": { "channel_id": "C04RANDOM", "thread_ts": "1712345678.000300" } } },
+    { "id": "slack-07", "task": "List up to 50 users of the workspace.", "expect": { "tool": "slack_get_users", "arguments": { "limit": 50 } } },
+    { "id": "slack-08", "task": "Get the profile of the user U05ALICE.", "expect": { "tool": "slack_get_user_profile", "arguments": { "user_id": "U05ALICE" } } },
+    { "id": "slack-09", "task": "Read the 10 most recent messages in channel C02DEPLOYS.", "expect": { "tool": "slack_get_channel_history", "arguments": { "channel_id": "C02DEPLOYS", "limit": 10 } } },
+    { "id": "slack-10", "task": "Say \"Standup in 5 minutes\" in channel C01GENERAL.", "expect": { "tool": "slack_post_message", "arguments": { "channel_id": "C01GENERAL", "text": { "$contains": ["standup", "5 minutes"] } } } }
+  ]
+}

@@ -45,10 +45,19 @@ describe('loadConfig', () => {
     ['a malformed NW_TARGET_REPO', { NW_TARGET_DIR: '/fork', NW_TARGET_REPO: 'not a repo' }, 'owner/name'],
     ['an upstream NW_TARGET_REPO', { NW_TARGET_DIR: '/fork', NW_TARGET_REPO: 'modelcontextprotocol/servers-archived' }, 'never works on'],
     ['a malformed NW_SONAR_PROJECT', { NW_TARGET_DIR: '/fork', NW_SONAR_PROJECT: 'a key&x=1' }, 'not a SonarQube project key'],
+    ['an unknown model route', { NW_TARGET_DIR: '/fork', NW_SKEPTIC_MODEL: 'openai:gpt-5' }, 'NW_SKEPTIC_MODEL: model openai:gpt-5 names route openai'],
+    ['a model with no route', { NW_TARGET_DIR: '/fork', NW_TRIAGE_MODEL: 'opus' }, 'NW_TRIAGE_MODEL'],
   ])('refuses %s', (_name, env, error) => {
     const loaded = loadConfig(env, '/repo');
     expect(loaded.ok).toBe(false);
     expect(!loaded.ok && loaded.error).toContain(error);
+  });
+
+  it('reads each judging agent\'s model string from its own variable', () => {
+    const loaded = loadConfig({ NW_TARGET_DIR: '/fork', NW_TRIAGE_MODEL: 'claude-cli:sonnet', NW_SKEPTIC_MODEL: ' claude-cli:opus ', NW_NEWCOMER_MODEL: 'claude-cli:haiku' }, '/repo');
+    expect(loaded.ok && loaded.config).toMatchObject({ triageModel: 'claude-cli:sonnet', skepticModel: 'claude-cli:opus', newcomerModel: 'claude-cli:haiku' });
+    const bare = loadConfig({ NW_TARGET_DIR: '/fork', NW_SKEPTIC_MODEL: ' ' }, '/repo');
+    expect(bare.ok && 'skepticModel' in bare.config).toBe(false);
   });
 
   it('defaults to this repository', () => {

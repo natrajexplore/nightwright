@@ -1,0 +1,15 @@
+{
+  "server": "everart",
+  "tasks": [
+    { "id": "everart-01", "task": "Generate an image of a lighthouse at sunset.", "expect": { "tool": "generate_image", "arguments": { "prompt": { "$contains": ["lighthouse", "sunset"] } } } },
+    { "id": "everart-02", "task": "Generate 3 images of a red fox in the snow.", "expect": { "tool": "generate_image", "arguments": { "prompt": { "$contains": ["fox", "snow"] }, "image_count": 3 } } },
+    { "id": "everart-03", "task": "Generate an ultra high quality image of a mountain lake, using the FLUX1.1-ultra model.", "expect": { "tool": "generate_image", "arguments": { "prompt": { "$contains": ["mountain lake"] }, "model": { "$oneOf": ["9000", "9000:FLUX1.1-ultra"] } } } },
+    { "id": "everart-04", "task": "Make a vector-art logo of a coffee cup, with the Recraft-Vector model.", "expect": { "tool": "generate_image", "arguments": { "prompt": { "$contains": ["coffee cup"] }, "model": { "$oneOf": ["8000", "8000:Recraft-Vector"] } } } },
+    { "id": "everart-05", "task": "Generate a photorealistic portrait of an old fisherman, using the Recraft-Real model.", "expect": { "tool": "generate_image", "arguments": { "prompt": { "$contains": ["fisherman"] }, "model": { "$oneOf": ["7000", "7000:Recraft-Real"] } } } },
+    { "id": "everart-06", "task": "Generate 2 images of a futuristic city skyline with Stable Diffusion 3.5.", "expect": { "tool": "generate_image", "arguments": { "prompt": { "$contains": ["city", "skyline"] }, "model": { "$oneOf": ["6000", "6000:SD3.5"] }, "image_count": 2 } } },
+    { "id": "everart-07", "task": "Draw a cartoon cat wearing a wizard hat.", "expect": { "tool": "generate_image", "arguments": { "prompt": { "$contains": ["cat", "wizard hat"] } } } },
+    { "id": "everart-08", "task": "Generate 4 images of a bowl of ramen.", "expect": { "tool": "generate_image", "arguments": { "prompt": { "$contains": ["ramen"] }, "image_count": 4 } } },
+    { "id": "everart-09", "task": "Create an image of a medieval castle on a hill, with the standard FLUX1.1 model.", "expect": { "tool": "generate_image", "arguments": { "prompt": { "$contains": ["castle"] }, "model": { "$oneOf": ["5000", "5000:FLUX1.1"] } } } },
+    { "id": "everart-10", "task": "Generate an image of a sailboat on a calm sea.", "expect": { "tool": "generate_image", "arguments": { "prompt": { "$contains": ["sailboat"] } } } }
+  ]
+}

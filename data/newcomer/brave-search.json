@@ -1,0 +1,15 @@
+{
+  "server": "brave-search",
+  "tasks": [
+    { "id": "brave-01", "task": "Search the web for \"rust async runtime comparison\".", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["rust async runtime comparison"] } } } },
+    { "id": "brave-02", "task": "Search the web for \"node 22 release notes\" and give me 5 results.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["node 22 release notes"] }, "count": 5 } } },
+    { "id": "brave-03", "task": "Show the second page of 10 web results for \"typescript strict mode\".", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["typescript strict mode"] }, "count": 10, "offset": { "$oneOf": [1, 10] } } } },
+    { "id": "brave-04", "task": "Find pizza restaurants near Central Park.", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["pizza", "central park"] } } } },
+    { "id": "brave-05", "task": "Find 3 dentists near downtown Austin.", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["dentist", "austin"] }, "count": 3 } } },
+    { "id": "brave-06", "task": "Look up recent news on the web about the James Webb telescope.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["james webb"] } } } },
+    { "id": "brave-07", "task": "Find a hardware store near Union Square, San Francisco.", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["hardware store", "union square"] } } } },
+    { "id": "brave-08", "task": "Search the web for \"how to center a div\", 20 results.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["center a div"] }, "count": 20 } } },
+    { "id": "brave-09", "task": "Which gas stations are near Heathrow Airport?", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["gas station", "heathrow"] } } } },
+    { "id": "brave-10", "task": "Search the web for the official documentation of the PostgreSQL JSONB type.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["postgres", "jsonb"] } } } }
+  ]
+}

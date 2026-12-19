@@ -19,6 +19,7 @@ import {
 import { FakeWorld, PROOF_FILE, SERVER_FILE, type FakeScript } from '../fakes/ticket-ports.ts';
 import { PROJECTS_CLASSIC_ERROR } from '../fixtures/gh-errors.ts';
 import { INFRA_RETRY_DELAYS_MS } from '../../src/ticket/infra-retry.ts';
+import { finish, judge } from '../../src/ticket/steps.ts';
 
 const LOST = { outcome: 'CONNECTION_LOST', exitCode: 75 } as const;
 const LIMIT = { outcome: 'QUOTA_PAUSED', exitCode: 1, resetAt: '2026-12-18T10:30:00.000Z' } as const;
@@ -131,6 +132,26 @@ describe('ticket workflow repair loop', () => {
     expect(world.skepticRequests).toHaveLength(2);
     expect(world.skepticRequests[1]?.evidence).toContain('"baselineProbes":["bad_args","handshake"],"symptomProbe":"upstream_hang"');
     expect(world.accepted.get('slack')).toBe(world.remote.get('slack'));
+  });
+
+  it('the Skeptic sees the repair diff, the proof diff and the checked facts, and nothing from the Surgeon', async () => {
+    const { world } = await run({ verdicts: ['REJECT', 'ACCEPT'] });
+    const [first, second] = world.skepticRequests;
+    expect(Object.keys(first ?? {}).sort((a, b) => a.localeCompare(b))).toEqual(['attempt', 'diff', 'evidence', 'proof', 'ticket']);
+    expect(first).toMatchObject({ attempt: 1, ticket: SLACK });
+    expect(second?.attempt).toBe(2);
+    expect(first?.proof).toBe('diff c0..c1');
+    expect(first?.diff).toMatch(/^diff c1\.\.c\d+$/);
+    expect(JSON.parse(first?.evidence ?? '{}')).toHaveProperty('gate.green', true);
+  });
+
+  it('only a Skeptic ACCEPT makes a ticket REPAIRED', async () => {
+    const world = new FakeWorld(SLACK);
+    const carry = { ticket: SLACK, outcome: 'REPAIRED' as const, repairCommit: 'c2', verdict: { verdict: 'REJECT' as const, reason: 'no' } };
+    await expect(finish(carry, world)).rejects.toThrow('REPAIRED without a Skeptic ACCEPT');
+    await expect(finish({ ticket: SLACK, outcome: 'REPAIRED', repairCommit: 'c2' }, world)).rejects.toThrow('without a Skeptic ACCEPT');
+    expect(world.status(SLACK.id)).not.toBe('REPAIRED');
+    expect(judge({ ticket: SLACK, gate: { green: true, issues: [] } })).toMatchObject({ outcome: 'SKEPTIC_REJECTED', reason: 'Skeptic rejected: no verdict' });
   });
 });
 

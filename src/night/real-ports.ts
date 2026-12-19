@@ -2,11 +2,16 @@
  * The real ports for one night, from its configuration: git on a clone of
  * the target fork, checks on its build, tests and probes, the coding worker
  * on headless Tirion, the pull request host on gh (with `NW_TARGET_REPO`) and
- * the gate on SonarQube Cloud (with `NW_SONAR_PROJECT`). The Skeptic is not
- * built yet, nor is a port whose setting is missing: a call to one fails
- * loudly rather than pretend.
+ * the gate on SonarQube Cloud (with `NW_SONAR_PROJECT`) and the Skeptic on
+ * the model in `NW_SKEPTIC_MODEL`. A port whose setting is missing is not
+ * built: a call to one fails loudly rather than pretend.
  */
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { modelProviders } from '../agents/models.ts';
+import { createSkeptic, type SkepticRecord } from '../agents/skeptic.ts';
+import { writeFileAtomic } from '../evidence/atomic-write.ts';
 import { createLocalCommandPort } from '../adapters/command-local.ts';
 import { createGitClonePort, worktreePath } from '../adapters/git-clone.ts';
 import { createGitHubForge, forgeStateFile, ghEnv, type GitHubForge } from '../adapters/github-gh.ts';
@@ -56,8 +61,30 @@ export const UNBUILT: { forge: ForgePort; gate: GatePort; skeptic: SkepticPort }
     publishEvidence: () => notBuilt('the pull request port (set NW_TARGET_REPO)'),
   },
   gate: { waitForGate: () => notBuilt('the gate port (set NW_SONAR_PROJECT)') },
-  skeptic: { review: () => notBuilt('the Skeptic') },
+  skeptic: { review: () => notBuilt('the Skeptic (set NW_SKEPTIC_MODEL)') },
 };
+
+/** An empty folder for a model process to run in, so it reads no project file. */
+export function modelCwd(): string {
+  const dir = join(tmpdir(), 'nightwright-model');
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+/** Saves one review, redacted, as `runs/<night>/<ticket>/skeptic-<attempt>/`. */
+export async function saveReview(nightDir: string, redactor: Redactor, record: SkepticRecord): Promise<void> {
+  const dir = join(nightDir, record.ticketId, `skeptic-${String(record.attempt)}`);
+  await writeFileAtomic(join(dir, 'prompt.md'), redactor.text(record.prompt));
+  const review = { model: record.model, answers: record.answers, problems: record.problems, verdict: record.verdict };
+  await writeFileAtomic(join(dir, 'review.json'), `${redactor.text(JSON.stringify(review, null, 2))}\n`);
+}
+
+function realSkeptic(options: RealPortsOptions, command: CommandPort): SkepticPort {
+  const model = options.config.skepticModel;
+  if (model === undefined) return UNBUILT.skeptic;
+  const providers = modelProviders([model], { command, env: toolEnv(options.hostEnv), cwd: modelCwd() });
+  return createSkeptic({ model, providers, onReview: (record) => saveReview(options.nightDir, options.redactor, record) });
+}
 
 type ForgeOptions = Pick<RealPortsOptions, 'config' | 'redactor' | 'hostEnv' | 'command'>;
 
@@ -127,6 +154,6 @@ export function realPorts(options: RealPortsOptions, ledger: TicketLedgerPort): 
     worker: createTirionWorker({ tirion, promptsDir: config.promptsDir, nightDir, redactor }),
     forge: realForge({ ...options, command }) ?? UNBUILT.forge,
     gate: realGate(options),
-    skeptic: UNBUILT.skeptic,
+    skeptic: realSkeptic(options, command),
   };
 }

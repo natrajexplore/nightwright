@@ -163,14 +163,23 @@ export interface ChecksPort {
 
 export type SkepticVerdict = { verdict: 'ACCEPT'; reason: string } | { verdict: 'REJECT'; reason: string };
 
+/**
+ * What the Skeptic sees: the repair, the proof and the facts code checked.
+ * Never the Surgeon's own account of its work.
+ */
 export interface SkepticRequest {
   ticket: TicketSpec;
+  /** The repair attempt, 1 or 2. */
+  attempt: number;
+  /** The repair: the diff from the proof commit to the repair commit. */
   diff: string;
-  /** The facts code checked, as JSON text. */
+  /** The proof: the diff from the start commit to the proof commit, the regression test. */
+  proof: string;
+  /** The facts code checked (probes before and after, the gate), as JSON text. */
   evidence: string;
 }
 
-/** The Skeptic: an agent with no tools that tries to refute the repair. */
+/** The Skeptic: an agent with no tools that tries to refute the repair. Only its ACCEPT makes a ticket REPAIRED. */
 export interface SkepticPort {
   review(request: SkepticRequest): Promise<SkepticVerdict>;
 }

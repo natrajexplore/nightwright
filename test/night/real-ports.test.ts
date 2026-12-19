@@ -1,8 +1,11 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { NightConfig } from '../../src/config/config.ts';
 import { createRedactor } from '../../src/evidence/redact.ts';
-import { UNBUILT, realClock, realForge, realPorts, toolEnv } from '../../src/night/real-ports.ts';
+import { UNBUILT, modelCwd, realClock, realForge, realPorts, toolEnv } from '../../src/night/real-ports.ts';
+import type { CommandPort, CommandRequest } from '../../src/ports/command.ts';
 import type { TirionPort } from '../../src/ports/tirion.ts';
 
 const CONFIG: NightConfig = {
@@ -47,7 +50,33 @@ describe('realPorts', () => {
     expect(() => UNBUILT.forge.ensurePullRequest('slack')).toThrow('set NW_TARGET_REPO');
     expect(() => UNBUILT.forge.publishEvidence(1, 't', 'e')).toThrow('set NW_TARGET_REPO');
     expect(() => UNBUILT.gate.waitForGate(1, 'c')).toThrow('set NW_SONAR_PROJECT');
-    expect(() => UNBUILT.skeptic.review({ ticket: { id: 't', server: 's', failure: 'f', probe: 'p' }, diff: '', evidence: '' })).toThrow('the Skeptic');
+    expect(() => UNBUILT.skeptic.review({ ticket: { id: 't', server: 's', failure: 'f', probe: 'p' }, attempt: 1, diff: '', proof: '', evidence: '' })).toThrow('set NW_SKEPTIC_MODEL');
+  });
+
+  it('builds the Skeptic only with NW_SKEPTIC_MODEL, on the claude CLI with PATH and HOME only, and saves each review redacted', async () => {
+    const ledger = { move: () => Promise.resolve() };
+    const tirionPort: TirionPort = { run: () => Promise.reject(new Error('not run')) };
+    const nightDir = await mkdtemp(join(tmpdir(), 'nw-skeptic-'));
+    const requests: CommandRequest[] = [];
+    const command: CommandPort = {
+      run: (request) => {
+        requests.push(request);
+        if (request.command === 'claude') return Promise.resolve({ exitCode: 0, stdout: JSON.stringify({ is_error: false, result: '{"verdict":"REJECT","reason":"token ghp_abcdefghijklmnopqrstuvwxyz0123456789 logged"}' }), stderr: '', timedOut: false, durationMs: 1 });
+        return Promise.reject(new Error(`unexpected ${request.command}`));
+      },
+    };
+    const hostEnv = { PATH: '/bin', HOME: '/h', GITHUB_TOKEN: 'ghp_x', SONAR_TOKEN: 'squ_y' };
+    const ports = realPorts({ config: { ...CONFIG, skepticModel: 'claude-cli:opus' }, nightDir, redactor: createRedactor(), hostEnv, tirionPort, command }, ledger);
+    expect(ports.skeptic).not.toBe(UNBUILT.skeptic);
+    const verdict = await ports.skeptic.review({ ticket: { id: 't1', server: 's', failure: 'f', probe: 'upstream_hang' }, attempt: 2, diff: 'd', proof: 'p', evidence: '{}' });
+    expect(verdict.verdict).toBe('REJECT');
+    expect(requests[0]).toMatchObject({ command: 'claude', env: { PATH: '/bin', HOME: '/h' }, cwd: modelCwd() });
+    expect(requests[0]?.args).toContain('opus');
+    const review = await readFile(join(nightDir, 't1', 'skeptic-2', 'review.json'), 'utf8');
+    expect(review).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789');
+    expect(JSON.parse(review)).toMatchObject({ model: 'claude-cli:opus', problems: [], verdict: { verdict: 'REJECT' } });
+    await expect(readFile(join(nightDir, 't1', 'skeptic-2', 'prompt.md'), 'utf8')).resolves.toContain('repair attempt 2');
+    await rm(nightDir, { recursive: true, force: true });
   });
 
   it('gives git, npm and node only PATH and HOME', () => {

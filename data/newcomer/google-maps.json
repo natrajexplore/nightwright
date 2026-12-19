@@ -1,0 +1,15 @@
+{
+  "server": "google-maps",
+  "tasks": [
+    { "id": "maps-01", "task": "Get the coordinates of 1600 Amphitheatre Parkway, Mountain View, CA.", "expect": { "tool": "maps_geocode", "arguments": { "address": { "$contains": ["1600 amphitheatre parkway", "mountain view"] } } } },
+    { "id": "maps-02", "task": "What address is at latitude 40.7128, longitude -74.006?", "expect": { "tool": "maps_reverse_geocode", "arguments": { "latitude": 40.7128, "longitude": -74.006 } } },
+    { "id": "maps-03", "task": "Find coffee shops.", "expect": { "tool": "maps_search_places", "arguments": { "query": { "$contains": ["coffee"] } } } },
+    { "id": "maps-04", "task": "Find pharmacies within 1000 metres of latitude 51.5074, longitude -0.1278.", "expect": { "tool": "maps_search_places", "arguments": { "query": { "$contains": ["pharmac"] }, "location": { "latitude": 51.5074, "longitude": -0.1278 }, "radius": 1000 } } },
+    { "id": "maps-05", "task": "Get the details of the place with ID ChIJN1t_tDeuEmsRUsoyG83frY4.", "expect": { "tool": "maps_place_details", "arguments": { "place_id": "ChIJN1t_tDeuEmsRUsoyG83frY4" } } },
+    { "id": "maps-06", "task": "Get driving directions from Boston to New York.", "expect": { "tool": "maps_directions", "arguments": { "origin": { "$contains": ["boston"] }, "destination": { "$contains": ["new york"] } } } },
+    { "id": "maps-07", "task": "Give me walking directions from the Louvre to the Eiffel Tower.", "expect": { "tool": "maps_directions", "arguments": { "origin": { "$contains": ["louvre"] }, "destination": { "$contains": ["eiffel"] }, "mode": "walking" } } },
+    { "id": "maps-08", "task": "Compare travel distances from Seattle and from Portland to Vancouver, in one call.", "expect": { "tool": "maps_distance_matrix", "arguments": { "origins": [ { "$contains": ["seattle"] }, { "$contains": ["portland"] } ], "destinations": [ { "$contains": ["vancouver"] } ] } } },
+    { "id": "maps-09", "task": "What is the elevation at latitude 27.9881, longitude 86.925?", "expect": { "tool": "maps_elevation", "arguments": { "locations": [ { "latitude": 27.9881, "longitude": 86.925 } ] } } },
+    { "id": "maps-10", "task": "Get cycling directions from Amsterdam Centraal to Vondelpark.", "expect": { "tool": "maps_directions", "arguments": { "origin": { "$contains": ["amsterdam centraal"] }, "destination": { "$contains": ["vondelpark"] }, "mode": "bicycling" } } }
+  ]
+}
