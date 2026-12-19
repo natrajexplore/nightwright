@@ -7,7 +7,17 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { EXIT_NOT_VERIFIED, EXIT_USAGE, EXIT_VERIFIED, parseTicketArgs, probeComparison, renderResult, runTicketCli, type TicketCliIo } from '../../src/cli/ticket.ts';
+import {
+  EXIT_NOT_VERIFIED,
+  EXIT_USAGE,
+  EXIT_VERIFIED,
+  parseTicketArgs,
+  probeComparison,
+  renderPushed,
+  renderResult,
+  runTicketCli,
+  type TicketCliIo,
+} from '../../src/cli/ticket.ts';
 import type { NightOptions } from '../../src/night/night.ts';
 import { acquireRunLock } from '../../src/night/run-lock.ts';
 import type { TicketSpec } from '../../src/ports/ticket.ts';
@@ -55,6 +65,7 @@ describe('parseTicketArgs', () => {
   it('makes the ticket from the arguments', () => {
     expect(parseTicketArgs(ARGS)).toEqual({ ticket: TICKET, night: 'n1' });
     expect(parseTicketArgs(ARGS.slice(0, 6))).toEqual({ ticket: TICKET });
+    expect(parseTicketArgs([...ARGS, '--until', 'gate'])).toEqual({ ticket: TICKET, night: 'n1', until: 'gate' });
   });
 
   it.each([
@@ -62,6 +73,7 @@ describe('parseTicketArgs', () => {
     ['an unknown probe', ['--server', 'slack', '--probe', 'nope', '--failure', 'x']],
     ['a night that is a path', [...ARGS.slice(0, 6), '--night', '../x']],
     ['an unknown flag', [...ARGS, '--push']],
+    ['an unknown --until', [...ARGS, '--until', 'skeptic']],
   ])('refuses %s', (_name, argv) => {
     expect(parseTicketArgs(argv)).toBeUndefined();
   });
@@ -94,7 +106,7 @@ describe('runTicketCli', () => {
     expect(text).toContain('repair commit  c2');
     expect(text).toMatch(/upstream_hang\s+FAIL\s+PASS/);
     expect(text).toContain('Nothing was pushed.');
-    expect(world.count('git.push')).toBe(0);
+    expect(world.count('forge.push')).toBe(0);
     const log = await readFile(join(root, 'runs', 'n1', 'events.jsonl'), 'utf8');
     expect(log).toContain('"event":"ticket_verified"');
     expect(log).toContain('"repairCommit":"c2"');
@@ -119,6 +131,56 @@ describe('runTicketCli', () => {
     out = [];
     expect(await runTicketCli(ARGS, io(), overrides)).toBe(EXIT_NOT_VERIFIED);
     expect(out.join('')).toContain('already has a final status: REPAIR_FAILED');
+  });
+
+  describe('--until gate', () => {
+    const GATE_ENV = { NW_TARGET_DIR: '/fork', NW_TARGET_REPO: 'me/fork', NW_SONAR_PROJECT: 'me_fork' };
+    const GATE_ARGS = [...ARGS, '--until', 'gate'];
+    const forgeOk = { preflight: () => Promise.resolve(), pullRequestUrl: (pr: number) => `https://github.com/me/fork/pull/${String(pr)}` };
+
+    it('pushes, opens the draft PR, stops at a green gate, and shows the PR link and the gate', async () => {
+      const { world, overrides } = fakes();
+      const code = await runTicketCli(GATE_ARGS, io({ ...GATE_ENV }), overrides, { forge: () => forgeOk });
+      expect(code).toBe(EXIT_VERIFIED);
+      const text = out.join('');
+      expect(text).toContain('pushing to me/fork and stopping at a green gate on me_fork.');
+      expect(text).toContain('Ticket slack-upstream_hang: VERIFIED. stopped after wait_for_gate');
+      expect(text).toContain('Pull request: https://github.com/me/fork/pull/1');
+      expect(text).toContain('Quality gate: green for c2');
+      expect(world.count('forge.push')).toBe(1);
+      expect(world.count('skeptic.review')).toBe(0);
+      const log = await readFile(join(root, 'runs', 'n1', 'events.jsonl'), 'utf8');
+      expect(log).toContain('"gate":{"green":true');
+    });
+
+    it('shows a red gate and its issues when both attempts stay red', async () => {
+      const { overrides } = fakes({ gates: [false, false] });
+      const code = await runTicketCli(GATE_ARGS, io({ ...GATE_ENV }), overrides, { forge: () => forgeOk });
+      expect(code).toBe(EXIT_NOT_VERIFIED);
+      expect(out.join('')).toContain('GATE_RED');
+    });
+
+    it('refuses to start without the fork, without the project key, or when the preflight fails', async () => {
+      const { overrides } = fakes();
+      expect(await runTicketCli(GATE_ARGS, io({ NW_TARGET_DIR: '/fork' }), overrides)).toBe(EXIT_USAGE);
+      expect(err.join('')).toContain('Refusing to start: set NW_TARGET_REPO');
+      expect(await runTicketCli(GATE_ARGS, io({ NW_TARGET_DIR: '/fork', NW_TARGET_REPO: 'me/fork' }), overrides, { forge: () => forgeOk })).toBe(EXIT_USAGE);
+      expect(err.join('')).toContain('set NW_SONAR_PROJECT');
+      const notMine = { ...forgeOk, preflight: () => Promise.reject(new Error('NW_TARGET_REPO is me/fork, which the signed-in GitHub user you does not own')) };
+      expect(await runTicketCli(GATE_ARGS, io({ ...GATE_ENV }), overrides, { forge: () => notMine })).toBe(EXIT_USAGE);
+      expect(err.join('')).toContain('which the signed-in GitHub user you does not own');
+    });
+  });
+
+  it('says nothing was pushed when a gate run ended before the push', () => {
+    expect(renderPushed({ ok: false, error: 'x', checkpoint: undefined }, () => '')).toBe('');
+    const carry = { ticket: TICKET };
+    expect(renderPushed({ ok: true, status: 'REPAIR_FAILED', reason: 'r', attempts: 1, carry }, () => '')).toBe('Nothing was pushed.');
+    const pushed = { ...carry, pr: 3, repairCommit: 'c', gate: { green: false, issues: ['S1 a.ts: b'], analysisId: 'an' } };
+    expect(renderPushed({ ok: true, status: 'GATE_RED', reason: 'r', attempts: 2, carry: pushed }, (pr) => `u/${String(pr)}`)).toBe(
+      'Pull request: u/3\nQuality gate: red for c, analysis an\n    S1 a.ts: b',
+    );
+    expect(renderPushed({ ok: true, status: 'GATE_RED', reason: 'r', attempts: 2, carry: { ...carry, pr: 3 } }, () => 'u')).toContain('Quality gate: not read');
   });
 
   it('refuses bad arguments, a missing NW_TARGET_DIR, and a run beside a live one', async () => {

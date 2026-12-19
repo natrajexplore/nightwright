@@ -6,6 +6,8 @@
  * - `NW_TARGET_DIR`: the checkout of the target fork. Required.
  * - `NW_TARGET_REPO`: the fork on GitHub, `owner/name`. Only the Gatekeeper's
  *   push reads it; never a `modelcontextprotocol/*` repository.
+ * - `NW_SONAR_PROJECT`: the fork's SonarQube Cloud project key, for the gate.
+ *   `SONAR_TOKEN` (read only by the gate port) is needed for a private project.
  *
  * Omega keeps the key that encrypts its file stores (the Tirion session store
  * among them) in `$OMEGA_HOME/store.key`, else `~/.omega/store.key`. The night
@@ -17,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 export const TARGET_DIR_ENV = 'NW_TARGET_DIR';
 export const TARGET_REPO_ENV = 'NW_TARGET_REPO';
+export const SONAR_PROJECT_ENV = 'NW_SONAR_PROJECT';
 export const OMEGA_HOME_ENV = 'OMEGA_HOME';
 
 export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -26,6 +29,8 @@ export interface NightConfig {
   targetDir: string;
   /** `owner/name` of the fork on GitHub, when set. */
   targetRepo?: string;
+  /** The fork's SonarQube Cloud project key, when set. */
+  sonarProject?: string;
   /** Ledger, run lock, checkpoints, git bookkeeping and the Omega home. Ignored by git. */
   stateDir: string;
   /** Omega's home: its store key lives here. Inside `stateDir`. */
@@ -62,6 +67,8 @@ export function loadConfig(env: Env, root: string = REPO_ROOT): ConfigResult {
   if (!isAbsolute(target)) return { ok: false, error: `${TARGET_DIR_ENV} must be an absolute path, not ${target}` };
   const repo = targetRepo(env);
   if (!repo.ok) return repo;
+  const sonarProject = env[SONAR_PROJECT_ENV]?.trim();
+  if (sonarProject && !/^[\w.:-]+$/.test(sonarProject)) return { ok: false, error: `${SONAR_PROJECT_ENV} is not a SonarQube project key: ${sonarProject}` };
   const stateDir = join(root, 'state');
   const config: NightConfig = {
     targetDir: resolve(target),
@@ -72,6 +79,7 @@ export function loadConfig(env: Env, root: string = REPO_ROOT): ConfigResult {
     runsDir: join(root, 'runs'),
     promptsDir: join(root, 'prompts'),
     ...(repo.repo === undefined ? {} : { targetRepo: repo.repo }),
+    ...(sonarProject ? { sonarProject } : {}),
   };
   return { ok: true, config };
 }

@@ -125,14 +125,18 @@ function proofEdges(): AgentWorkflowEdge[] {
   ];
 }
 
-function ticketEdges(): AgentWorkflowEdge[] {
+/**
+ * The whole run, or with `afterGreen` set to `finish`, one that stops once the
+ * gate is green, before the Skeptic. A red gate goes round the repair loop either way.
+ */
+function ticketEdges(afterGreen: 'skeptic' | 'finish' = 'skeptic'): AgentWorkflowEdge[] {
   return [
     ...proofEdges(),
     ...onwardOrFinish('verify_repair', 'push'),
     workflowEdge('push', 'wait_for_gate'),
-    workflowEdge('wait_for_gate', 'skeptic', { condition: { path: 'output.content.gate.green', equals: true } }),
+    workflowEdge('wait_for_gate', afterGreen, { condition: { path: 'output.content.gate.green', equals: true } }),
     workflowEdge('wait_for_gate', 'judge', { condition: { path: 'output.content.gate.green', equals: false } }),
-    workflowEdge('skeptic', 'judge'),
+    ...(afterGreen === 'skeptic' ? [workflowEdge('skeptic', 'judge')] : []),
     workflowLoopEdge('judge', 'repair', {
       id: 'repair-loop',
       label: 'gate red or REJECT',
@@ -146,15 +150,42 @@ function ticketEdges(): AgentWorkflowEdge[] {
 /** The steps of a run that stops after `verify_repair`: no push, no gate, no Skeptic. */
 export const STOP_AFTER_STEP_IDS: readonly StepId[] = ['open_ticket', 'prepare_worktree', 'prove', 'verify_proof', 'repair', 'verify_repair', 'finish'];
 
-export type StopAfter = 'verify_repair';
+/** The steps of a run that stops once the gate is green: everything but the Skeptic. */
+export const STOP_AFTER_GATE_STEP_IDS: readonly StepId[] = STEP_IDS.filter((id) => id !== 'skeptic');
+
+export type StopAfter = 'verify_repair' | 'wait_for_gate';
 
 export interface TicketWorkflowOptions {
   steps?: steps.StepOptions;
   /**
-   * Stop once the repair is verified, before anything leaves the machine. A
+   * `verify_repair`: stop once the repair is verified, before anything leaves
+   * the machine. `wait_for_gate`: stop once the gate is green for the pushed
+   * repair, before the Skeptic; a red gate still goes back to the Surgeon. A
    * ticket that gets a final status before then still gets it in `finish`.
    */
   stopAfter?: StopAfter;
+}
+
+interface Mode {
+  id: string;
+  name: string;
+  steps: readonly StepId[];
+  edges: () => AgentWorkflowEdge[];
+}
+
+function modeOf(stopAfter: StopAfter | undefined): Mode {
+  if (stopAfter === 'verify_repair') {
+    return {
+      id: 'nightwright-ticket-local',
+      name: 'Nightwright ticket, stopping after verify_repair',
+      steps: STOP_AFTER_STEP_IDS,
+      edges: () => [...proofEdges(), workflowEdge('verify_repair', 'finish')],
+    };
+  }
+  if (stopAfter === 'wait_for_gate') {
+    return { id: 'nightwright-ticket-gate', name: 'Nightwright ticket, stopping at a green gate', steps: STOP_AFTER_GATE_STEP_IDS, edges: () => ticketEdges('finish') };
+  }
+  return { id: 'nightwright-ticket', name: 'Nightwright ticket', steps: STEP_IDS, edges: () => ticketEdges() };
 }
 
 export interface TicketWorkflow {
@@ -164,18 +195,17 @@ export interface TicketWorkflow {
 
 export function defineTicketWorkflow(ports: TicketPorts, options: TicketWorkflowOptions = {}): TicketWorkflow {
   const runs = stepRuns(ports, options);
-  const ids = options.stopAfter === undefined ? STEP_IDS : STOP_AFTER_STEP_IDS;
-  const tools = ids.map((id) => stepTool(id, runs[id]));
+  const mode = modeOf(options.stopAfter);
+  const tools = mode.steps.map((id) => stepTool(id, runs[id]));
   const stepList: OmegaWorkflowStep[] = tools.map((tool) =>
     toolStep(tool.name, tool, READS_ALL_NODES.has(tool.name as StepId) ? { inputFrom: 'nodes' } : {}),
   );
-  const local = options.stopAfter !== undefined;
   const defined = defineWorkflow({
-    id: local ? 'nightwright-ticket-local' : 'nightwright-ticket',
-    name: local ? 'Nightwright ticket, stopping after verify_repair' : 'Nightwright ticket',
+    id: mode.id,
+    name: mode.name,
     description: 'Prove, repair, gate and judge one ticket (SPEC section 5)',
     steps: stepList,
-    edges: local ? [...proofEdges(), workflowEdge('verify_repair', 'finish')] : ticketEdges(),
+    edges: mode.edges(),
     entryNodeIds: ['open_ticket'],
     outputNodeId: 'finish',
   });
@@ -184,7 +214,7 @@ export function defineTicketWorkflow(ports: TicketPorts, options: TicketWorkflow
 
 export type TicketRunResult =
   | { ok: true; status: FinalStatus; reason: string; attempts: number; carry: Carry }
-  /** A run with `stopAfter`: the repair is verified, and the ticket is still RUNNING. */
+  /** A run with `stopAfter`: the repair is verified (and with `wait_for_gate`, its gate green), and the ticket is still RUNNING. */
   | { ok: true; status: 'VERIFIED'; reason: string; attempts: number; carry: Carry }
   /** The run stopped before a final status, such as on a lost provider connection. Resume it from `checkpoint`. */
   | { ok: false; error: string; checkpoint: AgentWorkflowCheckpoint | undefined };

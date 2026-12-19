@@ -55,24 +55,33 @@ export interface GitPort {
   /** The files that differ between two commits. */
   changedFiles(worktree: string, from: string, to: string): Promise<string[]>;
   diff(worktree: string, from: string, to: string): Promise<string>;
-  /** Pushes `commit` to `nw/<server>` with a lease. */
-  push(server: string, commit: string): Promise<void>;
   /** Records `commit` as the branch's last accepted commit. */
   markAccepted(server: string, commit: string): Promise<void>;
   /** Returns the local branch to its last accepted commit, and returns that commit. */
   restoreBranch(server: string): Promise<string>;
 }
 
-/** The pull request host. Only the Gatekeeper's code calls it. */
+/** The pull request host: the fork named in `NW_TARGET_REPO`. Only the Gatekeeper's code calls it. */
 export interface ForgePort {
-  /** The open pull request for `nw/<server>`, created if there is none. Returns its number. */
+  /** Pushes `commit` from the server's worktree to `nw/<server>` on the fork, with a lease. */
+  push(server: string, commit: string): Promise<void>;
+  /** The open pull request for `nw/<server>`, created as a draft if there is none. Returns its number. */
   ensurePullRequest(server: string): Promise<number>;
+  /** Replaces this ticket's section of the pull request's body with `evidence` (Markdown). */
+  publishEvidence(pr: number, ticketId: string, evidence: string): Promise<void>;
 }
 
 export interface GateVerdict {
   green: boolean;
-  /** The gate's issues, when it is red. They go back to the Surgeon. */
+  /**
+   * The gate's failed conditions, then the pull request's open issues and
+   * unreviewed hotspots, one per line. When the gate is red they go back to the Surgeon.
+   */
   issues: string[];
+  /** The analysis the verdict was read from: it is of exactly the commit asked for. */
+  analysisId?: string;
+  /** Where a person can see the analysis. */
+  url?: string;
 }
 
 /** SonarQube's quality gate on the pull request. Reads only. */

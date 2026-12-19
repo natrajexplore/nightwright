@@ -1,7 +1,6 @@
 /**
  * The git port against real git, in scratch folders: a stand-in for the
- * target fork, its clones, and a bare repository that plays the fork on
- * GitHub. Nothing leaves the machine.
+ * target fork and its clones. Nothing leaves the machine.
  */
 import { execFile } from 'node:child_process';
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -19,7 +18,6 @@ const ENV = { PATH: process.env['PATH'] ?? '', HOME: tmpdir() };
 
 let base: string;
 let fork: string;
-let bare: string;
 let stateFile: string;
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
@@ -27,21 +25,19 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
   return stdout.trim();
 }
 
-function port(pushUrl?: string): GitPort {
+function port(): GitPort {
   return createGitClonePort({
     command: createLocalCommandPort(),
     targetDir: fork,
     worktreesDir: join(base, 'worktrees'),
     stateFile,
     env: ENV,
-    ...(pushUrl === undefined ? {} : { pushUrl }),
   });
 }
 
 beforeEach(async () => {
   base = await mkdtemp(join(tmpdir(), 'nw-git-'));
   fork = join(base, 'fork');
-  bare = join(base, 'remote.git');
   stateFile = join(base, 'state', 'git.json');
   await mkdir(join(fork, 'src', 'slack', 'node_modules', 'pkg'), { recursive: true });
   await mkdir(join(fork, 'node_modules', 'shared'), { recursive: true });
@@ -50,7 +46,6 @@ beforeEach(async () => {
   await git(fork, 'init', '--quiet', '--initial-branch=main');
   await git(fork, 'add', '--all');
   await git(fork, 'commit', '--quiet', '-m', 'start');
-  await git(base, 'init', '--quiet', '--bare', bare);
 });
 
 afterEach(async () => {
@@ -115,20 +110,6 @@ describe('createGitClonePort', () => {
 
   it('refuses to restore a branch it never started', async () => {
     await expect(port().restoreBranch('slack')).rejects.toThrow('no start commit');
-  });
-
-  it('pushes a known commit to nw/<server> with a lease, and a repeat is harmless', async () => {
-    const git1 = port(bare);
-    const { path } = await git1.prepareWorktree(TICKET);
-    await writeFile(join(path, 'src', 'slack', 'index.ts'), 'fixed\n');
-    const commit = await git1.commitAll(path, 'Repair');
-    await git1.push('slack', commit);
-    await git1.push('slack', commit);
-    expect(await git(bare, 'rev-parse', 'refs/heads/nw/slack')).toBe(commit);
-  });
-
-  it('refuses to push when no fork is configured', async () => {
-    await expect(port().push('slack', 'abc')).rejects.toThrow('NW_TARGET_REPO is not set');
   });
 
   it('reports a failing git command with its stderr', async () => {

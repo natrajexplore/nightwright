@@ -7,6 +7,7 @@
  */
 import type { ProbeVerdicts, RepairRequest, TicketPorts, TicketSpec, WorkerRequest } from '../ports/ticket.ts';
 import { need, type Carry } from './carry.ts';
+import { gateFeedback, renderEvidence } from './evidence.ts';
 import { proofFilesProblem, proverPaths, repairFilesProblem, surgeonPaths } from './paths.ts';
 import { describeRun, runWorker, type WorkerRunOptions } from './worker-run.ts';
 
@@ -180,16 +181,36 @@ export async function verifyRepair(carry: Carry, ports: TicketPorts): Promise<Ca
   return checked;
 }
 
+/** Writes this ticket's evidence into the pull request body. Replacing a section is safe to repeat. */
+async function publish(carry: Carry, ports: TicketPorts): Promise<void> {
+  if (carry.pr !== undefined) await ports.forge.publishEvidence(carry.pr, carry.ticket.id, renderEvidence(carry));
+}
+
+/** Pushes the repair to `nw/<server>`, finds or opens the server's draft pull request, and records the evidence there. */
 export async function push(carry: Carry, ports: TicketPorts): Promise<Carry> {
-  await ports.git.push(carry.ticket.server, need(carry, 'repairCommit'));
+  await ports.forge.push(carry.ticket.server, need(carry, 'repairCommit'));
   const pr = await ports.forge.ensurePullRequest(carry.ticket.server);
-  return { ...carry, pushed: true, pr };
+  const pushed: Carry = { ...carry, pushed: true, pr };
+  // A gate read for an earlier attempt is not this commit's.
+  delete pushed.gate;
+  await publish(pushed, ports);
+  return pushed;
 }
 
 /** Proof check 6: the gate on the pull request, for the exact commit. */
 export async function waitForGate(carry: Carry, ports: TicketPorts): Promise<Carry> {
   const gate = await ports.gate.waitForGate(need(carry, 'pr'), need(carry, 'repairCommit'));
-  return { ...carry, gate: { green: gate.green, issues: [...gate.issues] } };
+  const read: Carry = {
+    ...carry,
+    gate: {
+      green: gate.green,
+      issues: [...gate.issues],
+      ...(gate.analysisId === undefined ? {} : { analysisId: gate.analysisId }),
+      ...(gate.url === undefined ? {} : { url: gate.url }),
+    },
+  };
+  await publish(read, ports);
+  return read;
 }
 
 export async function skeptic(carry: Carry, ports: TicketPorts): Promise<Carry> {
@@ -217,7 +238,7 @@ export function judge(carry: Carry): Carry {
   const gate = carry.gate;
   if (gate?.green !== true) {
     const issues = gate?.issues.join('; ') ?? 'no gate verdict';
-    return { ...carry, retry: true, outcome: 'GATE_RED', reason: `quality gate red: ${issues}`, feedback: issues };
+    return { ...carry, retry: true, outcome: 'GATE_RED', reason: `quality gate red: ${issues}`, feedback: gateFeedback(carry) };
   }
   if (carry.verdict?.verdict !== 'ACCEPT') {
     const reason = carry.verdict?.reason ?? 'no verdict';
@@ -238,8 +259,9 @@ export async function finish(carry: Carry, ports: TicketPorts): Promise<Carry> {
     await ports.git.markAccepted(server, need(carry, 'repairCommit'));
   } else if (outcome !== 'REFUSED') {
     const accepted = await ports.git.restoreBranch(server);
-    if (carry.pushed === true) await ports.git.push(server, accepted);
+    if (carry.pushed === true) await ports.forge.push(server, accepted);
   }
+  await publish(carry, ports);
   await ports.ledger.move(carry.ticket.id, outcome);
   return carry;
 }

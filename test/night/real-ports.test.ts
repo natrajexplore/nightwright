@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { NightConfig } from '../../src/config/config.ts';
 import { createRedactor } from '../../src/evidence/redact.ts';
-import { UNBUILT, realClock, realPorts, toolEnv } from '../../src/night/real-ports.ts';
+import { UNBUILT, realClock, realForge, realPorts, toolEnv } from '../../src/night/real-ports.ts';
 import type { TirionPort } from '../../src/ports/tirion.ts';
 
 const CONFIG: NightConfig = {
@@ -26,9 +26,27 @@ describe('realPorts', () => {
     expect(withTirion.worker).toBeDefined();
   });
 
-  it('fails loudly on the ports that are not built yet', () => {
-    expect(() => UNBUILT.forge.ensurePullRequest('slack')).toThrow('must stop after verify_repair');
-    expect(() => UNBUILT.gate.waitForGate(1, 'c')).toThrow('the gate port');
+  it('builds the pull request port only with NW_TARGET_REPO, and the gate only with NW_SONAR_PROJECT', () => {
+    const ledger = { move: () => Promise.resolve() };
+    const tirionPort: TirionPort = { run: () => Promise.reject(new Error('not run')) };
+    const bare = realPorts({ config: CONFIG, nightDir: '/repo/runs/n', redactor: createRedactor(), hostEnv: {}, tirionPort }, ledger);
+    expect(bare.forge).toBe(UNBUILT.forge);
+    expect(bare.gate).toBe(UNBUILT.gate);
+    expect(realForge({ config: CONFIG, redactor: createRedactor(), hostEnv: {} })).toBeUndefined();
+    const full = realPorts(
+      { config: { ...CONFIG, targetRepo: 'me/fork', sonarProject: 'me_fork' }, nightDir: '/repo/runs/n', redactor: createRedactor(), hostEnv: { SONAR_TOKEN: 'squ_x' }, tirionPort },
+      ledger,
+    );
+    expect(full.forge).not.toBe(UNBUILT.forge);
+    expect(full.gate).not.toBe(UNBUILT.gate);
+    expect(realForge({ config: { ...CONFIG, targetRepo: 'me/fork' }, redactor: createRedactor(), hostEnv: {} })?.pullRequestUrl(7)).toBe('https://github.com/me/fork/pull/7');
+  });
+
+  it('fails loudly on the ports that are not built', () => {
+    expect(() => UNBUILT.forge.push('slack', 'c')).toThrow('set NW_TARGET_REPO');
+    expect(() => UNBUILT.forge.ensurePullRequest('slack')).toThrow('set NW_TARGET_REPO');
+    expect(() => UNBUILT.forge.publishEvidence(1, 't', 'e')).toThrow('set NW_TARGET_REPO');
+    expect(() => UNBUILT.gate.waitForGate(1, 'c')).toThrow('set NW_SONAR_PROJECT');
     expect(() => UNBUILT.skeptic.review({ ticket: { id: 't', server: 's', failure: 'f', probe: 'p' }, diff: '', evidence: '' })).toThrow('the Skeptic');
   });
 

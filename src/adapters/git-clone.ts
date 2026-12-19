@@ -2,8 +2,8 @@
  * The git port on a clone of the target fork, one per server, under
  * `worktrees/<server>/`, on branch `nw/<server>`. A clone, not a linked
  * worktree, so neither Tirion nor the crew ever writes into the fork's own
- * `.git`; only `push` sends anything out, and only to the fork named in
- * `NW_TARGET_REPO`.
+ * `.git`. Nothing here sends anything out: only the pull request port pushes
+ * (`github-gh.ts`).
  *
  * Bookkeeping lives in `state/git.json`, saved atomically: each ticket's start
  * commit (recorded the first time, so a repeated `prepare_worktree` starts
@@ -38,8 +38,6 @@ export interface GitCloneOptions {
   worktreesDir: string;
   /** `state/git.json`. */
   stateFile: string;
-  /** Where `push` sends commits: the fork on GitHub. Unset, `push` refuses. */
-  pushUrl?: string;
   /** The environment git runs with, such as PATH and HOME. */
   env: Readonly<Record<string, string>>;
 }
@@ -49,6 +47,11 @@ export class GitError extends Error {
     super(`git ${args.join(' ')} failed: ${detail.trim()}`);
     this.name = 'GitError';
   }
+}
+
+/** The server's clone, `worktrees/<server>/`. */
+export function worktreePath(worktreesDir: string, server: string): string {
+  return join(worktreesDir, server);
 }
 
 export function branchFor(server: string): string {
@@ -83,7 +86,7 @@ export function createGitClonePort(options: GitCloneOptions): GitPort {
     return result.stdout;
   };
   const head = async (cwd: string): Promise<string> => (await git(cwd, ['rev-parse', 'HEAD'])).trim();
-  const clonePath = (server: string): string => join(options.worktreesDir, server);
+  const clonePath = (server: string): string => worktreePath(options.worktreesDir, server);
   const save = (state: GitState): Promise<void> => writeFileAtomic(options.stateFile, `${JSON.stringify(state, null, 2)}\n`);
 
   const ensureClone = async (path: string): Promise<void> => {
@@ -148,15 +151,6 @@ export function createGitClonePort(options: GitCloneOptions): GitPort {
 
     diff(worktree: string, from: string, to: string): Promise<string> {
       return git(worktree, ['diff', from, to]);
-    },
-
-    async push(server: string, commit: string): Promise<void> {
-      if (options.pushUrl === undefined) throw new Error('push refused: NW_TARGET_REPO is not set');
-      const ref = `refs/heads/${branchFor(server)}`;
-      const path = clonePath(server);
-      const remote = (await git(path, ['ls-remote', options.pushUrl, ref])).split('\t')[0]?.trim() ?? '';
-      if (remote === commit) return;
-      await git(path, ['push', '--quiet', `--force-with-lease=${ref}:${remote}`, options.pushUrl, `${commit}:${ref}`]);
     },
 
     async markAccepted(server: string, commit: string): Promise<void> {

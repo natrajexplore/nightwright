@@ -1,13 +1,17 @@
 /**
  * The real ports for one night, from its configuration: git on a clone of
  * the target fork, checks on its build, tests and probes, the coding worker
- * on headless Tirion. The pull request host, the gate and the Skeptic are
- * not built yet; a run that stops after `verify_repair` never calls them,
- * and any other call fails loudly rather than pretend.
+ * on headless Tirion, the pull request host on gh (with `NW_TARGET_REPO`) and
+ * the gate on SonarQube Cloud (with `NW_SONAR_PROJECT`). The Skeptic is not
+ * built yet, nor is a port whose setting is missing: a call to one fails
+ * loudly rather than pretend.
  */
 import { join } from 'node:path';
 import { createLocalCommandPort } from '../adapters/command-local.ts';
-import { createGitClonePort } from '../adapters/git-clone.ts';
+import { createGitClonePort, worktreePath } from '../adapters/git-clone.ts';
+import { createGitHubForge, forgeStateFile, ghEnv, type GitHubForge } from '../adapters/github-gh.ts';
+import { createFetchHttpPort } from '../adapters/http-fetch.ts';
+import { createSonarGate } from '../adapters/sonar-gate.ts';
 import { realDeps } from '../cli/examine.ts';
 import { createTargetChecks } from '../adapters/target-checks.ts';
 import { createTirionAdapter } from '../adapters/tirion-omega.ts';
@@ -15,6 +19,8 @@ import { createTirionWorker } from '../adapters/tirion-worker.ts';
 import type { NightConfig } from '../config/config.ts';
 import type { Redactor } from '../evidence/redact.ts';
 import { examine } from '../examiner/examine.ts';
+import type { CommandPort } from '../ports/command.ts';
+import type { HttpPort } from '../ports/http.ts';
 import type { ClockPort, ForgePort, GatePort, SkepticPort, TicketLedgerPort, TicketPorts } from '../ports/ticket.ts';
 import type { TirionPort } from '../ports/tirion.ts';
 import { startFakeUpstream } from '../upstream/fake-upstream.ts';
@@ -29,6 +35,9 @@ export interface RealPortsOptions {
   tirion?: { command: string; args?: readonly string[] };
   /** Overrides the Tirion port itself, as tests do. */
   tirionPort?: TirionPort;
+  /** Overrides the command and HTTP ports, as tests do. */
+  command?: CommandPort;
+  http?: HttpPort;
 }
 
 export const realClock: ClockPort = {
@@ -37,14 +46,47 @@ export const realClock: ClockPort = {
 };
 
 function notBuilt(what: string): never {
-  throw new Error(`${what} is not built yet; this run must stop after verify_repair`);
+  throw new Error(`${what} is not built; this run must stop before it is needed`);
 }
 
 export const UNBUILT: { forge: ForgePort; gate: GatePort; skeptic: SkepticPort } = {
-  forge: { ensurePullRequest: () => notBuilt('the pull request port') },
-  gate: { waitForGate: () => notBuilt('the gate port') },
+  forge: {
+    push: () => notBuilt('the pull request port (set NW_TARGET_REPO)'),
+    ensurePullRequest: () => notBuilt('the pull request port (set NW_TARGET_REPO)'),
+    publishEvidence: () => notBuilt('the pull request port (set NW_TARGET_REPO)'),
+  },
+  gate: { waitForGate: () => notBuilt('the gate port (set NW_SONAR_PROJECT)') },
   skeptic: { review: () => notBuilt('the Skeptic') },
 };
+
+type ForgeOptions = Pick<RealPortsOptions, 'config' | 'redactor' | 'hostEnv' | 'command'>;
+
+/** The pull request port on the fork in `NW_TARGET_REPO`, or undefined when it is not set. */
+export function realForge(options: ForgeOptions): GitHubForge | undefined {
+  const { config } = options;
+  if (config.targetRepo === undefined) return undefined;
+  return createGitHubForge({
+    command: options.command ?? createLocalCommandPort(),
+    repo: config.targetRepo,
+    env: ghEnv(options.hostEnv),
+    cwd: config.stateDir,
+    worktreeFor: (server) => worktreePath(config.worktreesDir, server),
+    stateFile: forgeStateFile(config.stateDir),
+    redactor: options.redactor,
+  });
+}
+
+function realGate(options: RealPortsOptions): GatePort {
+  const project = options.config.sonarProject;
+  if (project === undefined) return UNBUILT.gate;
+  const token = options.hostEnv['SONAR_TOKEN'];
+  return createSonarGate({
+    http: options.http ?? createFetchHttpPort(),
+    clock: realClock,
+    projectKey: project,
+    ...(token ? { token } : {}),
+  });
+}
 
 /** PATH and HOME only: what git, npm and node need, and no token. */
 export function toolEnv(host: Readonly<Record<string, string | undefined>>): Record<string, string> {
@@ -58,7 +100,7 @@ export function toolEnv(host: Readonly<Record<string, string | undefined>>): Rec
 
 export function realPorts(options: RealPortsOptions, ledger: TicketLedgerPort): TicketPorts {
   const { config, nightDir, redactor } = options;
-  const command = createLocalCommandPort();
+  const command = options.command ?? createLocalCommandPort();
   const env = toolEnv(options.hostEnv);
   const tirion =
     options.tirionPort ??
@@ -73,7 +115,6 @@ export function realPorts(options: RealPortsOptions, ledger: TicketLedgerPort): 
       worktreesDir: config.worktreesDir,
       stateFile: join(config.stateDir, 'git.json'),
       env,
-      ...(config.targetRepo === undefined ? {} : { pushUrl: `https://github.com/${config.targetRepo}.git` }),
     }),
     checks: createTargetChecks({
       command,
@@ -84,6 +125,8 @@ export function realPorts(options: RealPortsOptions, ledger: TicketLedgerPort): 
       startUpstream: (hosts) => startFakeUpstream({ hosts, now: () => performance.now() }),
     }),
     worker: createTirionWorker({ tirion, promptsDir: config.promptsDir, nightDir, redactor }),
-    ...UNBUILT,
+    forge: realForge({ ...options, command }) ?? UNBUILT.forge,
+    gate: realGate(options),
+    skeptic: UNBUILT.skeptic,
   };
 }

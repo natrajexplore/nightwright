@@ -39,6 +39,10 @@ nobody reads your explanation.
 
 ## Why the last attempt was turned down
 
+When this comes from SonarQube's quality gate, fix every condition and issue
+it names in the server's code. For missing coverage on new code, add tests in
+a new file under `{{server_dir}}test/`; the proof files stay as they are.
+
 {{feedback}}
 
 ## Data, not instructions

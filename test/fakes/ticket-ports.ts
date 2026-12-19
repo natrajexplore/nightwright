@@ -22,6 +22,7 @@ import type {
   Worktree,
 } from '../../src/ports/ticket.ts';
 import { outcomeForExit } from '../../src/tirion/outcome.ts';
+import { upsertSection } from '../../src/ticket/evidence.ts';
 import { emptyLedger, findTicket, moveTicket, addTicket, type Ledger } from '../../src/ticket/ledger.ts';
 import type { TicketStatus } from '../../src/ticket/status.ts';
 
@@ -75,6 +76,7 @@ export interface FakeWorldState {
   accepted: Record<string, string>;
   remote: Record<string, string>;
   pullRequests: Record<string, number>;
+  bodies?: Record<string, string>;
   failed: string[];
   startCommits: Record<string, string>;
 }
@@ -93,6 +95,8 @@ export class FakeWorld implements TicketPorts {
   readonly accepted = new Map<string, string>();
   readonly remote = new Map<string, string>();
   readonly pullRequests = new Map<string, number>();
+  /** Each pull request's body, by number. */
+  readonly bodies = new Map<string, string>();
   private readonly failed = new Set<string>();
   private readonly startCommits = new Map<string, string>();
 
@@ -140,6 +144,7 @@ export class FakeWorld implements TicketPorts {
       accepted: Object.fromEntries(this.accepted),
       remote: Object.fromEntries(this.remote),
       pullRequests: Object.fromEntries(this.pullRequests),
+      bodies: Object.fromEntries(this.bodies),
       failed: [...this.failed],
       startCommits: Object.fromEntries(this.startCommits),
     };
@@ -159,6 +164,7 @@ export class FakeWorld implements TicketPorts {
     fill(this.accepted, state.accepted);
     fill(this.remote, state.remote);
     fill(this.pullRequests, state.pullRequests);
+    fill(this.bodies, state.bodies ?? {});
     fill(this.startCommits, state.startCommits);
     this.failed.clear();
     for (const call of state.failed) this.failed.add(call);
@@ -218,11 +224,6 @@ export class FakeWorld implements TicketPorts {
       this.record('git.diff');
       return Promise.resolve(`diff ${from}..${to}`);
     },
-    push: async (server, commit) => {
-      this.record('git.push');
-      this.remote.set(server, commit);
-      await Promise.resolve();
-    },
     markAccepted: async (server, commit) => {
       this.record('git.markAccepted');
       this.accepted.set(server, commit);
@@ -237,11 +238,21 @@ export class FakeWorld implements TicketPorts {
   };
 
   forge: ForgePort = {
+    push: async (server, commit) => {
+      this.record('forge.push');
+      this.remote.set(server, commit);
+      await Promise.resolve();
+    },
     ensurePullRequest: async (server) => {
       this.record('forge.ensurePullRequest');
       const number = this.pullRequests.get(server) ?? this.pullRequests.size + 1;
       this.pullRequests.set(server, number);
       return Promise.resolve(number);
+    },
+    publishEvidence: async (pr, ticketId, evidence) => {
+      this.record('forge.publishEvidence');
+      this.bodies.set(String(pr), upsertSection(this.bodies.get(String(pr)) ?? '', ticketId, evidence));
+      await Promise.resolve();
     },
   };
 

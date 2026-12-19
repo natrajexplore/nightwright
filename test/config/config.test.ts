@@ -31,6 +31,12 @@ describe('loadConfig', () => {
   it('leaves the fork on GitHub unset when NW_TARGET_REPO is', () => {
     const loaded = loadConfig({ NW_TARGET_DIR: '/fork' }, '/repo');
     expect(loaded.ok && loaded.config.targetRepo).toBeUndefined();
+    expect(loaded.ok && loaded.config.sonarProject).toBeUndefined();
+  });
+
+  it("reads the fork's SonarQube project key from NW_SONAR_PROJECT", () => {
+    const loaded = loadConfig({ NW_TARGET_DIR: '/fork', NW_SONAR_PROJECT: ' me_servers-archived ' }, '/repo');
+    expect(loaded.ok && loaded.config.sonarProject).toBe('me_servers-archived');
   });
 
   it.each([
@@ -38,6 +44,7 @@ describe('loadConfig', () => {
     ['a relative NW_TARGET_DIR', { NW_TARGET_DIR: 'fork' }, 'absolute path'],
     ['a malformed NW_TARGET_REPO', { NW_TARGET_DIR: '/fork', NW_TARGET_REPO: 'not a repo' }, 'owner/name'],
     ['an upstream NW_TARGET_REPO', { NW_TARGET_DIR: '/fork', NW_TARGET_REPO: 'modelcontextprotocol/servers-archived' }, 'never works on'],
+    ['a malformed NW_SONAR_PROJECT', { NW_TARGET_DIR: '/fork', NW_SONAR_PROJECT: 'a key&x=1' }, 'not a SonarQube project key'],
   ])('refuses %s', (_name, env, error) => {
     const loaded = loadConfig(env, '/repo');
     expect(loaded.ok).toBe(false);

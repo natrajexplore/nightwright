@@ -9,6 +9,7 @@ import type { TicketSpec } from '../../src/ports/ticket.ts';
 import { CONNECTION_RETRY_DELAYS_MS, MAX_QUOTA_PAUSES, QUOTA_DEFAULT_WAIT_MS } from '../../src/ticket/worker-run.ts';
 import {
   MAX_REPAIR_ATTEMPTS,
+  STOP_AFTER_GATE_STEP_IDS,
   STOP_AFTER_STEP_IDS,
   defineTicketWorkflow,
   resumeTicket,
@@ -86,7 +87,7 @@ describe('ticket workflow final statuses', () => {
     expect(result).toMatchObject({ ok: true, status: 'REPAIR_FAILED', attempts: 1 });
     expect(result.ok && result.reason).toContain(reason);
     expect(world.status(SLACK.id)).toBe('REPAIR_FAILED');
-    expect(world.count('git.push')).toBe(0);
+    expect(world.count('forge.push')).toBe(0);
     expect(world.head).toBe('c0');
   });
 
@@ -96,8 +97,11 @@ describe('ticket workflow final statuses', () => {
     expect(world.status(SLACK.id)).toBe('GATE_RED');
     expect(world.count('worker.repair')).toBe(MAX_REPAIR_ATTEMPTS);
     expect(world.count('skeptic.review')).toBe(0);
-    expect(world.repairRequests[1]?.feedback).toBe('S3776 complexity, attempt 1');
+    expect(world.repairRequests[1]?.feedback).toBe(
+      "SonarQube's quality gate on pull request #1 is red for commit c2. Fix every item below; the gate must be green for the next commit.\n- S3776 complexity, attempt 1",
+    );
     expect(world.remote.get('slack')).toBe('c0');
+    expect(world.bodies.get('1')).toContain('**GATE_RED**: quality gate red: S3776 complexity, attempt 2');
   });
 
   it('SKEPTIC_REJECTED: the Skeptic rejects both attempts', async () => {
@@ -180,7 +184,7 @@ describe('ticket workflow faults and resume', () => {
     expect(second).toMatchObject({ ok: true, status: 'REPAIRED', attempts: 1 });
     expect(world.count('worker.prove')).toBe(1);
     expect(world.count('worker.repair')).toBe(1);
-    expect(world.count('git.push')).toBe(2);
+    expect(world.count('forge.push')).toBe(2);
     expect(world.pullRequests.size).toBe(1);
   });
 
@@ -195,8 +199,41 @@ describe('ticket workflow faults and resume', () => {
     expect(result.carry.repairCommit).toBe('c2');
     expect(result.carry.probesBefore?.['upstream_hang']?.status).toBe('FAIL');
     expect(result.carry.probesAfter?.['upstream_hang']?.status).toBe('PASS');
-    expect(world.count('git.push')).toBe(0);
+    expect(world.count('forge.push')).toBe(0);
     expect(world.status(SLACK.id)).toBe('RUNNING');
+  });
+
+  it('stops at a green gate when asked: pushed, one draft PR with the evidence, no Skeptic, the ticket stays RUNNING', async () => {
+    const world = new FakeWorld(SLACK);
+    const { workflow } = defineTicketWorkflow(world, { stopAfter: 'wait_for_gate' });
+    expect(workflow.nodes.map((node) => node.id)).toEqual([...STOP_AFTER_GATE_STEP_IDS]);
+    expect(STOP_AFTER_GATE_STEP_IDS).not.toContain('skeptic');
+    const result = await runTicket(SLACK, world, { stopAfter: 'wait_for_gate' });
+    expect(result).toMatchObject({ ok: true, status: 'VERIFIED', reason: 'stopped after wait_for_gate', attempts: 1 });
+    expect(result.ok && result.carry.gate).toEqual({ green: true, issues: [] });
+    expect(world.remote.get('slack')).toBe('c2');
+    expect(world.count('skeptic.review')).toBe(0);
+    expect(world.status(SLACK.id)).toBe('RUNNING');
+    const body = world.bodies.get('1') ?? '';
+    expect(body).toContain('Quality gate green for the repair commit.');
+    expect(body).toContain('| `upstream_hang` | FAIL | PASS | fine |');
+  });
+
+  it('stopping at the gate, a red gate goes back to the Surgeon, and a green one on attempt 2 stops there', async () => {
+    const world = new FakeWorld(SLACK, { gates: [false, true] });
+    const result = await runTicket(SLACK, world, { stopAfter: 'wait_for_gate' });
+    expect(result).toMatchObject({ ok: true, status: 'VERIFIED', attempts: 2 });
+    expect(world.repairRequests[1]?.feedback).toContain('- S3776 complexity, attempt 1');
+    expect(world.pullRequests.size).toBe(1);
+    expect(world.remote.get('slack')).toBe(result.ok ? result.carry.repairCommit : undefined);
+  });
+
+  it('stopping at the gate, a gate red twice ends GATE_RED and returns the branch', async () => {
+    const world = new FakeWorld(SLACK, { gates: [false, false] });
+    const result = await runTicket(SLACK, world, { stopAfter: 'wait_for_gate' });
+    expect(result).toMatchObject({ ok: true, status: 'GATE_RED', attempts: 2 });
+    expect(world.status(SLACK.id)).toBe('GATE_RED');
+    expect(world.remote.get('slack')).toBe('c0');
   });
 
   it('a run that stops after verify_repair still records a final status reached before it', async () => {

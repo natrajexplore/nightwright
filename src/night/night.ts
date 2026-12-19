@@ -171,7 +171,7 @@ async function runOne(night: Night, ticket: TicketSpec): Promise<void> {
   await night.options.onResult?.(ticket, result);
 }
 
-/** The facts of a repair verified by a run that stopped before the push. */
+/** The facts of a repair verified by a run that stopped early: before the push, or at a green gate. */
 export function verifiedDetail(carry: Carry): JsonValue {
   return {
     startCommit: carry.startCommit ?? null,
@@ -181,6 +181,8 @@ export function verifiedDetail(carry: Carry): JsonValue {
     proofHashes: carry.proofHashes ?? {},
     probesBefore: statuses(carry.probesBefore),
     probesAfter: statuses(carry.probesAfter),
+    pr: carry.pr ?? null,
+    gate: carry.gate === undefined ? null : { green: carry.gate.green, issues: [...carry.gate.issues], analysisId: carry.gate.analysisId ?? null },
   };
 }
 
