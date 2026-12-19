@@ -7,7 +7,8 @@ import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRedactor } from '../../src/evidence/redact.ts';
-import { openNight, runNight, type NightOptions } from '../../src/night/night.ts';
+import { finalEvidence, openNight, runNight, type NightOptions } from '../../src/night/night.ts';
+import type { Carry } from '../../src/ticket/carry.ts';
 import { stepKey } from '../../src/night/step-recorder.ts';
 import { addTicket, emptyLedger, moveTicket, saveLedger } from '../../src/ticket/ledger.ts';
 import type { ProcessIdentity, ProcessTable } from '../../src/ports/process.ts';
@@ -179,7 +180,38 @@ describe('night orchestrator', () => {
   it('logs how many repair attempts a final ticket took', async () => {
     const s = await setup({ verdicts: ['REJECT', 'ACCEPT'] });
     await runNight(s.options);
-    expect(readRecords(s.options.logPath).find((record) => record.event === 'ticket_final')?.detail).toEqual({ status: 'REPAIRED', reason: 'Skeptic accepted: timeout is bounded and tested', attempts: 2 });
+    expect(readRecords(s.options.logPath).find((record) => record.event === 'ticket_final')?.detail).toEqual({
+      status: 'REPAIRED',
+      reason: 'Skeptic accepted: timeout is bounded and tested',
+      attempts: 2,
+      evidence: {
+        probesBefore: { bad_args: 'PASS', handshake: 'PASS', upstream_hang: 'FAIL' },
+        probesAfter: { bad_args: 'PASS', handshake: 'PASS', upstream_hang: 'PASS' },
+        saw: { probe: 'upstream_hang', before: null, after: null },
+        pr: 1,
+        gate: { green: true, analysedRevision: null, url: null },
+      },
+    });
+  });
+
+  it('logs what the agent saw on the ticket probe before and after, for the morning report', () => {
+    const carry: Carry = {
+      ticket: { id: 'slack-upstream_hang', server: 'slack', probe: 'upstream_hang', failure: 'hangs' },
+      probesBefore: { upstream_hang: { status: 'FAIL', summary: 'no answer', saw: { tool: 'slack_get_users', isError: false, text: '(no answer at all)' } } },
+      probesAfter: { upstream_hang: { status: 'PASS', summary: 'gave up', saw: { tool: 'slack_get_users', isError: true, text: 'Slack did not answer' } } },
+      gate: { green: false, issues: ['coverage'], analysedRevision: 'abc', url: 'https://sonarcloud.io/x' },
+    };
+    expect(finalEvidence(carry)).toEqual({
+      probesBefore: { upstream_hang: 'FAIL' },
+      probesAfter: { upstream_hang: 'PASS' },
+      saw: {
+        probe: 'upstream_hang',
+        before: { tool: 'slack_get_users', isError: false, text: '(no answer at all)' },
+        after: { tool: 'slack_get_users', isError: true, text: 'Slack did not answer' },
+      },
+      pr: null,
+      gate: { green: false, analysedRevision: 'abc', url: 'https://sonarcloud.io/x' },
+    });
   });
 
   it('opens a night for a caller that picks its own tickets, keeping a ticket the ledger already has', async () => {

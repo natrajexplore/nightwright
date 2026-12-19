@@ -6,11 +6,26 @@ import { CHECK_LOG_LIMIT_CHARS, createTargetChecks } from '../../src/adapters/ta
 import { createRedactor } from '../../src/evidence/redact.ts';
 import type { Examination } from '../../src/examiner/examine.ts';
 import type { ExamTarget } from '../../src/examiner/targets.ts';
+import type { Recording } from '../../src/examiner/types.ts';
 import type { CommandPort, CommandRequest, CommandResult } from '../../src/ports/command.ts';
 import type { ChecksPort, TicketSpec } from '../../src/ports/ticket.ts';
 
 const TICKET: TicketSpec = { id: 'slack-upstream_hang', server: 'slack', failure: 'every call hangs forever', probe: 'upstream_hang' };
 const SECRET = 'nw-a-secret-that-must-not-be-kept';
+const HANG_RECORDING: Recording = {
+  format: 'nightwright.recording/1',
+  probe: 'upstream_hang',
+  server: 'slack',
+  startedAt: '2026-12-19T11:17:12.263Z',
+  limits: { callTimeoutMs: 1, hangLimitMs: 1, hangGraceMs: 1, outputLimitChars: 1 },
+  secretMarker: 'm',
+  connect: { ok: true },
+  tools: [],
+  steps: [{ kind: 'call_tool', variant: 'valid', tool: 'slack_list_channels', mode: { kind: 'hang' }, startedMs: 0, durationMs: 1, upstreamCalls: 1, outcome: { type: 'timeout' } }],
+  messages: [],
+  stderr: '',
+  upstream: [],
+};
 
 let base: string;
 let worktree: string;
@@ -41,7 +56,7 @@ function checks(): ChecksPort {
       examined.push(target);
       const exam: Examination = {
         server: 'slack',
-        recordings: [],
+        recordings: [HANG_RECORDING],
         verdicts: [
           { probe: 'handshake', status: 'PASS', summary: '8 tools', findings: [] },
           { probe: 'upstream_hang', status: 'FAIL', summary: 'no answer within 30 s', findings: [] },
@@ -153,7 +168,7 @@ describe('createTargetChecks', () => {
     const probes = await checks().runProbes(worktree, TICKET, 'after-1');
     expect(probes).toEqual({
       handshake: { status: 'PASS', summary: '8 tools' },
-      upstream_hang: { status: 'FAIL', summary: 'no answer within 30 s' },
+      upstream_hang: { status: 'FAIL', summary: 'no answer within 30 s', saw: { tool: 'slack_list_channels', isError: false, text: '(no answer at all)' } },
     });
     expect(requests[0]?.args).toEqual(['run', 'build']);
     expect(examined[0]?.args).toEqual([join(worktree, 'src', 'slack', 'dist', 'index.js')]);

@@ -203,9 +203,35 @@ async function logStart(night: Night, ledger: Ledger, tickets: readonly TicketSp
   else await append(night.log, null, NIGHT_EVENTS.runResumed, { self, checkpointSuperstep: unfinished });
 }
 
-async function logFinal(night: Night, id: string, status: TicketStatus, reason: string | null, attempts?: number): Promise<void> {
+interface FinalRun {
+  attempts: number;
+  carry: Carry;
+}
+
+async function logFinal(night: Night, id: string, status: TicketStatus, reason: string | null, run?: FinalRun): Promise<void> {
   if ((await loggedFinals(night.log.path)).has(id)) return;
-  await append(night.log, id, NIGHT_EVENTS.ticketFinal, attempts === undefined ? { status, reason } : { status, reason, attempts });
+  const detail = run === undefined ? { status, reason } : { status, reason, attempts: run.attempts, evidence: finalEvidence(run.carry) };
+  await append(night.log, id, NIGHT_EVENTS.ticketFinal, detail);
+}
+
+/**
+ * What the morning report needs from a ticket that ran, so it is computed
+ * from the log alone: every probe before and after, what the agent saw on
+ * the ticket's own probe before and after, the pull request and the gate.
+ */
+export function finalEvidence(carry: Carry): JsonValue {
+  const { probe } = carry.ticket;
+  const saw = (probes: ProbeVerdicts | undefined): JsonValue => {
+    const found = probes?.[probe]?.saw;
+    return found === undefined ? null : { tool: found.tool, isError: found.isError, text: found.text };
+  };
+  return {
+    probesBefore: statuses(carry.probesBefore),
+    probesAfter: statuses(carry.probesAfter),
+    saw: { probe, before: saw(carry.probesBefore), after: saw(carry.probesAfter) },
+    pr: carry.pr ?? null,
+    gate: carry.gate === undefined ? null : { green: carry.gate.green, analysedRevision: carry.gate.analysedRevision ?? null, url: carry.gate.url ?? null },
+  };
 }
 
 async function runWorkflow(night: Night, ticket: TicketSpec): Promise<TicketRunResult> {
@@ -229,7 +255,7 @@ async function runOne(night: Night, ticket: TicketSpec): Promise<TicketRunResult
   const result = await runWorkflow(night, ticket);
   if (!result.ok) await append(night.log, ticket.id, NIGHT_EVENTS.ticketStopped, { error: result.error });
   else if (result.status === 'VERIFIED') await append(night.log, ticket.id, NIGHT_EVENTS.ticketVerified, verifiedDetail(result.carry));
-  else await logFinal(night, ticket.id, result.status, result.reason, result.attempts);
+  else await logFinal(night, ticket.id, result.status, result.reason, result);
   return result;
 }
 

@@ -205,8 +205,9 @@ describe('the night shift', () => {
     expect(names.slice(0, 2)).toEqual(['run_started', 'examined']);
     expect(names).toEqual(expect.arrayContaining(['heartbeat', 'triaged', 'step_started', 'ticket_final', 'newcomer_scored']));
     expect(names.at(-1)).toBe('shift_ended');
-    expect(await detailOf(h, 'run_started')).toEqual({ self: ME, night: 'night-2026-12-19T01-00-00.000Z', deadline: '2026-12-19T02:00:00.000Z', preflight: ['models', 'gh sign-in'], hours: 1, unfinished: {} });
+    expect(await detailOf(h, 'run_started')).toEqual({ self: ME, night: 'night-2026-12-19T01-00-00.000Z', deadline: '2026-12-19T02:00:00.000Z', preflight: ['models', 'gh sign-in'], targetRepo: null, hours: 1, unfinished: {} });
     expect(await detailOf(h, 'examined')).toEqual({ server: 'slack', verdicts: { handshake: 'PASS', upstream_hang: 'FAIL', bad_args: 'FAIL' } });
+    expect(await detailOf(h, 'triaged')).toMatchObject({ refusals: ['slack/bad_args'], refusalReasons: { 'slack/bad_args': 'the probe misread a correct answer' } });
     expect(await detailOf(h, 'heartbeat')).toEqual({ running: 'Triage', waitingFor: 'the Triage model to rank 2 symptoms', forMs: 0 });
     expect(await detailOf(h, 'newcomer_scored')).toEqual({
       server: 'slack',

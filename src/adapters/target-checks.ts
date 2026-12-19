@@ -17,10 +17,11 @@ import type { Redactor } from '../evidence/redact.ts';
 import type { Examination } from '../examiner/examine.ts';
 import { serverEnv } from '../examiner/examine.ts';
 import { saveExamination } from '../examiner/report.ts';
+import { agentSaw } from '../examiner/saw.ts';
 import { patientTarget, type ExamTarget } from '../examiner/targets.ts';
 import { SESSION_PROBES } from '../examiner/types.ts';
 import type { CommandPort, CommandResult } from '../ports/command.ts';
-import type { ChecksPort, ProbeVerdicts, TicketSpec } from '../ports/ticket.ts';
+import type { ChecksPort, ProbeResult, ProbeVerdicts, TicketSpec } from '../ports/ticket.ts';
 import type { FakeUpstream } from '../upstream/fake-upstream.ts';
 import { sha256File } from './git-clone.ts';
 import { serverDir } from '../ticket/paths.ts';
@@ -32,6 +33,18 @@ export const TEST_TIMEOUT_MS = 600_000;
 /** One test may take this long before `node --test` fails it. */
 export const PER_TEST_TIMEOUT_MS = 120_000;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]s$/;
+
+/** Each probe's verdict, with what the agent saw on the first call the probe provoked. */
+export function probeResults(exam: Examination): ProbeVerdicts {
+  return Object.fromEntries(
+    exam.verdicts.map((verdict) => {
+      const recording = exam.recordings.find((candidate) => candidate.probe === verdict.probe);
+      const saw = recording === undefined ? undefined : agentSaw(recording);
+      const result: ProbeResult = { status: verdict.status, summary: verdict.summary, ...(saw === undefined ? {} : { saw }) };
+      return [verdict.probe, result];
+    }),
+  );
+}
 
 export interface TargetChecksOptions {
   command: CommandPort;
@@ -121,7 +134,7 @@ export function createTargetChecks(options: TargetChecksOptions): ChecksPort {
       await build(worktree, ticket.server);
       const exam = await options.examine(targetFor(ticket.server, worktree));
       await saveExamination(recordingsDir(ticket, label), exam);
-      return Object.fromEntries(exam.verdicts.map((verdict) => [verdict.probe, { status: verdict.status, summary: verdict.summary }]));
+      return probeResults(exam);
     },
 
     recordingPath(ticket: TicketSpec, label: string, probe: string): string {

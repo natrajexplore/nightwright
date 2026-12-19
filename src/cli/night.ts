@@ -169,6 +169,7 @@ export async function runNightCli(argv: readonly string[], io: NightCliIo, deps:
     out: io.out,
     signal: io.signal,
     preflight: checks.map((check) => check.name),
+    ...(config.targetRepo === undefined ? {} : { targetRepo: config.targetRepo }),
     ...deps.shift,
   });
   if (result.status === 'locked') {

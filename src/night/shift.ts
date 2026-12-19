@@ -94,6 +94,8 @@ export interface ShiftOptions {
   signal: AbortSignal;
   /** The preflight checks that passed, for the log. */
   preflight: readonly string[];
+  /** The fork pull requests go to, `owner/name`, for the log: the report links them. */
+  targetRepo?: string;
   heartbeat?: Pick<HeartbeatOptions, 'intervalMs' | 'every'>;
 }
 
@@ -140,7 +142,7 @@ function newRecord(options: ShiftOptions): ShiftRecord {
 async function logStart(shift: Shift, resumed: boolean): Promise<void> {
   const { options, record } = shift;
   const unfinished = await shift.session.unfinished(await loadSpecs(options.stateDir));
-  const base = { self: selfDetail(options.self), night: record.night, deadline: record.deadline, preflight: [...options.preflight] };
+  const base = { self: selfDetail(options.self), night: record.night, deadline: record.deadline, preflight: [...options.preflight], targetRepo: options.targetRepo ?? null };
   if (resumed) await append(shift, null, SHIFT_EVENTS.resumed, { ...base, checkpointSuperstep: unfinished });
   else await append(shift, null, SHIFT_EVENTS.started, { ...base, hours: record.hours, unfinished });
   const left = formatDuration(Math.max(0, remainingMs(shift)));
@@ -242,7 +244,8 @@ async function saveOrder(shift: Shift, result: TriageResult, toolsBefore: Record
   shift.record = { ...shift.record, order: tickets.map((ticket) => ticket.id), toolsBefore };
   await saveShift(shift.options.stateDir, shift.record);
   const ids = (list: readonly { server: string; probe: string }[]): string[] => list.map((item) => `${item.server}/${item.probe}`);
-  await append(shift, null, SHIFT_EVENTS.triaged, { valid: result.valid, tickets: ids(result.order.tickets), refusals: ids(result.order.refusals), problems: result.problems });
+  const refusalReasons = Object.fromEntries(result.order.refusals.map((refusal) => [`${refusal.server}/${refusal.probe}`, refusal.reason]));
+  await append(shift, null, SHIFT_EVENTS.triaged, { valid: result.valid, tickets: ids(result.order.tickets), refusals: ids(result.order.refusals), refusalReasons, problems: result.problems });
   shift.options.out(`Triage: ${String(result.order.tickets.length)} tickets, ${String(result.order.refusals.length)} refused${result.valid ? '' : ' (no valid answer, so every symptom is refused)'}\n`);
 }
 

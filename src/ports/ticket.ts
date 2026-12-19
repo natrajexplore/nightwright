@@ -4,6 +4,7 @@
  * in-memory fakes. Each method that changes something must be safe to call
  * twice, because the step in flight at a crash runs again (SPEC section 6).
  */
+import type { AgentSaw } from '../examiner/saw.ts';
 import type { VerdictStatus } from '../examiner/types.ts';
 import type { TicketStatus } from '../ticket/status.ts';
 import type { TirionOutcome } from './tirion.ts';
@@ -138,6 +139,8 @@ export interface CodingWorkerPort {
 export interface ProbeResult {
   status: VerdictStatus;
   summary: string;
+  /** What the agent saw on the first call the probe provoked, when there was one. */
+  saw?: AgentSaw;
 }
 
 /** Every probe's verdict, by probe name. */
