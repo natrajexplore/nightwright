@@ -200,7 +200,7 @@ export function verifiedDetail(carry: Carry): JsonValue {
     probesBefore: statuses(carry.probesBefore),
     probesAfter: statuses(carry.probesAfter),
     pr: carry.pr ?? null,
-    gate: carry.gate === undefined ? null : { green: carry.gate.green, issues: [...carry.gate.issues], analysisId: carry.gate.analysisId ?? null },
+    gate: carry.gate === undefined ? null : { green: carry.gate.green, issues: [...carry.gate.issues], analysedRevision: carry.gate.analysedRevision ?? null, analysedAt: carry.gate.analysedAt ?? null },
   };
 }
 

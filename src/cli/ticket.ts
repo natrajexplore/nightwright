@@ -90,7 +90,7 @@ export function renderPushed(result: TicketRunResult, pullRequestUrl: (pr: numbe
   const { carry } = result;
   if (carry.pr === undefined) return 'Nothing was pushed.';
   const gate = carry.gate;
-  const verdict = gate === undefined ? 'not read' : `${gate.green ? 'green' : 'red'} for ${carry.repairCommit ?? '?'}${gate.analysisId === undefined ? '' : `, analysis ${gate.analysisId}`}`;
+  const verdict = gate === undefined ? 'not read' : `${gate.green ? 'green' : 'red'} for ${carry.repairCommit ?? '?'}${gate.analysedAt === undefined ? '' : `, analysed ${gate.analysedAt}`}`;
   const issues = gate?.issues.map((issue) => `    ${issue}`) ?? [];
   return [`Pull request: ${pullRequestUrl(carry.pr)}`, `Quality gate: ${verdict}`, ...issues].join('\n');
 }

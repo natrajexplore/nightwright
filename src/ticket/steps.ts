@@ -223,7 +223,8 @@ export async function waitForGate(carry: Carry, ports: TicketPorts, options: Ste
     gate: {
       green: gate.green,
       issues: [...gate.issues],
-      ...(gate.analysisId === undefined ? {} : { analysisId: gate.analysisId }),
+      ...(gate.analysedRevision === undefined ? {} : { analysedRevision: gate.analysedRevision }),
+      ...(gate.analysedAt === undefined ? {} : { analysedAt: gate.analysedAt }),
       ...(gate.url === undefined ? {} : { url: gate.url }),
     },
   };

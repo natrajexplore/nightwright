@@ -3,14 +3,20 @@
  * reads the quality gate of a pull request only from the analysis of exactly
  * the commit that was pushed:
  *
- * 1. SonarQube must know the pull request (`project_pull_requests/list`).
- * 2. The pull request's latest analysis (`project_analyses/search`, newest
- *    first) must be of `commit`. None, or one of another commit, means "not
- *    yet": wait and look again.
- * 3. The gate is read by that analysis's id (`qualitygates/project_status`),
- *    so it cannot be another analysis's verdict.
- * 4. The pull request's open issues and unreviewed hotspots are read; then the
- *    latest analysis is checked again, and if it changed, the read starts over.
+ * 1. `project_pull_requests/list` names the pull request's last analysis: the
+ *    analysed head commit (`commit.sha`), its time (`analysisDate`) and its
+ *    gate (`status.qualityGateStatus`). That commit must be `commit`. No such
+ *    pull request, no analysis, or one of another commit means "not yet":
+ *    wait and look again.
+ *
+ *    Not `project_analyses/search`: SonarQube Cloud ignores its `pullRequest`
+ *    parameter and returns the main branch's analyses, whose revision is the
+ *    base commit (seen on natrajexplore_servers-archived pull request #1;
+ *    the answers are in `test/fixtures/sonarcloud/`).
+ * 2. The gate is read for the pull request (`qualitygates/project_status`
+ *    with `pullRequest`). It must agree with the gate the list named.
+ * 3. The pull request's open issues and unreviewed hotspots are read; then the
+ *    list is read again, and if the analysis changed, the read starts over.
  *
  * Only status `OK` is green. Nothing by the deadline is an error, never a
  * verdict: an infrastructure fault, so the ticket is deferred and a later run
@@ -59,9 +65,19 @@ interface Pending {
 }
 type Got<T> = { ok: true; value: T } | Pending;
 
-interface Analysis {
-  key: string;
+/** The pull request's last analysis, as `project_pull_requests/list` names it. */
+interface PullRequestAnalysis {
   revision: string;
+  analysedAt: string;
+  /** The gate the list shows, when it shows one. */
+  listedGate: string | undefined;
+}
+
+const GATE_STATUSES: ReadonlySet<string> = new Set(['OK', 'ERROR', 'WARN']);
+
+function field(value: Json, key: string): Json {
+  const inner = value[key];
+  return isObject(inner) ? inner : {};
 }
 
 function isObject(value: unknown): value is Json {
@@ -149,39 +165,35 @@ export function createSonarGate(options: SonarGateOptions): GatePort {
     return { ok: true, value: parsed };
   };
 
-  const knowsPullRequest = async (pr: number): Promise<Got<true>> => {
+  const prAnalysis = async (pr: number): Promise<Got<PullRequestAnalysis>> => {
     const got = await get('project_pull_requests/list', { project: projectKey });
     if (!got.ok) return got;
-    const known = objects(got.value, 'pullRequests').some((item) => text(item, 'key') === String(pr));
-    return known ? { ok: true, value: true } : pending(`SonarQube has no analysis of pull request #${String(pr)} yet`);
+    const item = objects(got.value, 'pullRequests').find((entry) => text(entry, 'key') === String(pr));
+    if (item === undefined) return pending(`SonarQube has no analysis of pull request #${String(pr)} yet`);
+    const revision = text(field(item, 'commit'), 'sha')?.toLowerCase();
+    const analysedAt = text(item, 'analysisDate');
+    if (revision === undefined || analysedAt === undefined) return pending(`SonarQube names no analysed commit for pull request #${String(pr)} yet`);
+    return { ok: true, value: { revision, analysedAt, listedGate: text(field(item, 'status'), 'qualityGateStatus') } };
   };
 
-  const latestAnalysis = async (pr: number): Promise<Got<Analysis>> => {
-    const got = await get('project_analyses/search', { project: projectKey, pullRequest: String(pr), ps: '1' });
-    if (!got.ok) return got;
-    const first = objects(got.value, 'analyses')[0];
-    const key = first && text(first, 'key');
-    if (first === undefined || key === undefined) return pending(`pull request #${String(pr)} has no analysis yet`);
-    return { ok: true, value: { key, revision: text(first, 'revision') ?? '' } };
-  };
-
-  const analysisOf = async (pr: number, commit: string): Promise<Got<Analysis>> => {
-    const known = await knowsPullRequest(pr);
-    if (!known.ok) return known;
-    const latest = await latestAnalysis(pr);
-    if (!latest.ok) return latest;
-    if (latest.value.revision !== commit) {
-      return pending(`the latest analysis of pull request #${String(pr)} is of ${latest.value.revision || 'an unknown commit'}, not ${commit}`);
+  const analysisOf = async (pr: number, commit: string): Promise<Got<PullRequestAnalysis>> => {
+    const analysis = await prAnalysis(pr);
+    if (!analysis.ok) return analysis;
+    if (analysis.value.revision !== commit.toLowerCase()) {
+      return pending(`pull request #${String(pr)} was last analysed at ${analysis.value.revision}, not ${commit}`);
     }
-    return latest;
+    return analysis;
   };
 
-  const gateOf = async (analysis: Analysis): Promise<Got<{ green: boolean; failed: string[] }>> => {
-    const got = await get('qualitygates/project_status', { analysisId: analysis.key });
+  const gateOf = async (pr: number, analysis: PullRequestAnalysis): Promise<Got<{ green: boolean; failed: string[] }>> => {
+    const got = await get('qualitygates/project_status', { projectKey, pullRequest: String(pr) });
     if (!got.ok) return got;
-    const status = isObject(got.value['projectStatus']) ? got.value['projectStatus'] : {};
+    const status = field(got.value, 'projectStatus');
     const value = text(status, 'status');
-    if (value !== 'OK' && value !== 'ERROR' && value !== 'WARN') return pending(`analysis ${analysis.key} has gate status ${value ?? 'none'}`);
+    if (value === undefined || !GATE_STATUSES.has(value)) return pending(`pull request #${String(pr)} has gate status ${value ?? 'none'}`);
+    if (analysis.listedGate !== undefined && analysis.listedGate !== value) {
+      return pending(`pull request #${String(pr)} lists gate ${analysis.listedGate} but reads ${value}: the gate is still being computed`);
+    }
     const failed = objects(status, 'conditions').filter((condition) => text(condition, 'status') === 'ERROR').map(conditionLine);
     return { ok: true, value: { green: value === 'OK', failed } };
   };
@@ -205,15 +217,18 @@ export function createSonarGate(options: SonarGateOptions): GatePort {
   const readOnce = async (pr: number, commit: string): Promise<Got<GateVerdict>> => {
     const analysis = await analysisOf(pr, commit);
     if (!analysis.ok) return analysis;
-    const gate = await gateOf(analysis.value);
+    const gate = await gateOf(pr, analysis.value);
     if (!gate.ok) return gate;
     const found = await findings(pr);
     if (!found.ok) return found;
-    const again = await latestAnalysis(pr);
+    const again = await prAnalysis(pr);
     if (!again.ok) return again;
-    if (again.value.key !== analysis.value.key) return pending(`a newer analysis of pull request #${String(pr)} arrived while reading`);
+    if (again.value.revision !== analysis.value.revision || again.value.analysedAt !== analysis.value.analysedAt) {
+      return pending(`a newer analysis of pull request #${String(pr)} arrived while reading`);
+    }
     const url = `${base}/dashboard?${new URLSearchParams({ id: projectKey, pullRequest: String(pr) }).toString()}`;
-    return { ok: true, value: { green: gate.value.green, issues: [...gate.value.failed, ...found.value], analysisId: analysis.value.key, url } };
+    const { revision, analysedAt } = analysis.value;
+    return { ok: true, value: { green: gate.value.green, issues: [...gate.value.failed, ...found.value], analysedRevision: revision, analysedAt, url } };
   };
 
   return {

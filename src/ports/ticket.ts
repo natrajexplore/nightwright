@@ -78,8 +78,10 @@ export interface GateVerdict {
    * unreviewed hotspots, one per line. When the gate is red they go back to the Surgeon.
    */
   issues: string[];
-  /** The analysis the verdict was read from: it is of exactly the commit asked for. */
-  analysisId?: string;
+  /** The commit SonarQube analysed for the verdict: exactly the commit asked for. */
+  analysedRevision?: string;
+  /** When that analysis ran, as SonarQube gives it. */
+  analysedAt?: string;
   /** Where a person can see the analysis. */
   url?: string;
 }

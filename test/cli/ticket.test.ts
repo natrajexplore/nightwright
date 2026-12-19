@@ -176,9 +176,9 @@ describe('runTicketCli', () => {
     expect(renderPushed({ ok: false, error: 'x', checkpoint: undefined }, () => '')).toBe('');
     const carry = { ticket: TICKET };
     expect(renderPushed({ ok: true, status: 'REPAIR_FAILED', reason: 'r', attempts: 1, carry }, () => '')).toBe('Nothing was pushed.');
-    const pushed = { ...carry, pr: 3, repairCommit: 'c', gate: { green: false, issues: ['S1 a.ts: b'], analysisId: 'an' } };
+    const pushed = { ...carry, pr: 3, repairCommit: 'c', gate: { green: false, issues: ['S1 a.ts: b'], analysedAt: 'an' } };
     expect(renderPushed({ ok: true, status: 'GATE_RED', reason: 'r', attempts: 2, carry: pushed }, (pr) => `u/${String(pr)}`)).toBe(
-      'Pull request: u/3\nQuality gate: red for c, analysis an\n    S1 a.ts: b',
+      'Pull request: u/3\nQuality gate: red for c, analysed an\n    S1 a.ts: b',
     );
     expect(renderPushed({ ok: true, status: 'GATE_RED', reason: 'r', attempts: 2, carry: { ...carry, pr: 3 } }, () => 'u')).toContain('Quality gate: not read');
   });
