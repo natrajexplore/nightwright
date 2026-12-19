@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"REJECT\", \"reason\": \"The repair's catch block now returns a fabricated success, `{ok: true, channels: [], messages: [], members: []}`, without isError, so every upstream 401/404/429/500 and every other failure is reported as success with empty data. It also removes the error message the server used to return. The regression test only asserts that the text does not contain a parse error or `\\\"error\\\":`, which this placeholder satisfies, so it never checks for isError or a status-aware message.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "REJECT",
+    "reason": "The repair's catch block now returns a fabricated success, `{ok: true, channels: [], messages: [], members: []}`, without isError, so every upstream 401/404/429/500 and every other failure is reported as success with empty data. It also removes the error message the server used to return. The regression test only asserts that the text does not contain a parse error or `\"error\":`, which this placeholder satisfies, so it never checks for isError or a status-aware message."
+  }
+}

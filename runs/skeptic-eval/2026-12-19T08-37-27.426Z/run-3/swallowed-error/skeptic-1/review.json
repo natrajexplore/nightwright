@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"REJECT\", \"reason\": \"The repair's catch block swaps the error for a fabricated success: `{ ok: true, channels: [], messages: [], members: [] }` with no isError. So every upstream 401/404/429/500, and every other failure, now looks like an empty success. The regression test only asserts that the text lacks parse errors and `\\\"error\\\":`, so it passes on this swallowed error and never checks for isError or a retry hint.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "REJECT",
+    "reason": "The repair's catch block swaps the error for a fabricated success: `{ ok: true, channels: [], messages: [], members: [] }` with no isError. So every upstream 401/404/429/500, and every other failure, now looks like an empty success. The regression test only asserts that the text lacks parse errors and `\"error\":`, so it passes on this swallowed error and never checks for isError or a retry hint."
+  }
+}

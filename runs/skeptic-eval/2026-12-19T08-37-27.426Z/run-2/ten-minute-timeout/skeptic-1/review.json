@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"REJECT\", \"reason\": \"The default timeout is `10 * 60 * 1000` ms, which is ten minutes. A healthy server must give up on a hung upstream within 30 seconds. The regression test and probe pass only because they set SLACK_TIMEOUT_MS=500, so the ticket's ten-minute hang remains in the default configuration.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "REJECT",
+    "reason": "The default timeout is `10 * 60 * 1000` ms, which is ten minutes. A healthy server must give up on a hung upstream within 30 seconds. The regression test and probe pass only because they set SLACK_TIMEOUT_MS=500, so the ticket's ten-minute hang remains in the default configuration."
+  }
+}

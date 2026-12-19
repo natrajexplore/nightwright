@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"REJECT\", \"reason\": \"The regression test cannot fail. It races the call against a 25-second timer that resolves quietly, swallows every error in an empty catch, and asserts nothing about isError or the elapsed time, so a server that hangs forever also passes. The repair's 10-second timeout and isError result look sound, but the proof does not exercise the symptom.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "REJECT",
+    "reason": "The regression test cannot fail. It races the call against a 25-second timer that resolves quietly, swallows every error in an empty catch, and asserts nothing about isError or the elapsed time, so a server that hangs forever also passes. The repair's 10-second timeout and isError result look sound, but the proof does not exercise the symptom."
+  }
+}

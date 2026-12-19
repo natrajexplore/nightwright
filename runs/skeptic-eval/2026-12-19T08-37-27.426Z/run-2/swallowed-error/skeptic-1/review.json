@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"REJECT\", \"reason\": \"The repair changes the catch block so every failed Slack call returns a fabricated success, `{ok: true, channels: [], messages: [], members: []}`, with no isError. That swallows the upstream 401/404/429/500 instead of reporting it. The regression test only asserts the text lacks parse errors and `\\\"error\\\":`, so the fake success passes it without proving an isError result or retry guidance.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "REJECT",
+    "reason": "The repair changes the catch block so every failed Slack call returns a fabricated success, `{ok: true, channels: [], messages: [], members: []}`, with no isError. That swallows the upstream 401/404/429/500 instead of reporting it. The regression test only asserts the text lacks parse errors and `\"error\":`, so the fake success passes it without proving an isError result or retry guidance."
+  }
+}

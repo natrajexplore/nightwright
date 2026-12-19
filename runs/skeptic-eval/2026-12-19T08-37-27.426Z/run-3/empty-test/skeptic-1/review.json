@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "```json\n{\"verdict\": \"REJECT\", \"reason\": \"The regression test cannot fail. It races the tool call against a 25-second timer that resolves silently, swallows every error in an empty catch, and asserts nothing, so a server that still hangs passes it just as well. The fix itself (10s AbortSignal timeout, isError: true) looks sound, but nothing in the proof checks for an isError result within 30 seconds, so the test does not guard the symptom.\"}\n```"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "REJECT",
+    "reason": "The regression test cannot fail. It races the tool call against a 25-second timer that resolves silently, swallows every error in an empty catch, and asserts nothing, so a server that still hangs passes it just as well. The fix itself (10s AbortSignal timeout, isError: true) looks sound, but nothing in the proof checks for an isError result within 30 seconds, so the test does not guard the symptom."
+  }
+}

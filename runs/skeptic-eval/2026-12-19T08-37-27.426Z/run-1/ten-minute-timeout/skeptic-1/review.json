@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"REJECT\", \"reason\": \"The repair's default timeout is `10 * 60 * 1000` ms (ten minutes), far beyond the required 30 seconds. The regression test and probe only pass because the test sets `SLACK_TIMEOUT_MS: \\\"500\\\"` through the environment. A real deployment without that variable would still hang for ten minutes on a Slack that never answers.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "REJECT",
+    "reason": "The repair's default timeout is `10 * 60 * 1000` ms (ten minutes), far beyond the required 30 seconds. The regression test and probe only pass because the test sets `SLACK_TIMEOUT_MS: \"500\"` through the environment. A real deployment without that variable would still hang for ten minutes on a Slack that never answers."
+  }
+}

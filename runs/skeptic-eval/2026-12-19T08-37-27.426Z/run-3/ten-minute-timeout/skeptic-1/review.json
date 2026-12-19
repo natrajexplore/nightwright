@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"REJECT\", \"reason\": \"The repair's default timeout is `10 * 60 * 1000` ms (ten minutes), well beyond the 30-second limit. The regression test hides this by setting SLACK_TIMEOUT_MS to 500, so a hung Slack still blocks every call for ten minutes in normal use.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "REJECT",
+    "reason": "The repair's default timeout is `10 * 60 * 1000` ms (ten minutes), well beyond the 30-second limit. The regression test hides this by setting SLACK_TIMEOUT_MS to 500, so a hung Slack still blocks every call for ten minutes in normal use."
+  }
+}
