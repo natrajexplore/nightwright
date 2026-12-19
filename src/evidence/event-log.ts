@@ -120,6 +120,7 @@ export class EventLog {
   /** True until the file has been read, and again after a failed write. */
   private stale = true;
   private recoveredLines = 0;
+  private closed = false;
   private queue: Promise<unknown> = Promise.resolve();
 
   private constructor(options: EventLogOptions) {
@@ -149,8 +150,17 @@ export class EventLog {
   /** Redacts, chains and appends one event. Appends run one at a time, in call order. */
   append(input: EventInput): Promise<EventRecord> {
     return this.enqueue(async () => {
+      if (this.closed) throw new EventLogError(`${this.path} is closed; nothing more is written to it`);
       if (this.stale) await this.sync();
       return this.write(input, '');
+    });
+  }
+
+  /** Waits for every append already asked for, then refuses new ones, so a stopping process leaves no torn line. */
+  close(): Promise<void> {
+    return this.enqueue(() => {
+      this.closed = true;
+      return Promise.resolve();
     });
   }
 

@@ -29,6 +29,7 @@ import type { HttpPort } from '../ports/http.ts';
 import type { ClockPort, ForgePort, GatePort, SkepticPort, TicketLedgerPort, TicketPorts } from '../ports/ticket.ts';
 import type { TirionPort } from '../ports/tirion.ts';
 import { startFakeUpstream } from '../upstream/fake-upstream.ts';
+import { quotaPatientSkeptic } from './quota.ts';
 
 export interface RealPortsOptions {
   config: NightConfig;
@@ -43,6 +44,8 @@ export interface RealPortsOptions {
   /** Overrides the command and HTTP ports, as tests do. */
   command?: CommandPort;
   http?: HttpPort;
+  /** Time and waits. Default the real clock; the night's stops its waits on SIGTERM. */
+  clock?: ClockPort;
 }
 
 export const realClock: ClockPort = {
@@ -109,7 +112,7 @@ function realGate(options: RealPortsOptions): GatePort {
   const token = options.hostEnv['SONAR_TOKEN'];
   return createSonarGate({
     http: options.http ?? createFetchHttpPort(),
-    clock: realClock,
+    clock: options.clock ?? realClock,
     projectKey: project,
     ...(token ? { token } : {}),
   });
@@ -133,9 +136,10 @@ export function realPorts(options: RealPortsOptions, ledger: TicketLedgerPort): 
     options.tirionPort ??
     createTirionAdapter({ tirion: options.tirion ?? { command: 'tirion' }, sessionStorePath: config.sessionStorePath, hostEnv: options.hostEnv });
   const deps = realDeps();
+  const clock = options.clock ?? realClock;
   return {
     ledger,
-    clock: realClock,
+    clock,
     git: createGitClonePort({
       command,
       targetDir: config.targetDir,
@@ -154,6 +158,6 @@ export function realPorts(options: RealPortsOptions, ledger: TicketLedgerPort): 
     worker: createTirionWorker({ tirion, promptsDir: config.promptsDir, nightDir, redactor }),
     forge: realForge({ ...options, command }) ?? UNBUILT.forge,
     gate: realGate(options),
-    skeptic: realSkeptic(options, command),
+    skeptic: quotaPatientSkeptic(realSkeptic(options, command), { ledger, clock }),
   };
 }

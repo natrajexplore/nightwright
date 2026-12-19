@@ -9,6 +9,7 @@
  */
 import type { Message, ModelProvider, ModelRequest, ModelResponse } from '@future-agi/omega-core';
 import type { CommandPort } from '../ports/command.ts';
+import { findResetTime, isUsageLimit } from '../tirion/outcome.ts';
 
 export const CLAUDE_CLI_ARGS: readonly string[] = [
   '-p',
@@ -61,23 +62,62 @@ export function flatten(messages: readonly Message[]): { system: string; prompt:
   return { system: system.join('\n\n'), prompt };
 }
 
+/**
+ * The CLI hit the plan's usage limit. The message always says `usage limit
+ * reached`, and `resets at <ISO time>` when the CLI said when, so the reason
+ * survives being passed on as text by the agent runtime.
+ */
+export class UsageLimitError extends ModelCallError {
+  readonly resetAt: string | undefined;
+  constructor(detail: string, resetAt: string | undefined) {
+    super(`the claude CLI: usage limit reached${resetAt === undefined ? '' : `; resets at ${resetAt}`} (${detail})`);
+    this.name = 'UsageLimitError';
+    this.resetAt = resetAt;
+  }
+}
+
 function tail(stream: string): string {
   return stream.trim().slice(-500);
 }
 
-/** The answer in the CLI's JSON result, or a ModelCallError saying why there is none. */
-export function answerOf(result: { exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }): string {
+const EPOCH_MARK = 'limit reached|';
+
+/** The reset in the CLI's `...limit reached|<epoch seconds>` form, scanned without a regex. */
+function epochReset(text: string): string | undefined {
+  const at = text.toLowerCase().indexOf(EPOCH_MARK);
+  if (at < 0) return undefined;
+  const start = at + EPOCH_MARK.length;
+  let end = start;
+  while (end < text.length && end - start < 13 && text.charAt(end) >= '0' && text.charAt(end) <= '9') end += 1;
+  if (end - start < 10) return undefined;
+  const value = Number(text.slice(start, end));
+  return new Date(end - start > 10 ? value : value * 1000).toISOString();
+}
+
+/** Whether the CLI's words say the usage limit is reached, and when it resets if they say. */
+export function usageLimitIn(text: string, now: Date): { resetAt: string | undefined } | undefined {
+  if (!isUsageLimit(text) && !text.toLowerCase().includes('hit your limit')) return undefined;
+  return { resetAt: findResetTime(text, now) ?? epochReset(text) };
+}
+
+function failure(detail: string, now: Date): ModelCallError {
+  const limit = usageLimitIn(detail, now);
+  return limit === undefined ? new ModelCallError(detail) : new UsageLimitError(detail, limit.resetAt);
+}
+
+/** The answer in the CLI's JSON result, or a ModelCallError saying why there is none: a UsageLimitError for a usage limit. */
+export function answerOf(result: { exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }, now: Date = new Date()): string {
   if (result.timedOut) throw new ModelCallError('the claude CLI timed out');
   let parsed: unknown;
   try {
     parsed = JSON.parse(result.stdout);
   } catch {
-    throw new ModelCallError(`the claude CLI gave no JSON result (exit ${String(result.exitCode)}): ${tail(result.stderr) || tail(result.stdout)}`);
+    throw failure(`the claude CLI gave no JSON result (exit ${String(result.exitCode)}): ${tail(result.stderr) || tail(result.stdout)}`, now);
   }
   const record = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
   const answer = record['result'];
   if (record['is_error'] === true || result.exitCode !== 0) {
-    throw new ModelCallError(`the claude CLI failed (exit ${String(result.exitCode)}): ${typeof answer === 'string' ? answer : tail(result.stderr)}`);
+    throw failure(`the claude CLI failed (exit ${String(result.exitCode)}): ${typeof answer === 'string' ? answer : tail(result.stderr)}`, now);
   }
   if (typeof answer !== 'string') throw new ModelCallError('the claude CLI result has no answer text');
   return answer;

@@ -63,6 +63,18 @@ describe('event log', () => {
     expect(verifyLog(text).ok).toBe(true);
   });
 
+  it('on close, writes the appends already asked for, then refuses new ones', async () => {
+    const path = await logPath();
+    const log = await openLog(path);
+    const first = log.append(event('a'));
+    await log.close();
+    await first;
+    await expect(log.append(event('b'))).rejects.toThrow(EventLogError);
+    const text = await readFile(path, 'utf8');
+    expect(splitLines(text)).toHaveLength(1);
+    expect(verifyLog(text).ok).toBe(true);
+  });
+
   it('keeps call order when appends are not awaited one by one', async () => {
     const path = await logPath();
     const log = await openLog(path);

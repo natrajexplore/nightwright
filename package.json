@@ -16,6 +16,7 @@
     "examine": "node src/bin/examine.ts",
     "verify-log": "node src/bin/verify-log.ts",
     "ticket": "node src/bin/ticket.ts",
+    "night": "node src/bin/night.ts",
     "plug-test": "node test/plug/plug-test.ts",
     "skeptic-eval": "node test/skeptic/skeptic-eval.ts"
   },

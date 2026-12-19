@@ -1,6 +1,6 @@
 import type { ModelRequest } from '@future-agi/omega-core';
 import { describe, expect, it } from 'vitest';
-import { CLAUDE_CLI_ARGS, CLAUDE_CLI_TIMEOUT_MS, ModelCallError, answerOf, createClaudeCliModel, flatten } from '../../src/adapters/claude-cli-model.ts';
+import { CLAUDE_CLI_ARGS, CLAUDE_CLI_TIMEOUT_MS, ModelCallError, UsageLimitError, answerOf, createClaudeCliModel, flatten, usageLimitIn } from '../../src/adapters/claude-cli-model.ts';
 import { modelProviders } from '../../src/agents/models.ts';
 import type { CommandPort, CommandRequest, CommandResult } from '../../src/ports/command.ts';
 
@@ -52,6 +52,33 @@ describe('answerOf', () => {
   ])('throws on %s', (_name, result, message) => {
     expect(() => answerOf(result)).toThrow(ModelCallError);
     expect(() => answerOf(result)).toThrow(message);
+  });
+
+  const NOW = new Date('2026-12-19T01:00:00.000Z');
+  const limited = (result: string, exitCode = 1) => ({ ...base, exitCode, stdout: JSON.stringify({ is_error: true, result }) });
+
+  it.each([
+    ['an epoch reset', limited('Claude AI usage limit reached|1766120400'), '2025-12-19T05:00:00.000Z'],
+    ['an epoch reset in milliseconds', limited('Claude AI usage limit reached|1766120400000'), '2025-12-19T05:00:00.000Z'],
+    ['a reset in words', limited("You've hit your limit · resets in 2h 30m"), '2026-12-19T03:30:00.000Z'],
+    ['no reset time', limited("You've hit your limit · resets 3am (Europe/London)"), undefined],
+    ['a limit on stderr with no JSON', { ...base, exitCode: 1, stdout: '', stderr: 'usage limit reached; resets at 2026-12-19T02:00:00Z' }, '2026-12-19T02:00:00.000Z'],
+  ])('throws a UsageLimitError with the reset time on %s', (_name, result, resetAt) => {
+    let thrown: unknown;
+    try {
+      answerOf(result, NOW);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(UsageLimitError);
+    expect((thrown as UsageLimitError).resetAt).toBe(resetAt);
+    expect((thrown as Error).message).toContain('usage limit reached');
+    if (resetAt !== undefined) expect(usageLimitIn((thrown as Error).message, NOW)).toEqual({ resetAt });
+  });
+
+  it('reads no usage limit in other words, and no reset from a short number', () => {
+    expect(usageLimitIn('model not found', NOW)).toBeUndefined();
+    expect(usageLimitIn('usage limit reached|12345', NOW)).toEqual({ resetAt: undefined });
   });
 });
 

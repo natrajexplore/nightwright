@@ -7,7 +7,7 @@ import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRedactor } from '../../src/evidence/redact.ts';
-import { runNight, type NightOptions } from '../../src/night/night.ts';
+import { openNight, runNight, type NightOptions } from '../../src/night/night.ts';
 import { stepKey } from '../../src/night/step-recorder.ts';
 import { addTicket, emptyLedger, moveTicket, saveLedger } from '../../src/ticket/ledger.ts';
 import type { ProcessIdentity, ProcessTable } from '../../src/ports/process.ts';
@@ -167,8 +167,46 @@ describe('night orchestrator', () => {
       { from: 'QUOTA_PAUSED', to: 'RUNNING', reason: 'Prover: usage limit wait over' },
       { from: 'RUNNING', to: 'DEFERRED', reason: 'Surgeon: provider connection lost, 3 retries used' },
     ]);
+    const quota = readRecords(s.options.logPath).filter((record) => record.event.startsWith('quota_'));
+    expect(quota.map((record) => [record.event, record.ticket, record.detail])).toEqual([
+      ['quota_paused', 'slack-hang', { reason: "Prover hit the provider's usage limit", resetAt: '2026-12-18T02:00:00.000Z' }],
+      ['quota_resumed', 'slack-hang', { reason: 'Prover: usage limit wait over' }],
+    ]);
     expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
     expect(s.world.count('worker.prove')).toBe(2);
+  });
+
+  it('logs how many repair attempts a final ticket took', async () => {
+    const s = await setup({ verdicts: ['REJECT', 'ACCEPT'] });
+    await runNight(s.options);
+    expect(readRecords(s.options.logPath).find((record) => record.event === 'ticket_final')?.detail).toEqual({ status: 'REPAIRED', reason: 'Skeptic accepted: timeout is bounded and tested', attempts: 2 });
+  });
+
+  it('opens a night for a caller that picks its own tickets, keeping a ticket the ledger already has', async () => {
+    const s = await setup();
+    const moves: string[] = [];
+    const opened = await openNight({ ...s.options, lockPath: join(s.dir, 'state', 'shift.lock'), onMove: (id, from, to) => moves.push(`${id} ${from}->${to}`) }, async (session) => {
+      await session.add([SLACK]);
+      await session.add([{ ...SLACK, failure: 'said differently' }], true);
+      expect(await session.unfinished([SLACK])).toEqual({});
+      const result = await session.run(SLACK);
+      expect(await session.run(SLACK)).toBeUndefined();
+      return [result?.ok, await session.status(SLACK.id), await session.unfinished([SLACK])];
+    });
+    expect(opened).toEqual({ status: 'open', value: [true, 'REPAIRED', {}] });
+    expect(moves).toEqual(['slack-hang QUEUED->RUNNING', 'slack-hang RUNNING->REPAIRED']);
+    expect(existsSync(join(s.dir, 'state', 'shift.lock'))).toBe(false);
+  });
+
+  it('stops the ticket in flight when the signal fires, and a later start resumes it', async () => {
+    const s = await setup();
+    const stop = new AbortController();
+    const options = { ...s.options, signal: stop.signal, hooks: { onStepStarted: (_ticket: string, key: string) => {
+      if (key === 'prove#1') stop.abort();
+    } } };
+    expect(await runNight(options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'RUNNING' } });
+    expect(events(s)).toContain('ticket_stopped');
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
   });
 
   it('closes a refused ticket', async () => {

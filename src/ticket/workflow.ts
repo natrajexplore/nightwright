@@ -227,6 +227,8 @@ export interface TicketRunOptions extends TicketWorkflowOptions {
   onCheckpoint?: (checkpoint: AgentWorkflowCheckpoint) => Promise<void> | void;
   /** Awaited for each runner event: step started, finished and failed, and `workflow.checkpointed`. */
   onEvent?: AgentWorkflowStreamEventHandler;
+  /** Cancels the run: the step in flight is aborted and no further step starts. Resume it later from its last checkpoint. */
+  signal?: AbortSignal;
 }
 
 function createRunner(tools: readonly ToolDefinition[], options: TicketRunOptions): AgentWorkflowRunner {
@@ -257,14 +259,14 @@ function resultOf(output: AgentWorkflowRunOutput): TicketRunResult {
   return { ok: false, error, checkpoint: output.checkpoints.at(-1) };
 }
 
-function runInput(ticket: TicketSpec): { input: JsonObject; sessionId: string } {
-  return { input: ticketToJson(ticket), sessionId: `ticket-${ticket.id}` };
+function runInput(ticket: TicketSpec, signal: AbortSignal | undefined): { input: JsonObject; sessionId: string; signal?: AbortSignal } {
+  return { input: ticketToJson(ticket), sessionId: `ticket-${ticket.id}`, ...(signal === undefined ? {} : { signal }) };
 }
 
 /** Runs one ticket's workflow to its final status. */
 export async function runTicket(ticket: TicketSpec, ports: TicketPorts, options: TicketRunOptions = {}): Promise<TicketRunResult> {
   const { workflow, tools } = defineTicketWorkflow(ports, options);
-  const output = await createRunner(tools, options).run(workflow, runInput(parseTicketSpec(ticket)));
+  const output = await createRunner(tools, options).run(workflow, runInput(parseTicketSpec(ticket), options.signal));
   return resultOf(output);
 }
 
@@ -276,6 +278,6 @@ export async function resumeTicket(
   options: TicketRunOptions = {},
 ): Promise<TicketRunResult> {
   const { workflow, tools } = defineTicketWorkflow(ports, options);
-  const output = await createRunner(tools, options).resume(workflow, runInput(parseTicketSpec(ticket)), { checkpoint });
+  const output = await createRunner(tools, options).resume(workflow, runInput(parseTicketSpec(ticket), options.signal), { checkpoint });
   return resultOf(output);
 }

@@ -61,8 +61,13 @@ async function findTests(dir: string, base: string): Promise<string[]> {
   return found.sort((a, b) => a.localeCompare(b));
 }
 
+/** Where the probe recordings of a ticket's `label` set go: `runs/<night>/<ticket>/probes-<label>/`. */
+export function probesDir(nightDir: string, ticketId: string, label: string): string {
+  return join(nightDir, ticketId, `probes-${label}`);
+}
+
 export function createTargetChecks(options: TargetChecksOptions): ChecksPort {
-  const probesDir = (ticket: TicketSpec, label: string): string => join(options.nightDir, ticket.id, `probes-${label}`);
+  const recordingsDir = (ticket: TicketSpec, label: string): string => probesDir(options.nightDir, ticket.id, label);
 
   const keep = async (name: string, result: CommandResult): Promise<void> => {
     const head = `exit ${String(result.exitCode)}${result.timedOut ? ' (timed out)' : ''} after ${String(result.durationMs)} ms\n`;
@@ -115,13 +120,13 @@ export function createTargetChecks(options: TargetChecksOptions): ChecksPort {
     async runProbes(worktree: string, ticket: TicketSpec, label: string): Promise<ProbeVerdicts> {
       await build(worktree, ticket.server);
       const exam = await options.examine(targetFor(ticket.server, worktree));
-      await saveExamination(probesDir(ticket, label), exam);
+      await saveExamination(recordingsDir(ticket, label), exam);
       return Object.fromEntries(exam.verdicts.map((verdict) => [verdict.probe, { status: verdict.status, summary: verdict.summary }]));
     },
 
     recordingPath(ticket: TicketSpec, label: string, probe: string): string {
       const file = (SESSION_PROBES as readonly string[]).includes(probe) ? `${probe}.json` : 'verdicts.json';
-      return join(probesDir(ticket, label), file);
+      return join(recordingsDir(ticket, label), file);
     },
 
     sha256(worktree: string, file: string): Promise<string> {
