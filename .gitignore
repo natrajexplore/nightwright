@@ -11,7 +11,6 @@ coverage/
 state/
 worktrees/
 
-# Recordings from ad-hoc `npm run examine` runs and local `npm run ticket`
-# runs (night names starting `local-`); real night runs are kept
-runs/examine/
-runs/local-*/
+# Every run's recordings and log: examine runs, test runs and rehearsals.
+# The official night's folder is added on purpose with `git add -f runs/<night>`.
+runs/*
