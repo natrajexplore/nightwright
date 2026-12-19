@@ -48,7 +48,9 @@ describe('the report of a night where everything failed', () => {
     expect(html).toContain('After the attempt</span>');
     expect(html).not.toContain('After the repair</span>');
     expect(html).toContain('<a href="https://github.com/night-owner/servers-archived/pull/7">#7</a>');
-    expect(html).toContain('<a href="https://sonarcloud.io/summary?id=x&amp;pullRequest=7">red</a>');
+    expect(html).toContain('<a href="https://sonarcloud.io/summary?id=x&amp;pullRequest=7">red</a><span class="how">on commit abc</span>');
+    expect(text).toContain('pull request    #7  https://github.com/night-owner/servers-archived/pull/7');
+    expect(text).toContain('gate            red\n      on commit abc');
     expect(html).toContain('<li class="alarm"><time>');
     expect(html).not.toContain('class="side ok"');
   });

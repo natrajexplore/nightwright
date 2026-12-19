@@ -23,7 +23,8 @@ export interface TicketEvidenceFact {
   probesAfter: Record<string, string>;
   saw: { probe: string; before: AgentSawFact | null; after: AgentSawFact | null };
   pr: number | null;
-  gate: { green: boolean; url: string | null } | null;
+  /** `commit` is the commit SonarQube analysed for the verdict. */
+  gate: { green: boolean; commit: string | null; url: string | null } | null;
 }
 
 export interface TicketFact {
@@ -64,7 +65,7 @@ export interface PatientFact {
   /** Why there is no Newcomer score, in the log's words. */
   newcomerNote: string | null;
   prs: { ticket: string; number: number; url: string | null }[];
-  gates: { ticket: string; green: boolean; url: string | null }[];
+  gates: { ticket: string; green: boolean; commit: string | null; url: string | null }[];
 }
 
 export interface FailureFact {
@@ -189,7 +190,7 @@ function evidenceOf(value: JsonValue | undefined): TicketEvidenceFact | null {
     probesAfter: verdictMap(evidence['probesAfter']),
     saw: { probe: str(saw?.['probe']) ?? '', before: sawOf(saw?.['before']), after: sawOf(saw?.['after']) },
     pr: num(evidence['pr']),
-    gate: gate === null ? null : { green: gate['green'] === true, url: str(gate['url']) },
+    gate: gate === null ? null : { green: gate['green'] === true, commit: str(gate['analysedRevision']), url: str(gate['url']) },
   };
 }
 
@@ -370,7 +371,7 @@ function patientOf(c: Collector, server: string): PatientFact {
   const withAfter = tickets.filter((ticket) => ticket.evidence !== null && Object.keys(ticket.evidence.probesAfter).length > 0).at(-1);
   const newcomer = c.newcomers.get(server);
   const prs = tickets.flatMap((t) => (t.evidence?.pr == null ? [] : [{ ticket: t.id, number: t.evidence.pr, url: c.targetRepo === null ? null : `https://github.com/${c.targetRepo}/pull/${String(t.evidence.pr)}` }]));
-  const gates = tickets.flatMap((t) => (t.evidence?.gate == null ? [] : [{ ticket: t.id, green: t.evidence.gate.green, url: t.evidence.gate.url }]));
+  const gates = tickets.flatMap((t) => (t.evidence?.gate == null ? [] : [{ ticket: t.id, ...t.evidence.gate }]));
   return {
     server,
     before: tally(c.examined.get(server) ?? {}),

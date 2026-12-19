@@ -268,7 +268,7 @@ describe('ticket workflow faults and resume', () => {
     expect(STOP_AFTER_GATE_STEP_IDS).not.toContain('skeptic');
     const result = await runTicket(SLACK, world, { stopAfter: 'wait_for_gate' });
     expect(result).toMatchObject({ ok: true, status: 'VERIFIED', reason: 'stopped after wait_for_gate', attempts: 1 });
-    expect(result.ok && result.carry.gate).toEqual({ green: true, issues: [] });
+    expect(result.ok && result.carry.gate).toEqual({ green: true, issues: [], analysedRevision: 'c2', url: 'https://sonarcloud.io/summary/new_code?id=fake&pullRequest=1' });
     expect(world.remote.get('slack')).toBe('c2');
     expect(world.count('skeptic.review')).toBe(0);
     expect(world.status(SLACK.id)).toBe('RUNNING');

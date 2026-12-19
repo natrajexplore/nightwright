@@ -229,6 +229,7 @@ export function finalEvidence(carry: Carry): JsonValue {
     probesBefore: statuses(carry.probesBefore),
     probesAfter: statuses(carry.probesAfter),
     saw: { probe, before: saw(carry.probesBefore), after: saw(carry.probesAfter) },
+    repairCommit: carry.repairCommit ?? null,
     pr: carry.pr ?? null,
     gate: carry.gate === undefined ? null : { green: carry.gate.green, analysedRevision: carry.gate.analysedRevision ?? null, url: carry.gate.url ?? null },
   };

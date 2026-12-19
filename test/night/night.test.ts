@@ -14,7 +14,7 @@ import { addTicket, emptyLedger, moveTicket, saveLedger } from '../../src/ticket
 import type { ProcessIdentity, ProcessTable } from '../../src/ports/process.ts';
 import type { TicketSpec } from '../../src/ports/ticket.ts';
 import { scratchDir } from '../evidence/helpers.ts';
-import { FakeWorld, type FakeScript } from '../fakes/ticket-ports.ts';
+import { FAKE_SAW_AFTER, FAKE_SAW_BEFORE, FakeWorld, type FakeScript } from '../fakes/ticket-ports.ts';
 import { logFacts, readRecords } from '../plug/log-checks.ts';
 import { PROJECTS_CLASSIC_ERROR } from '../fixtures/gh-errors.ts';
 
@@ -177,7 +177,7 @@ describe('night orchestrator', () => {
     expect(s.world.count('worker.prove')).toBe(2);
   });
 
-  it('logs how many repair attempts a final ticket took', async () => {
+  it('logs, with the final status, everything the morning report needs: probes, messages, commit, PR and gate', async () => {
     const s = await setup({ verdicts: ['REJECT', 'ACCEPT'] });
     await runNight(s.options);
     expect(readRecords(s.options.logPath).find((record) => record.event === 'ticket_final')?.detail).toEqual({
@@ -187,9 +187,11 @@ describe('night orchestrator', () => {
       evidence: {
         probesBefore: { bad_args: 'PASS', handshake: 'PASS', upstream_hang: 'FAIL' },
         probesAfter: { bad_args: 'PASS', handshake: 'PASS', upstream_hang: 'PASS' },
-        saw: { probe: 'upstream_hang', before: null, after: null },
+        saw: { probe: 'upstream_hang', before: FAKE_SAW_BEFORE, after: FAKE_SAW_AFTER },
+        repairCommit: 'c3',
         pr: 1,
-        gate: { green: true, analysedRevision: null, url: null },
+        // The gate's verdict is for the exact commit of the accepted repair.
+        gate: { green: true, analysedRevision: 'c3', url: 'https://sonarcloud.io/summary/new_code?id=fake&pullRequest=1' },
       },
     });
   });
@@ -209,6 +211,7 @@ describe('night orchestrator', () => {
         before: { tool: 'slack_get_users', isError: false, text: '(no answer at all)' },
         after: { tool: 'slack_get_users', isError: true, text: 'Slack did not answer' },
       },
+      repairCommit: null,
       pr: null,
       gate: { green: false, analysedRevision: 'abc', url: 'https://sonarcloud.io/x' },
     });

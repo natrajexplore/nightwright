@@ -32,6 +32,9 @@ import type { TicketStatus } from '../../src/ticket/status.ts';
 export const SERVER_FILE = 'src/slack/index.ts';
 export const PROOF_FILE = 'src/slack/test/hang.test.mjs';
 export const FAKE_NOW = new Date('2026-12-18T09:00:00.000Z');
+/** What the agent saw on the hang probe, on the broken server and on the repaired one. */
+export const FAKE_SAW_BEFORE = { tool: 'slack_list_channels', isError: false, text: '(no answer at all)' };
+export const FAKE_SAW_AFTER = { tool: 'slack_list_channels', isError: true, text: 'Slack did not answer in time. Safe to retry.' };
 
 function exitRun(exitCode: number): WorkerRun {
   return { outcome: outcomeForExit(exitCode), exitCode };
@@ -278,10 +281,11 @@ export class FakeWorld implements TicketPorts {
   };
 
   gate: GatePort = {
-    waitForGate: async () => {
+    waitForGate: async (pr, commit) => {
       this.record('gate.waitForGate');
       const green = this.pick(this.script.gates, true);
-      return Promise.resolve({ green, issues: green ? [] : [`S3776 complexity, attempt ${String(this.attempt())}`] });
+      const url = `https://sonarcloud.io/summary/new_code?id=fake&pullRequest=${String(pr)}`;
+      return Promise.resolve({ green, issues: green ? [] : [`S3776 complexity, attempt ${String(this.attempt())}`], analysedRevision: commit, url });
     },
   };
 
@@ -319,7 +323,9 @@ export class FakeWorld implements TicketPorts {
       const symptom = this.fixed() || this.script.symptomPassesOnOriginal === true;
       const handshake = !(this.fixed() && this.script.breaksHandshake === true);
       const verdict = (pass: boolean) => ({ status: pass ? ('PASS' as const) : ('FAIL' as const), summary: pass ? 'fine' : 'broken' });
-      return Promise.resolve({ handshake: verdict(handshake), bad_args: verdict(true), upstream_hang: verdict(symptom) });
+      // What the agent saw on the hang probe's first call: nothing at all, or a clear error.
+      const saw = symptom ? FAKE_SAW_AFTER : FAKE_SAW_BEFORE;
+      return Promise.resolve({ handshake: verdict(handshake), bad_args: verdict(true), upstream_hang: { ...verdict(symptom), saw } });
     },
     recordingPath: (ticket, label, probe) => `/runs/${ticket.id}/probes-${label}/${probe}.json`,
     buildAndTest: async () => {

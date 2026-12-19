@@ -21,7 +21,15 @@ export function renderText(model: ReportModel): string {
   const { facts } = model;
   const head = [`${model.title}: ${facts.night ?? 'unnamed night'}`, `${facts.window.date ?? ''} ${facts.window.firstClock ?? ''} to ${facts.window.lastClock ?? ''} UTC`.trim(), '', model.verdict, model.logLine];
   const exchanges = model.exchanges.flatMap((x) => [`  ${x.ticket} (${x.status})`, saw('Before', x.before), saw('After ', x.after), `  ${x.prose}`, '']);
-  const patients = model.patients.flatMap((p) => [`  ${p.fact.server}`, `    probes passing  ${p.probes}`, `    Newcomer        ${p.newcomer}`, `    pull request    ${p.pr}`, `    gate            ${p.gate}`]);
+  const patients = model.patients.flatMap((p) => [
+    `  ${p.fact.server}`,
+    `    probes passing  ${p.probes}`,
+    `    Newcomer        ${p.newcomer}`,
+    `    pull request    ${p.pr}${p.fact.prs.map((x) => (x.url === null ? '' : `  ${x.url}`)).join('')}`,
+    `    gate            ${p.gate}`,
+    // A commit is quoted from the log, not a sentence, so it stays out of the prose.
+    ...p.fact.gates.flatMap((g) => (g.commit === null ? [] : [`      on commit ${g.commit}`])),
+  ]);
   const lines = [
     ...head,
     ...section('Before and after, as the AI agent saw it', [`  ${model.exchangesIntro}`, ...exchanges]),

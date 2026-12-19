@@ -89,7 +89,7 @@ function patientRow(p: PatientView): string {
   const after = p.fact.after === null ? '' : `<span class="label">after</span>${verdictList(p.fact.after.verdicts)}`;
   const verdicts = before + after;
   const prs = p.fact.prs.length === 0 ? e(p.pr) : p.fact.prs.map((x) => link(x.url, `#${String(x.number)}`)).join(', ');
-  const gates = p.fact.gates.length === 0 ? e(p.gate) : p.fact.gates.map((g) => link(g.url, g.green ? 'green' : 'red')).join(', ');
+  const gates = p.fact.gates.length === 0 ? e(p.gate) : p.fact.gates.map((g) => `${link(g.url, g.green ? 'green' : 'red')}${g.commit === null ? '' : `<span class="how">on commit ${e(g.commit)}</span>`}`).join(', ');
   return `<tr><td data-label="Patient" class="mono">${e(p.fact.server)}</td><td data-label="Probes passing" class="mono">${e(p.probes)}${verdicts}</td><td data-label="Newcomer" class="mono">${e(p.newcomer)}</td><td data-label="Pull request" class="mono">${prs}</td><td data-label="Gate" class="mono">${gates}</td></tr>`;
 }
 

@@ -8,6 +8,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UsageLimitError } from '../../src/adapters/claude-cli-model.ts';
+import { buildReport } from '../../src/cli/report.ts';
 import type { Symptom, TriageResult } from '../../src/agents/triage.ts';
 import { createRedactor } from '../../src/evidence/redact.ts';
 import { verifyLog } from '../../src/evidence/verify-log.ts';
@@ -20,7 +21,7 @@ import type { NewcomerPort } from '../../src/ports/agents.ts';
 import type { ProcessIdentity, ProcessTable } from '../../src/ports/process.ts';
 import type { ClockPort, TicketPorts } from '../../src/ports/ticket.ts';
 import { scratchDir } from '../evidence/helpers.ts';
-import { FakeWorld, type FakeScript } from '../fakes/ticket-ports.ts';
+import { FAKE_SAW_AFTER, FAKE_SAW_BEFORE, FakeWorld, type FakeScript } from '../fakes/ticket-ports.ts';
 
 const ME: ProcessIdentity = { pid: 100, startTime: 'boot+100' };
 const T0 = Date.parse('2026-12-19T01:00:00.000Z');
@@ -224,6 +225,31 @@ describe('the night shift', () => {
     expect(screen).toContain(`  ${HANG_ID}: REPAIRED. Skeptic accepted`);
     expect(screen).toContain('Newcomer on slack: 0 of 2, then 2 of 2');
     expect(existsSync(join(h.options.stateDir, 'run.lock'))).toBe(false);
+  });
+
+  it('logs everything the morning report needs, so the report is built from the log alone', async () => {
+    const h = await harness({}, { targetRepo: 'me/servers-archived' });
+    await runShift(h.options);
+    expect(await detailOf(h, 'run_started')).toMatchObject({ targetRepo: 'me/servers-archived' });
+    expect(await detailOf(h, 'ticket_final')).toMatchObject({
+      status: 'REPAIRED',
+      evidence: {
+        probesBefore: { handshake: 'PASS', bad_args: 'PASS', upstream_hang: 'FAIL' },
+        probesAfter: { handshake: 'PASS', bad_args: 'PASS', upstream_hang: 'PASS' },
+        saw: { probe: 'upstream_hang', before: FAKE_SAW_BEFORE, after: FAKE_SAW_AFTER },
+        repairCommit: 'c2',
+        pr: 1,
+        gate: { green: true, analysedRevision: 'c2', url: 'https://sonarcloud.io/summary/new_code?id=fake&pullRequest=1' },
+      },
+    });
+    const { text, html } = buildReport(readFileSync(h.logPath(), 'utf8'));
+    expect(text).toContain('1 repaired, 1 refused, 0 failed. Nothing was merged.');
+    expect(text).toContain('probes passing  1 of 3, then 3 of 3');
+    expect(text).toContain('pull request    #1  https://github.com/me/servers-archived/pull/1');
+    expect(text).toContain('gate            green\n      on commit c2');
+    expect(text).toContain(`Before: slack_list_channels answered as if it worked:\n      ${FAKE_SAW_BEFORE.text}`);
+    expect(text).toContain(`After : slack_list_channels said it failed:\n      ${FAKE_SAW_AFTER.text}`);
+    expect(html).toContain('<p class="said">Slack did not answer in time. Safe to retry.</p>');
   });
 
   it('never starts a ticket the time left cannot cover, but still closes a refused one', async () => {

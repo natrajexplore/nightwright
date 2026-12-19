@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_TICKET_MINUTES, EXIT_LOCKED, EXIT_OK, EXIT_USAGE, parseNightArgs, realPreflight, runNightCli, type NightCliDeps, type NightCliIo } from '../../src/cli/night.ts';
@@ -99,6 +99,15 @@ describe('runNightCli', () => {
     expect(cli.output()).toContain('Starting night night-2026-12-19T01-00-00.000Z');
     expect(cli.output()).toContain('ended: no ticket is left');
     expect(existsSync(join(cli.root ?? '', 'runs', 'night-2026-12-19T01-00-00.000Z', 'events.jsonl'))).toBe(true);
+  });
+
+  it('logs the fork from NW_TARGET_REPO when the shift starts, so the report can link its pull requests', async () => {
+    const cli = await io({ NW_TARGET_REPO: 'me/servers-archived' });
+    expect(await runNightCli(['--hours', '1'], cli, { preflight: passing, world: () => healthyWorld() })).toBe(EXIT_OK);
+    const log = await readFile(join(cli.root ?? '', 'runs', 'night-2026-12-19T01-00-00.000Z', 'events.jsonl'), 'utf8');
+    const started = JSON.parse(log.split('\n')[0] ?? '{}') as { event: string; detail: { targetRepo: unknown } };
+    expect(started.event).toBe('run_started');
+    expect(started.detail.targetRepo).toBe('me/servers-archived');
   });
 
   it('refuses to run beside a live night', async () => {

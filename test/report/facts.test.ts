@@ -43,7 +43,7 @@ describe('computeFacts on a night where everything failed', () => {
     const [gitlab, slack] = [facts.patients.find((p) => p.server === 'gitlab'), facts.patients.find((p) => p.server === 'slack')];
     expect(gitlab).toMatchObject({ before: null, after: null, newcomer: null });
     expect(slack?.prs).toEqual([{ ticket: 'slack-odd_data', number: 7, url: 'https://github.com/night-owner/servers-archived/pull/7' }]);
-    expect(slack?.gates).toEqual([{ ticket: 'slack-odd_data', green: false, url: 'https://sonarcloud.io/summary?id=x&pullRequest=7' }]);
+    expect(slack?.gates).toEqual([{ ticket: 'slack-odd_data', green: false, commit: 'abc', url: 'https://sonarcloud.io/summary?id=x&pullRequest=7' }]);
     expect(slack?.after).toMatchObject({ passing: 2, total: 2 });
     expect(slack?.newcomerNote).toBe('the model gave no answer');
     expect(facts.tickets.find((t) => t.id === 'slack-secret_echo')).toMatchObject({ status: 'DEFERRED', final: false });
