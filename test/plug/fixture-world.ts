@@ -28,8 +28,12 @@ export const GUARD = here('../../src/bin/nw-guard.ts');
 const FAKE_TIRION = here('./fake-tirion.ts');
 const MCP_SERVER = here('../fixtures/servers/healthy.ts');
 
-/** Steps that pause inside a process they start, not after their first port call. */
-const PAUSE_IN_PROCESS = new Set(['prove', 'repair', 'verify_proof', 'verify_repair']);
+/**
+ * Steps that pause inside a process they start, not after their first port
+ * call. `verify_proof` starts none (the "before" probes run in
+ * `prepare_worktree`), so it pauses after its first port call.
+ */
+const PAUSE_IN_PROCESS = new Set(['prove', 'repair', 'verify_repair']);
 
 export interface PlugPaths {
   dir: string;

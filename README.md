@@ -193,13 +193,13 @@ It makes one clean run as the reference. Then for each step of that run (both re
 - the ticket reached the same final status, and the hash chain holds;
 - no worker or MCP server outlived the kill by more than two seconds, and none is left at the end.
 
-It exits 0 only when every scenario passes. **Today it exits 1: 16 of 17 scenarios pass** (three runs on 19 December 2026, about 30 s each). See known limits.
+It exits 0 only when every scenario passes. CI runs it on every push to `main` and every pull request, right after `npm run check`, so a broken crash scenario fails the build.
 
 ## What SonarQube checks, and when
 
 | Project | When | What |
 | --- | --- | --- |
-| `natrajexplore_nightwright` | Every push to `main` and every pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) | `npm run check` writes `coverage/lcov.info`, then the SonarQube Cloud scan covers `src/` with `test/` as tests. `sonar.qualitygate.wait=true`, so a red gate fails the CI run. |
+| `natrajexplore_nightwright` | Every push to `main` and every pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) | `npm run check` writes `coverage/lcov.info`, `npm run plug-test` runs, then the SonarQube Cloud scan covers `src/` with `test/` as tests. `sonar.qualitygate.wait=true`, so a red gate fails the CI run. |
 | `natrajexplore_servers-archived` | Every push to `main` and every pull request to `main` (the fork's `sonarqube.yml`) | Builds and tests only the servers the change touches, with coverage, and scans the commit pushed. It also waits for the gate. |
 | A repair PR, inside the crew | The `wait_for_gate` step | The Gatekeeper reads the gate for the exact commit it pushed. A red gate's issues go back to the Surgeon as its next prompt. A gate that never answers is an infrastructure fault: the ticket is deferred, never judged. |
 
@@ -220,7 +220,6 @@ Evidence that already exists:
 ## Known limits
 
 - **The official night run has not happened.** The longest real shift so far is the 21-minute rehearsal above.
-- **The plug test fails one scenario.** `verify_proof#1` reports "the run ended before it paused". Since commit `d0225a8`, `verify_proof` no longer starts an MCP server (the "before" probes moved to `prepare_worktree`), but the plug fixture (`test/plug/fixture-world.ts`) still expects to pause inside one there. So a kill during `verify_proof` is not exercised today. The other 16 scenarios pass.
 - **Only `slack` is wired as a patient.** SPEC names six servers, and `data/newcomer/` has task files for all six, but `src/examiner/targets.ts` knows only `slack` (plus three fixtures).
 - **The Skeptic and the Surgeon are both Claude Opus.** SPEC asks for a different model if possible. The only model route built so far is `claude-cli`.
 - **The Newcomer score is a model measurement.** It is shown as information, with its number of trials, and never used as proof.

@@ -29,7 +29,8 @@ const ORPHAN_LIMIT_MS = 2_000;
 const PAUSE_LIMIT_MS = 60_000;
 const RUN_LIMIT_MS = 120_000;
 const TICKET = 'slack-hang';
-const IN_PROCESS_STEPS = ['prove', 'repair', 'verify_proof', 'verify_repair'];
+/** Steps killed while a worker or MCP server they started is alive. Matches PAUSE_IN_PROCESS in fixture-world.ts. */
+const IN_PROCESS_STEPS = ['prove', 'repair', 'verify_repair'];
 const LABEL = 'FIXTURE MODE │ ';
 
 function say(text: string): void {

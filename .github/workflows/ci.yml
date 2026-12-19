@@ -32,6 +32,10 @@ jobs:
       # Lint, types, tests and coverage. Writes coverage/lcov.info for the scan.
       - run: npm run check
 
+      # Kill -9 the orchestrator in every step and check the restart. FIXTURE
+      # MODE: fake git, GitHub, SonarQube and Tirion, so it needs no secrets.
+      - run: npm run plug-test
+
       - name: SonarQube Cloud scan
         uses: SonarSource/sonarqube-scan-action@v9
         env:
