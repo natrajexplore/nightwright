@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { McpLauncher, McpSession, ServerLaunch, Transcript } from '../ports/mcp.ts';
 import type { FakeUpstream } from '../upstream/fake-upstream.ts';
 import { FAKE_UPSTREAM_ENV, UPSTREAM_HOSTS_ENV } from '../upstream/headers.ts';
+import { createHostGuard, type HostGuard } from '../upstream/host-guard.ts';
 import { PLANS, collectCalls, listToolsStep, takeCalls, type ProbeRun } from './plans.ts';
 import { judgeAll } from './probes/index.ts';
 import { parseTools } from './schema-args.ts';
@@ -24,6 +25,8 @@ export interface ExamineDeps {
   clock?: () => number;
   /** The random part of the fake tokens. */
   secretMarker?: string;
+  /** The stubs and blocked-programs log for the server's processes. Default: a fresh folder in the temp directory. */
+  createHostGuard?: () => Promise<HostGuard>;
 }
 
 export interface ExamineOptions {
@@ -39,13 +42,19 @@ export interface Examination {
   pids: number[];
 }
 
-export function serverEnv(target: ExamTarget, upstreamUrl: string, marker: string): Record<string, string> {
+/**
+ * A patient's environment: its settings, marked fake tokens, the fake upstream,
+ * the preload, and `hostGuard` (a HostGuard's env: PATH with the stubs first,
+ * BROWSER, the blocked-programs log), which nothing in the target can override.
+ */
+export function serverEnv(target: ExamTarget, upstreamUrl: string, marker: string, hostGuard: Readonly<Record<string, string>>): Record<string, string> {
   const secrets = Object.fromEntries(
     Object.entries(target.secretEnv).map(([name, prefix]) => [name, `${prefix}nwfake-${marker}`]),
   );
   return {
     ...target.env,
     ...secrets,
+    ...hostGuard,
     [FAKE_UPSTREAM_ENV]: upstreamUrl,
     [UPSTREAM_HOSTS_ENV]: target.upstreamHosts.join(','),
     // NODE_OPTIONS, not an argument, so any node process the server starts is confined too.
@@ -58,6 +67,7 @@ interface ProbeContext {
   deps: ExamineDeps;
   clock: () => number;
   upstream: FakeUpstream;
+  guard: HostGuard;
   limits: ProbeLimits;
   marker: string;
   pids: number[];
@@ -79,10 +89,12 @@ async function recordProbe(probe: SessionProbe, context: ProbeContext): Promise<
   const startedAt = new Date().toISOString();
   context.upstream.setMode({ kind: 'ok' });
   context.upstream.takeCalls();
+  // Anything a server of an earlier probe left behind is not this probe's.
+  await context.guard.take();
   const launch: ServerLaunch = {
     command: context.target.command,
     args: context.target.args,
-    env: serverEnv(context.target, context.upstream.url, context.marker),
+    env: serverEnv(context.target, context.upstream.url, context.marker, context.guard.env(process.env['PATH'])),
     connectTimeoutMs: CONNECT_TIMEOUT_MS,
     ...(context.target.cwd === undefined ? {} : { cwd: context.target.cwd }),
   };
@@ -98,7 +110,7 @@ async function recordProbe(probe: SessionProbe, context: ProbeContext): Promise<
   if (!started.ok) {
     const upstream = takeCalls(context.upstream, zero);
     const failed = { ok: false as const, error: started.error };
-    return { ...base, connect: failed, tools: [], steps: [], ...started.transcript, upstream };
+    return { ...base, connect: failed, tools: [], steps: [], ...started.transcript, upstream, blockedPrograms: await context.guard.take() };
   }
   const { session } = started;
   if (session.pid !== null) context.pids.push(session.pid);
@@ -110,10 +122,20 @@ async function recordProbe(probe: SessionProbe, context: ProbeContext): Promise<
     await PLANS[probe](run);
   });
   collectCalls(run);
-  return { ...base, connect: { ok: true }, tools, steps: run.steps, ...transcript, upstream: run.calls };
+  const blockedPrograms = await context.guard.take();
+  return { ...base, connect: { ok: true }, tools, steps: run.steps, ...transcript, upstream: run.calls, blockedPrograms };
 }
 
 export async function examine(target: ExamTarget, deps: ExamineDeps, options: ExamineOptions = {}): Promise<Examination> {
+  const guard = await (deps.createHostGuard ?? (() => createHostGuard()))();
+  try {
+    return await examineGuarded(target, deps, options, guard);
+  } finally {
+    await guard.dispose();
+  }
+}
+
+async function examineGuarded(target: ExamTarget, deps: ExamineDeps, options: ExamineOptions, guard: HostGuard): Promise<Examination> {
   const limits: ProbeLimits = { ...DEFAULT_LIMITS, ...target.limits, ...options.limits };
   const clock = deps.clock ?? (() => performance.now());
   const upstream = await deps.startUpstream(target.upstreamHosts, clock);
@@ -123,6 +145,7 @@ export async function examine(target: ExamTarget, deps: ExamineDeps, options: Ex
     deps,
     clock,
     upstream,
+    guard,
     limits,
     marker: deps.secretMarker ?? randomBytes(12).toString('hex'),
     pids,

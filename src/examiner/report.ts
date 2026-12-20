@@ -2,6 +2,7 @@
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { capStrings } from '../evidence/cap.ts';
+import { programName } from '../upstream/spawn-guard.ts';
 import type { Examination } from './examine.ts';
 import type { Recording } from './types.ts';
 
@@ -20,6 +21,23 @@ export function capRecording(recording: Recording, limit = BODY_LIMIT_CHARS): Re
 
 const NAME_WIDTH = 16;
 
+/** One line per program the server tried to start on the host: how often, and in which probes. */
+export function blockedLines(exam: Examination): string[] {
+  const seen = new Map<string, { count: number; probes: Set<string> }>();
+  for (const recording of exam.recordings) {
+    for (const attempt of recording.blockedPrograms ?? []) {
+      const name = programName(attempt.program);
+      const entry = seen.get(name) ?? { count: 0, probes: new Set<string>() };
+      entry.count += 1;
+      entry.probes.add(recording.probe);
+      seen.set(name, entry);
+    }
+  }
+  return [...seen].map(
+    ([name, entry]) => `Blocked from the host: ${name}, ${String(entry.count)} ${entry.count === 1 ? 'time' : 'times'} (${[...entry.probes].join(', ')}).`,
+  );
+}
+
 export function renderChart(exam: Examination): string {
   const lines = [`Patient: ${exam.server}`, ''];
   for (const verdict of exam.verdicts) {
@@ -30,6 +48,8 @@ export function renderChart(exam: Examination): string {
   }
   const passed = exam.verdicts.filter((verdict) => verdict.status === 'PASS').length;
   lines.push('', `${String(passed)} of ${String(exam.verdicts.length)} probes passed.`);
+  const blocked = blockedLines(exam);
+  if (blocked.length > 0) lines.push(...blocked, 'Each blocked attempt is in its probe\'s recording, under blockedPrograms.');
   if (exam.verdicts.some((verdict) => verdict.status === 'INVALID')) {
     lines.push('INVALID: the examination could not judge every probe. See the findings above.');
   }

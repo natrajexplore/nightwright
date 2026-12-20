@@ -3,6 +3,7 @@
  * A recording is the "before" picture: everything a probe saw, saved as JSON.
  */
 import type { Truncation } from '../evidence/cap.ts';
+import type { BlockedAttempt } from '../upstream/host-guard.ts';
 
 export const PROBE_NAMES = [
   'handshake',
@@ -120,6 +121,8 @@ export interface Recording {
   messages: WireMessage[];
   stderr: string;
   upstream: UpstreamCall[];
+  /** Every program the server tried to start on the host, refused and recorded (host-guard.ts). */
+  blockedPrograms?: BlockedAttempt[];
   /** On disk only: every string longer than this, in characters, was cut. */
   bodyLimitChars?: number;
   /** On disk only: each cut string, with where it was, its full length and its SHA-256. */

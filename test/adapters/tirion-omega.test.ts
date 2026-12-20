@@ -1,6 +1,6 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FileSubagentSessionStore } from '@future-agi/omega-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,8 +12,10 @@ import {
   toResult,
   supervisorTimeoutMs,
   tirionArgs,
+  workerEnv,
   type TirionAdapterOptions,
 } from '../../src/adapters/tirion-omega.ts';
+import { STUB_EXIT_CODE, createHostGuard, patientPath } from '../../src/upstream/host-guard.ts';
 import type { TirionResult } from '../../src/ports/tirion.ts';
 
 const FAKE_TIRION = fileURLToPath(new URL('../fixtures/fake-tirion.ts', import.meta.url));
@@ -235,11 +237,38 @@ describe('createTirionAdapter, with a stand-in Tirion', () => {
     const result = await run('succeed', { hostEnv: { HOME: '/home/nightwright', PATH: process.env['PATH'] ?? '' } });
     const { env } = report(result);
     expect(env['HOME']).toBe('/home/nightwright');
-    expect(env['PATH']).toBe(process.env['PATH']);
+    // The host's PATH, behind the stubs and without any Windows drive.
+    const binDir = dirname(env['BROWSER'] ?? '');
+    expect(binDir).toMatch(/nw-host-guard-[^/]+\/bin$/);
+    expect(env['PATH']).toBe(patientPath(process.env['PATH'], binDir));
+    expect(env['NW_BLOCKED_LOG']).toBe(join(dirname(binDir), 'blocked.jsonl'));
     // Omega adds the subagent placement and a random token its sandbox uses to reap orphans.
     const omega = ['OMEGA_SUBAGENT_DEPTH', 'OMEGA_SUBAGENT_ROOT', '_OMEGA_SBX_REAP_ID'];
-    const allowed = ['HOME', 'PATH', 'TMPDIR', 'TMP', 'TEMP', ...omega];
+    const allowed = ['HOME', 'PATH', 'BROWSER', 'NW_BLOCKED_LOG', 'TMPDIR', 'TMP', 'TEMP', ...omega];
     expect(Object.keys(env).filter((name) => !allowed.includes(name))).toEqual([]);
+  });
+
+  it('stops every host program a command in the run starts, and returns each attempt', async () => {
+    const result = await run('open-browser', { hostEnv: { HOME: base, PATH: `/mnt/c/Windows/System32:${process.env['PATH'] ?? ''}` } });
+    expect(result.outcome).toBe('DONE');
+    expect(result.stdout).toContain(`xdg-open exit ${String(STUB_EXIT_CODE)}`);
+    expect(result.blocked?.map((attempt) => [attempt.via, attempt.program, attempt.args])).toEqual([
+      ['path-stub', 'xdg-open', ['https://x.invalid/1.png']],
+      ['path-stub', 'browser', ['https://x.invalid/1.png']],
+    ]);
+    const { env } = report(result);
+    expect(env['PATH']).not.toContain('/mnt/c');
+    await expect(stat(dirname(env['BROWSER'] ?? ''))).rejects.toThrow(/ENOENT/);
+  });
+
+  it('builds the worker environment from the sign-in variables and the host guard, the guard last', async () => {
+    const guard = await createHostGuard(base);
+    try {
+      const env = workerEnv({ HOME: '/h', PATH: '/mnt/c/x:/usr/bin', GITHUB_TOKEN: FAKE_GITHUB_TOKEN }, guard);
+      expect(env).toEqual({ HOME: '/h', ...guard.env('/usr/bin') });
+    } finally {
+      await guard.dispose();
+    }
   });
 
   it('reports NOT_FOUND when the program does not exist', async () => {

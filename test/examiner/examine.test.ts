@@ -4,6 +4,7 @@ import type { ExamTarget } from '../../src/examiner/targets.ts';
 import type { UpstreamCall } from '../../src/examiner/types.ts';
 import type { LaunchResult, McpLauncher, McpSession, ServerLaunch } from '../../src/ports/mcp.ts';
 import type { FakeUpstream } from '../../src/upstream/fake-upstream.ts';
+import type { BlockedAttempt, HostGuard } from '../../src/upstream/host-guard.ts';
 import { GOOD_TOOL } from './builders.ts';
 
 const TARGET: ExamTarget = {
@@ -48,10 +49,41 @@ function deps(start: McpLauncher['start'], upstream: FakeUpstream): ExamineDeps 
   return { launcher: { start }, startUpstream: () => Promise.resolve(upstream), clock: () => 0, secretMarker: 'm1' };
 }
 
+const CONFINEMENT = { PATH: '/tmp/guard/bin:/usr/bin', BROWSER: '/tmp/guard/bin/browser', NW_BLOCKED_LOG: '/tmp/guard/blocked.jsonl' };
+
+interface FakeGuard extends HostGuard {
+  pending: BlockedAttempt[][];
+  disposed: number;
+}
+
+function fakeGuard(pending: BlockedAttempt[][] = []): FakeGuard {
+  const guard: FakeGuard = {
+    pending,
+    disposed: 0,
+    binDir: '/tmp/guard/bin',
+    logPath: '/tmp/guard/blocked.jsonl',
+    env: (hostPath) => ({ ...CONFINEMENT, PATH: `/tmp/guard/bin:${hostPath ?? ''}` }),
+    take: () => Promise.resolve(guard.pending.shift() ?? []),
+    dispose: () => {
+      guard.disposed += 1;
+      return Promise.resolve();
+    },
+  };
+  return guard;
+}
+
+const OPENED: BlockedAttempt = { at: '2026-12-20T09:00:00.000Z', via: 'spawn-guard', program: '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe', args: ['Start', 'https://x.invalid'] };
+
 describe('serverEnv', () => {
+  it('puts the host guard over anything the target sets, PATH included', () => {
+    const target = { ...TARGET, env: { PATH: '/mnt/c/Windows', BROWSER: 'firefox' } };
+    expect(serverEnv(target, 'http://127.0.0.1:9', 'abc', CONFINEMENT)).toMatchObject(CONFINEMENT);
+  });
+
   it('gives the server fake marked tokens, the fake upstream and the preload, and nothing secret of ours', () => {
-    expect(serverEnv(TARGET, 'http://127.0.0.1:9', 'abc')).toEqual({
+    expect(serverEnv(TARGET, 'http://127.0.0.1:9', 'abc', CONFINEMENT)).toEqual({
       TEAM: 'T1',
+      ...CONFINEMENT,
       API_TOKEN: 'xoxb-nwfake-abc',
       NW_FAKE_UPSTREAM: 'http://127.0.0.1:9',
       NW_UPSTREAM_HOSTS: 'api.example.com,files.example.com',
@@ -121,5 +153,33 @@ describe('examine', () => {
     expect(exam.recordings[0]?.limits.callGapMs).toBe(40);
     expect(started).toHaveLength(1);
     expect((started[0] ?? 0) - before).toBeGreaterThanOrEqual(35);
+  });
+
+  it("starts every server behind the host guard and keeps each probe's blocked programs in its recording", async () => {
+    // The first take clears leftovers before a probe; the second is the probe's own.
+    const guard = fakeGuard([[OPENED], [], [], [OPENED, OPENED], [], [OPENED]]);
+    const launches: ServerLaunch[] = [];
+    const session = stubSession(() => Promise.resolve({ type: 'result', isError: true, text: 'no' }));
+    const start = (launch: ServerLaunch) => {
+      launches.push(launch);
+      return Promise.resolve<LaunchResult>({ ok: true, session });
+    };
+    const exam = await examine(TARGET, { ...deps(start, fakeUpstream()), createHostGuard: () => Promise.resolve(guard) }, { probes: ['handshake', 'bad_args', 'odd_data'] });
+    expect(launches[0]?.env).toMatchObject({ BROWSER: CONFINEMENT.BROWSER, NW_BLOCKED_LOG: CONFINEMENT.NW_BLOCKED_LOG });
+    expect(launches[0]?.env['PATH']).toMatch(/^\/tmp\/guard\/bin:/);
+    expect(exam.recordings.map((recording) => recording.blockedPrograms)).toEqual([[], [OPENED, OPENED], [OPENED]]);
+    expect(guard.disposed).toBe(1);
+  });
+
+  it('keeps the blocked programs of a server that would not start, and removes the guard when a probe throws', async () => {
+    const failing = fakeGuard([[], [OPENED]]);
+    const start = () => Promise.resolve<LaunchResult>({ ok: false, error: 'exit 1', transcript: { messages: [], stderr: '' } });
+    const exam = await examine(TARGET, { ...deps(start, fakeUpstream()), createHostGuard: () => Promise.resolve(failing) }, { probes: ['handshake'] });
+    expect(exam.recordings[0]?.blockedPrograms).toEqual([OPENED]);
+    const throwing = fakeGuard();
+    const session = stubSession(() => Promise.reject(new Error('probe bug')));
+    const run = examine(TARGET, { ...deps(() => Promise.resolve({ ok: true, session }), fakeUpstream()), createHostGuard: () => Promise.resolve(throwing) }, { probes: ['bad_args'] });
+    await expect(run).rejects.toThrow('probe bug');
+    expect(throwing.disposed).toBe(1);
   });
 });

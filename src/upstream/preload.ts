@@ -9,11 +9,23 @@ import https from 'node:https';
 import { syncBuiltinESMExports } from 'node:module';
 import net from 'node:net';
 import tls from 'node:tls';
+import { BLOCKED_LOG_ENV, recordAttempt } from './host-guard.ts';
 import { installRedirect } from './redirect.ts';
 import { installSpawnGuard } from './spawn-guard.ts';
 
 const warn = (line: string): void => {
   process.stderr.write(`${line}\n`);
+};
+
+/** Into the run's blocked-programs log; a log that cannot be written is said on stderr, and the start is still refused. */
+const record = (program: string, args: string[]): void => {
+  const logPath = process.env[BLOCKED_LOG_ENV];
+  if (!logPath) return;
+  try {
+    recordAttempt(logPath, { via: 'spawn-guard', program, args });
+  } catch (error) {
+    warn(`NIGHTWRIGHT: could not record a refused start of ${program}: ${error instanceof Error ? error.message : String(error)}`);
+  }
 };
 
 installRedirect(process.env, {
@@ -24,6 +36,6 @@ installRedirect(process.env, {
   global: globalThis,
   warn,
 });
-installSpawnGuard(childProcess, warn);
+installSpawnGuard(childProcess, warn, record);
 // Named imports such as `import { request } from 'node:https'` see the patches too.
 syncBuiltinESMExports();

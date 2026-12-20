@@ -4,6 +4,9 @@
  * Every patched function is put back afterwards so no other test is affected.
  */
 import childProcess from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import http from 'node:http';
 import https from 'node:https';
 import { syncBuiltinESMExports } from 'node:module';
@@ -11,6 +14,7 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startFakeUpstream, type FakeUpstream } from '../../src/upstream/fake-upstream.ts';
+import { BLOCKED_LOG_ENV, parseBlockedLog } from '../../src/upstream/host-guard.ts';
 
 const originals = {
   httpRequest: http.request,
@@ -100,5 +104,22 @@ describe('preload.ts, loaded in this process', () => {
   it('refuses to start a browser opener, so a server cannot open a URL outside the fake', () => {
     expect(() => childProcess.spawn('xdg-open', ['https://storage.everart.invalid/x.png'])).toThrow('refused to start xdg-open');
     expect(warnings.join('')).toContain('NIGHTWRIGHT: refused to start xdg-open');
+  });
+
+  it("records each refusal in the run's blocked-programs log, and says so when the log cannot be written", async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nw-preload-blocked-'));
+    try {
+      process.env[BLOCKED_LOG_ENV] = join(dir, 'blocked.jsonl');
+      const powershell = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+      expect(() => childProcess.spawn(powershell, ['Start', 'https://x.invalid'])).toThrow('refused to start powershell');
+      const [attempt] = parseBlockedLog(await readFile(join(dir, 'blocked.jsonl'), 'utf8'));
+      expect(attempt).toMatchObject({ via: 'spawn-guard', program: powershell, args: ['Start', 'https://x.invalid'] });
+      process.env[BLOCKED_LOG_ENV] = dir;
+      expect(() => childProcess.execSync('cmd.exe /c start https://x.invalid')).toThrow('refused to start cmd');
+      expect(warnings.join('')).toContain('NIGHTWRIGHT: could not record a refused start of cmd.exe');
+    } finally {
+      Reflect.deleteProperty(process.env, BLOCKED_LOG_ENV);
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

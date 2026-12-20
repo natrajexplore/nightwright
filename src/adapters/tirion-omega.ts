@@ -23,6 +23,7 @@ import {
 } from '@future-agi/omega-core';
 import type { TirionPort, TirionRequest, TirionResult } from '../ports/tirion.ts';
 import { classifyRun } from '../tirion/outcome.ts';
+import { createHostGuard, type HostGuard } from '../upstream/host-guard.ts';
 
 /** Tirion's own `--timeout`, in seconds. */
 export const DEFAULT_TIRION_TIMEOUT_S = 1500;
@@ -48,6 +49,17 @@ export interface TirionAdapterOptions {
   /** Where the sign-in variables come from. Default: this process's environment. */
   hostEnv?: Readonly<Record<string, string | undefined>>;
   now?: () => Date;
+  /** The stubs and blocked-programs log for the run. Default: a fresh folder in the temp directory. */
+  createHostGuard?: () => Promise<HostGuard>;
+}
+
+/**
+ * The worker's whole environment: the sign-in variables, then the host guard
+ * (PATH with the stubs first and no Windows drive, BROWSER, the log), so the
+ * patient tests the Prover and the Surgeon run can start no host program.
+ */
+export function workerEnv(host: Readonly<Record<string, string | undefined>>, guard: HostGuard): Record<string, string> {
+  return { ...signInEnv(host), ...guard.env(host['PATH']) };
 }
 
 /** The supervisor's limit: Tirion's own timeout plus a grace, so Tirion always gets to stop itself first. */
@@ -143,11 +155,12 @@ export function createTirionAdapter(options: TirionAdapterOptions): TirionPort {
       const resultFile = join(request.runDir, 'result.json');
       // A repeated step must never read an earlier attempt's result as its own.
       await rm(resultFile, { force: true });
+      const guard = await (options.createHostGuard ?? (() => createHostGuard()))();
       const sandbox = new LocalSandbox({
         mode: 'local',
         root: request.worktree,
         inheritEnv: false,
-        env: signInEnv(options.hostEnv ?? process.env),
+        env: workerEnv(options.hostEnv ?? process.env, guard),
         timeoutMs: limitMs,
       });
       const supervisor = new SubagentSupervisor({
@@ -161,10 +174,12 @@ export function createTirionAdapter(options: TirionAdapterOptions): TirionPort {
           sandbox,
           timeoutMs: limitMs,
         });
-        return await toResult(await supervisor.wait(session.id), resultFile, now());
+        const result = await toResult(await supervisor.wait(session.id), resultFile, now());
+        return { ...result, blocked: await guard.take() };
       } finally {
         supervisor.dispose();
         await sandbox.dispose();
+        await guard.dispose();
       }
     },
   };

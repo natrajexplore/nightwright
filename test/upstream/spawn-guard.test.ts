@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { firstProgram, installSpawnGuard, isOpener, programName, type ChildProcessLike } from '../../src/upstream/spawn-guard.ts';
+import { firstProgram, installSpawnGuard, isOpener, isRefused, isWindowsProgram, programName, type ChildProcessLike } from '../../src/upstream/spawn-guard.ts';
 
 function fakeModule(): ChildProcessLike & { started: unknown[][] } {
   const started: unknown[][] = [];
@@ -52,5 +52,31 @@ describe('the spawn guard', () => {
     expect(module.exec('git status')).toBe('child');
     expect(module.execSync(['not', 'a', 'string'])).toBe('child');
     expect(module.started).toHaveLength(3);
+  });
+
+  it('refuses Windows programs, by .exe or by a Windows drive, and leaves WSL folders alone', () => {
+    expect(isWindowsProgram('/mnt/c/Windows/notepad.exe')).toBe(true);
+    expect(isWindowsProgram('/mnt/c/tools/run')).toBe(true);
+    expect(isWindowsProgram('wsl.EXE')).toBe(true);
+    expect(isWindowsProgram('/mnt/wsl/run')).toBe(false);
+    expect(isWindowsProgram(42)).toBe(false);
+    expect(isRefused('/mnt/d/games/start.cmd')).toBe(true);
+    expect(isRefused(process.execPath)).toBe(false);
+  });
+
+  it('records each refusal with the program as named and its arguments, before it throws', () => {
+    const module = fakeModule();
+    const record = vi.fn();
+    installSpawnGuard(module, vi.fn(), record);
+    const powershell = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+    expect(() => module.spawn(powershell, ['-NoProfile', 'Start', 'https://x.invalid'], {})).toThrow('refused to start powershell');
+    expect(() => module.execFileSync('notepad.exe')).toThrow('start a host program');
+    expect(() => module.exec('xdg-open https://x.invalid', () => undefined)).toThrow('refused to start xdg-open');
+    expect(record.mock.calls).toEqual([
+      [powershell, ['-NoProfile', 'Start', 'https://x.invalid']],
+      ['notepad.exe', []],
+      ['xdg-open', ['xdg-open https://x.invalid']],
+    ]);
+    expect(module.started).toEqual([]);
   });
 });

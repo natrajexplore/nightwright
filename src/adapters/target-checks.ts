@@ -23,6 +23,7 @@ import { SESSION_PROBES } from '../examiner/types.ts';
 import type { CommandPort, CommandResult } from '../ports/command.ts';
 import type { ChecksPort, ProbeResult, ProbeVerdicts, TicketSpec } from '../ports/ticket.ts';
 import type { FakeUpstream } from '../upstream/fake-upstream.ts';
+import { createHostGuard, type BlockedAttempt, type HostGuard } from '../upstream/host-guard.ts';
 import { sha256File } from './git-clone.ts';
 import { serverDir } from '../ticket/paths.ts';
 
@@ -55,6 +56,14 @@ export interface TargetChecksOptions {
   redactor: Redactor;
   examine: (target: ExamTarget) => Promise<Examination>;
   startUpstream: (hosts: readonly string[]) => Promise<FakeUpstream>;
+  /** The stubs and blocked-programs log for a test run. Default: a fresh folder in the temp directory. */
+  createHostGuard?: () => Promise<HostGuard>;
+}
+
+/** The blocked-programs part of a kept test log: one JSON line per attempt, or a line saying there were none. */
+export function blockedSection(attempts: readonly BlockedAttempt[]): string {
+  const head = `\nblocked host programs: ${String(attempts.length)}\n`;
+  return head + attempts.map((attempt) => `${JSON.stringify(attempt)}\n`).join('');
 }
 
 function targetFor(server: string, worktree: string): ExamTarget {
@@ -82,9 +91,10 @@ export function probesDir(nightDir: string, ticketId: string, label: string): st
 export function createTargetChecks(options: TargetChecksOptions): ChecksPort {
   const recordingsDir = (ticket: TicketSpec, label: string): string => probesDir(options.nightDir, ticket.id, label);
 
-  const keep = async (name: string, result: CommandResult): Promise<void> => {
+  const keep = async (name: string, result: CommandResult, tail = ''): Promise<void> => {
     const head = `exit ${String(result.exitCode)}${result.timedOut ? ' (timed out)' : ''} after ${String(result.durationMs)} ms\n`;
-    const text = capText(options.redactor.text(`${head}\n${result.stdout}\n${result.stderr}`), CHECK_LOG_LIMIT_CHARS).text;
+    // The blocked attempts go first, so a long test log never cuts them off.
+    const text = capText(options.redactor.text(`${head}${tail}\n${result.stdout}\n${result.stderr}`), CHECK_LOG_LIMIT_CHARS).text;
     await writeFileAtomic(join(options.nightDir, 'checks', `${name}.log`), text);
   };
 
@@ -99,16 +109,22 @@ export function createTargetChecks(options: TargetChecksOptions): ChecksPort {
   const runTestFiles = async (worktree: string, server: string, files: readonly string[], name: string): Promise<boolean> => {
     if (files.length === 0) return true;
     const target = targetFor(server, worktree);
-    const upstream = await options.startUpstream(target.upstreamHosts);
+    const guard = await (options.createHostGuard ?? (() => createHostGuard()))();
     try {
-      const env = { ...options.env, ...serverEnv(target, upstream.url, randomBytes(12).toString('hex')) };
-      const args = ['--test', `--test-timeout=${String(PER_TEST_TIMEOUT_MS)}`, ...files];
-      const cwd = join(worktree, serverDir(server));
-      const result = await options.command.run({ command: process.execPath, args, cwd, env, timeoutMs: TEST_TIMEOUT_MS });
-      await keep(`${server}-${name}`, result);
-      return result.exitCode === 0;
+      const upstream = await options.startUpstream(target.upstreamHosts);
+      try {
+        const confinement = guard.env(options.env['PATH']);
+        const env = { ...options.env, ...serverEnv(target, upstream.url, randomBytes(12).toString('hex'), confinement) };
+        const args = ['--test', `--test-timeout=${String(PER_TEST_TIMEOUT_MS)}`, ...files];
+        const cwd = join(worktree, serverDir(server));
+        const result = await options.command.run({ command: process.execPath, args, cwd, env, timeoutMs: TEST_TIMEOUT_MS });
+        await keep(`${server}-${name}`, result, blockedSection(await guard.take()));
+        return result.exitCode === 0;
+      } finally {
+        await upstream.close();
+      }
     } finally {
-      await upstream.close();
+      await guard.dispose();
     }
   };
 

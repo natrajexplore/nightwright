@@ -31,7 +31,7 @@ function launchOf(fixture: ExamTarget, args: readonly string[] = fixture.args): 
   return {
     command: fixture.command,
     args,
-    env: { ...serverEnv(fixture, upstream.url, MARKER), PATH: process.env['PATH'] ?? '' },
+    env: { ...serverEnv(fixture, upstream.url, MARKER, {}), PATH: process.env['PATH'] ?? '' },
     connectTimeoutMs: 15_000,
   };
 }

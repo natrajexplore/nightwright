@@ -6,6 +6,7 @@
  * Every run first prints one JSON line with its arguments, environment,
  * working directory and PID, and writes its PID to `fake-tirion.pid`.
  */
+import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
@@ -49,6 +50,13 @@ switch (mode) {
   case 'hang':
     setInterval(() => undefined, 1000);
     break;
+  case 'open-browser': {
+    // As a patient's test would: a shell finds the opener on PATH, then BROWSER.
+    const opened = spawnSync('/bin/sh', ['-c', 'xdg-open "$1"; echo "xdg-open exit $?"; "$BROWSER" "$1"', 'sh', 'https://x.invalid/1.png'], { encoding: 'utf8' });
+    process.stdout.write(`${JSON.stringify({ opened: opened.stdout, status: opened.status })}\n`);
+    finish(0);
+    break;
+  }
   case 'lose-connection':
     writeResult({ exit_classification: 'connection_lost', error: 'provider unreachable after retrying' });
     finish(75, 'error: provider unreachable after retrying');

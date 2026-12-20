@@ -17,6 +17,8 @@ export const PROVER_TEMPLATE = 'prover.md';
 export const SURGEON_TEMPLATE = 'surgeon.md';
 /** The longest Tirion stream kept per run, in characters; a longer one keeps its head, length and SHA-256. */
 export const STREAM_LIMIT_CHARS = 1_048_576;
+/** In the run folder: every host program the run tried to start, one JSON line each. Empty when there were none. */
+export const BLOCKED_FILE = 'blocked-programs.jsonl';
 
 export interface TirionWorkerOptions {
   tirion: TirionPort;
@@ -55,6 +57,10 @@ export function createTirionWorker(options: TirionWorkerOptions): CodingWorkerPo
     const result = await options.tirion.run({ prompt, worktree: request.worktree, runDir });
     await writeFileAtomic(join(runDir, 'tirion.jsonl'), capText(redactor.text(result.stdout), STREAM_LIMIT_CHARS).text);
     await writeFileAtomic(join(runDir, 'tirion.stderr.txt'), capText(redactor.text(result.stderr), STREAM_LIMIT_CHARS).text);
+    if (result.blocked !== undefined) {
+      const lines = result.blocked.map((attempt) => `${JSON.stringify(attempt)}\n`).join('');
+      await writeFileAtomic(join(runDir, BLOCKED_FILE), redactor.text(lines));
+    }
     const summary = { ...toRun(result), durationMs: result.durationMs, resultFile: result.resultFile };
     await writeFileAtomic(join(runDir, 'outcome.json'), `${JSON.stringify(summary, null, 2)}\n`);
     return toRun(result);

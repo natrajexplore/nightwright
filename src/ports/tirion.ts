@@ -3,6 +3,7 @@
  * a ticket's worktree. Code decides the outcome from the exit code and
  * Tirion's own diagnostics, never from what the model says.
  */
+import type { BlockedAttempt } from '../upstream/host-guard.ts';
 
 /**
  * What one run came to.
@@ -47,6 +48,8 @@ export interface TirionResult {
   /** Tirion's `--result-file`; it may be missing when the run ended early. */
   resultFile: string;
   durationMs: number;
+  /** Every host program a command in the run tried to start, refused by a stub on PATH. */
+  blocked?: BlockedAttempt[];
 }
 
 export interface TirionPort {

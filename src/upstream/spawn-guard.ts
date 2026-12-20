@@ -3,8 +3,14 @@
  * that opens a browser or hands a URL to the desktop (everart opens every
  * image it makes). That would reach the real internet outside the fake
  * upstream. Such a start fails at once, loudly; any other program still runs,
- * so a server's own `node` children work, behind the same preload.
+ * so a server's own `node` children work, behind the same preload. Windows
+ * programs (a `.exe`, or anything under `/mnt/<drive>/`) are refused too.
+ *
+ * A refusal is recorded in the run's blocked-programs log (host-guard.ts):
+ * an opener started by its full path, as everart's `open` starts
+ * `/mnt/c/.../powershell.exe` on WSL, never reaches a stub on PATH.
  */
+import { isWindowsMount } from './host-guard.ts';
 
 /** Programs that open a URL, a browser or a desktop handler, by name without `.exe`. */
 export const OPENERS: ReadonlySet<string> = new Set([
@@ -64,15 +70,46 @@ export interface ChildProcessLike {
   execSync(...args: unknown[]): unknown;
 }
 
+/** A Windows program, which WSL would start on the host: a `.exe`, or anything on a Windows drive such as `/mnt/c`. */
+export function isWindowsProgram(command: unknown): command is string {
+  return typeof command === 'string' && (command.toLowerCase().endsWith('.exe') || isWindowsMount(command));
+}
+
+/** Whether the guard refuses to start this program. */
+export function isRefused(command: unknown): command is string {
+  return isOpener(command) || isWindowsProgram(command);
+}
+
 type AnyFn = (...args: unknown[]) => unknown;
 
-function guarded(original: AnyFn, program: (first: unknown) => unknown, warn: (line: string) => void): AnyFn {
+/** Writes down a refused start: the program as named, and its arguments. */
+export type RecordRefusal = (program: string, args: string[]) => void;
+
+interface Starter {
+  program: (first: unknown) => unknown;
+  args: (call: unknown[]) => string[];
+}
+
+function stringsOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => String(item)) : [];
+}
+
+const FILE_STARTER: Starter = { program: (first) => first, args: (call) => stringsOf(call[1]) };
+const SHELL_STARTER: Starter = {
+  program: (first) => (typeof first === 'string' ? firstProgram(first) : first),
+  args: (call) => [String(call[0])],
+};
+
+function guarded(original: AnyFn, starter: Starter, warn: (line: string) => void, record: RecordRefusal): AnyFn {
   return (...args: unknown[]) => {
-    const command = program(args[0]);
-    if (isOpener(command)) {
+    const command = starter.program(args[0]);
+    if (isRefused(command)) {
       const name = programName(command);
-      warn(`NIGHTWRIGHT: refused to start ${name}; a server under examination may not open a browser.`);
-      throw new Error(`Nightwright: refused to start ${name}. A server under examination may not open a browser or hand a URL to the desktop; nothing was opened.`);
+      record(command, starter.args(args));
+      warn(`NIGHTWRIGHT: refused to start ${name}; a server under examination may not open a browser or start a host program.`);
+      throw new Error(
+        `Nightwright: refused to start ${name}. A server under examination may not open a browser, hand a URL to the desktop or start a host program; nothing was opened.`,
+      );
     }
     return original(...args);
   };
@@ -81,11 +118,11 @@ function guarded(original: AnyFn, program: (first: unknown) => unknown, warn: (l
 const FILE_STARTERS = ['spawn', 'spawnSync', 'execFile', 'execFileSync'] as const;
 const SHELL_STARTERS = ['exec', 'execSync'] as const;
 
-export function installSpawnGuard(module: ChildProcessLike, warn: (line: string) => void): void {
+export function installSpawnGuard(module: ChildProcessLike, warn: (line: string) => void, record: RecordRefusal = () => undefined): void {
   for (const name of FILE_STARTERS) {
-    module[name] = guarded(module[name].bind(module), (first) => first, warn);
+    module[name] = guarded(module[name].bind(module), FILE_STARTER, warn, record);
   }
   for (const name of SHELL_STARTERS) {
-    module[name] = guarded(module[name].bind(module), (first) => (typeof first === 'string' ? firstProgram(first) : first), warn);
+    module[name] = guarded(module[name].bind(module), SHELL_STARTER, warn, record);
   }
 }

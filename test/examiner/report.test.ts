@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Examination } from '../../src/examiner/examine.ts';
-import { BODY_LIMIT_CHARS, capRecording, saveExamination } from '../../src/examiner/report.ts';
+import { BODY_LIMIT_CHARS, blockedLines, capRecording, renderChart, saveExamination } from '../../src/examiner/report.ts';
 import type { Recording } from '../../src/examiner/types.ts';
+import type { BlockedAttempt } from '../../src/upstream/host-guard.ts';
 import { call, recording, result } from './builders.ts';
 
 /** The size of the fake upstream's large body, as the odd_data probe sees it. */
@@ -62,5 +63,29 @@ describe('saveExamination', () => {
     expect(saved.truncations).toHaveLength(16);
     const firstOutcome = exam.recordings[0]?.steps[1]?.outcome;
     expect(firstOutcome?.type === 'result' && firstOutcome.text.length).toBe(LARGE.length);
+  });
+});
+
+describe('the chart', () => {
+  const attempt = (program: string): BlockedAttempt => ({ at: '2026-12-20T09:00:00.000Z', via: 'spawn-guard', program, args: [] });
+
+  it('names each program the server tried to start on the host, how often and in which probes', () => {
+    const powershell = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+    const exam: Examination = {
+      server: 'everart',
+      recordings: [
+        recording('handshake', []),
+        recording('bad_args', [], { blockedPrograms: [attempt(powershell), attempt(powershell)] }),
+        recording('odd_data', [], { blockedPrograms: [attempt(powershell), attempt('xdg-open')] }),
+      ],
+      verdicts: [{ probe: 'handshake', status: 'PASS', summary: '1 tool', findings: [] }],
+      pids: [],
+    };
+    expect(blockedLines(exam)).toEqual([
+      'Blocked from the host: powershell, 3 times (bad_args, odd_data).',
+      'Blocked from the host: xdg-open, 1 time (odd_data).',
+    ]);
+    expect(renderChart(exam)).toContain("1 of 1 probes passed.\nBlocked from the host: powershell, 3 times (bad_args, odd_data).\n");
+    expect(renderChart({ ...exam, recordings: [recording('handshake', [])] })).not.toContain('Blocked');
   });
 });

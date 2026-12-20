@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { STREAM_LIMIT_CHARS, createTirionWorker, workerRunDir } from '../../src/adapters/tirion-worker.ts';
+import { BLOCKED_FILE, STREAM_LIMIT_CHARS, createTirionWorker, workerRunDir } from '../../src/adapters/tirion-worker.ts';
 import { REPO_ROOT } from '../../src/config/config.ts';
 import { createRedactor } from '../../src/evidence/redact.ts';
 import type { RepairRequest, WorkerRequest } from '../../src/ports/ticket.ts';
@@ -105,5 +105,17 @@ describe('createTirionWorker', () => {
       resetAt: '2026-12-18T10:30:00.000Z',
     });
     expect(await worker({ outcome: 'CONNECTION_LOST', exitCode: 75 }).prove(request)).toEqual({ outcome: 'CONNECTION_LOST', exitCode: 75 });
+  });
+
+  it("keeps the run's blocked host programs, redacted, one JSON line each, and an empty file when there were none", async () => {
+    const attempt = { at: '2026-12-20T09:00:00.000Z', via: 'path-stub' as const, program: 'xdg-open', args: [`https://x.invalid/?t=${SECRET}`] };
+    await worker({ blocked: [attempt] }).prove(request);
+    const runDir = workerRunDir(join(base, 'runs', 'night-1'), 'slack-upstream_hang', 'prove');
+    const kept = await readFile(join(runDir, BLOCKED_FILE), 'utf8');
+    expect(kept).not.toContain(SECRET);
+    expect(JSON.parse(kept)).toMatchObject({ via: 'path-stub', program: 'xdg-open' });
+    expect(kept.endsWith('\n')).toBe(true);
+    await worker({ blocked: [] }).prove(request);
+    expect(await readFile(join(runDir, BLOCKED_FILE), 'utf8')).toBe('');
   });
 });

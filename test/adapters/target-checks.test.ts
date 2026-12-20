@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CHECK_LOG_LIMIT_CHARS, createTargetChecks } from '../../src/adapters/target-checks.ts';
+import { CHECK_LOG_LIMIT_CHARS, blockedSection, createTargetChecks } from '../../src/adapters/target-checks.ts';
+import { recordAttempt } from '../../src/upstream/host-guard.ts';
 import { createRedactor } from '../../src/evidence/redact.ts';
 import type { Examination } from '../../src/examiner/examine.ts';
 import type { ExamTarget } from '../../src/examiner/targets.ts';
@@ -122,9 +123,41 @@ describe('createTargetChecks', () => {
     expect(request?.env['NODE_OPTIONS']).toContain('--import=');
     expect(request?.env['SLACK_BOT_TOKEN']).toMatch(/^xoxb-nwfake-/);
     expect(Object.keys(request?.env ?? {}).sort()).toEqual(
-      ['HOME', 'NODE_OPTIONS', 'NW_FAKE_UPSTREAM', 'NW_UPSTREAM_HOSTS', 'PATH', 'SLACK_BOT_TOKEN', 'SLACK_TEAM_ID'].sort(),
+      ['BROWSER', 'HOME', 'NODE_OPTIONS', 'NW_BLOCKED_LOG', 'NW_FAKE_UPSTREAM', 'NW_UPSTREAM_HOSTS', 'PATH', 'SLACK_BOT_TOKEN', 'SLACK_TEAM_ID'].sort(),
     );
+    expect(request?.env['PATH']).toMatch(/nw-host-guard-[^/:]+\/bin:\/bin$/);
+    expect(request?.env['BROWSER']).toMatch(/nw-host-guard-[^/:]+\/bin\/browser$/);
     expect(upstreams).toEqual([{ closed: true }]);
+  });
+
+  it('keeps every host program a test tried to start in the kept test log, and removes the stubs after', async () => {
+    let seen: CommandRequest | undefined;
+    const port = createTargetChecks({
+      command: {
+        run: (request) => {
+          seen = request;
+          const logPath = request.env['NW_BLOCKED_LOG'] ?? '';
+          recordAttempt(logPath, { via: 'spawn-guard', program: 'xdg-open', args: [`https://x.invalid/${SECRET}`] });
+          return Promise.resolve({ exitCode: 1, stdout: 'not ok 1', stderr: '', timedOut: false, durationMs: 3 });
+        },
+      },
+      nightDir,
+      env: { PATH: '/mnt/c/Windows/System32:/usr/bin', HOME: '/home/n' },
+      redactor: createRedactor([SECRET]),
+      examine: () => Promise.reject(new Error('unused')),
+      startUpstream: () => Promise.resolve({ url: 'http://127.0.0.1:9', setMode: () => undefined, takeCalls: () => [], close: () => Promise.resolve() }),
+    });
+    expect(await port.runTests(worktree, 'slack', ['src/slack/test/hang.test.mjs'])).toBe(false);
+    expect(seen?.env['PATH']).not.toContain('/mnt/c');
+    const kept = await readFile(join(nightDir, 'checks', 'slack-tests.log'), 'utf8');
+    expect(kept).toContain('blocked host programs: 1\n');
+    expect(kept).toContain('"via":"spawn-guard","program":"xdg-open"');
+    expect(kept).not.toContain(SECRET);
+    await expect(stat(dirname(seen?.env['NW_BLOCKED_LOG'] ?? ''))).rejects.toThrow(/ENOENT/);
+  });
+
+  it('says when a test run started no host program', () => {
+    expect(blockedSection([])).toBe('\nblocked host programs: 0\n');
   });
 
   it('keeps the head of a very long build log, with its length and SHA-256', async () => {
