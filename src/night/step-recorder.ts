@@ -20,9 +20,12 @@ export const STEP_EVENTS = Object.freeze({
   checkpointSaved: 'checkpoint_saved',
 });
 
-/** A step run, named with its repair-loop pass: `repair#2`. Steps outside the loop are pass 1. */
+/** A step run, named with its repair-loop pass: `repair#2`, and `repair#2.2` for its coverage round. Steps outside the loop are pass 1. */
 export function stepKey(nodeId: string, event: Pick<AgentWorkflowStreamEvent, 'loopPasses'>): string {
-  return `${nodeId}#${String(event.loopPasses?.at(-1)?.pass ?? 1)}`;
+  const [outer, ...inner] = event.loopPasses ?? [];
+  // A pass of an inner loop past its first, such as a coverage round, adds its number: `repair#1.2`.
+  const rounds = inner.filter((loop) => loop.pass > 1).map((loop) => `.${String(loop.pass)}`);
+  return `${nodeId}#${String(outer?.pass ?? 1)}${rounds.join('')}`;
 }
 
 export interface RecorderHooks {

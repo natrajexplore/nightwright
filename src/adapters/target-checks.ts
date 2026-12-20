@@ -9,8 +9,8 @@
  * see a real token.
  */
 import { randomBytes } from 'node:crypto';
-import { readdir } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { writeFileAtomic } from '../evidence/atomic-write.ts';
 import { capText } from '../evidence/cap.ts';
 import type { Redactor } from '../evidence/redact.ts';
@@ -21,7 +21,9 @@ import { agentSaw } from '../examiner/saw.ts';
 import { patientTarget, type ExamTarget } from '../examiner/targets.ts';
 import { SESSION_PROBES } from '../examiner/types.ts';
 import type { CommandPort, CommandResult } from '../ports/command.ts';
-import type { ChecksPort, ProbeResult, ProbeVerdicts, TicketSpec } from '../ports/ticket.ts';
+import type { ChecksPort, CoverageRun, ProbeResult, ProbeVerdicts, TicketSpec } from '../ports/ticket.ts';
+import { parseLcov } from '../ticket/new-coverage.ts';
+import { TAKE_COVERAGE_PRELOAD, coverageSteps, type CoverageStep } from '../worker/coverage.ts';
 import type { FakeUpstream } from '../upstream/fake-upstream.ts';
 import { createHostGuard, type BlockedAttempt, type HostGuard } from '../upstream/host-guard.ts';
 import { sha256File } from './git-clone.ts';
@@ -34,6 +36,8 @@ export const TEST_TIMEOUT_MS = 600_000;
 /** One test may take this long before `node --test` fails it. */
 export const PER_TEST_TIMEOUT_MS = 120_000;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]s$/;
+/** The lcov report a coverage run keeps. */
+export const LCOV_FILE = 'lcov.info';
 
 /** Each probe's verdict, with what the agent saw on the first call the probe provoked. */
 export function probeResults(exam: Examination): ProbeVerdicts {
@@ -83,6 +87,16 @@ async function findTests(dir: string, base: string): Promise<string[]> {
   return found.sort((a, b) => a.localeCompare(b));
 }
 
+/** One step of the coverage run, for a person. */
+export function stepName(step: CoverageStep): string {
+  return step.command === process.execPath ? 'the tests with coverage' : 'the build with source maps';
+}
+
+/** Where a coverage run of a ticket's `label` set keeps its lcov report: `runs/<night>/<ticket>/coverage-<label>/`. */
+export function coverageDir(nightDir: string, ticketId: string, label: string): string {
+  return join(nightDir, ticketId, `coverage-${label}`);
+}
+
 /** Where the probe recordings of a ticket's `label` set go: `runs/<night>/<ticket>/probes-<label>/`. */
 export function probesDir(nightDir: string, ticketId: string, label: string): string {
   return join(nightDir, ticketId, `probes-${label}`);
@@ -105,9 +119,12 @@ export function createTargetChecks(options: TargetChecksOptions): ChecksPort {
     return result.exitCode === 0;
   };
 
-  /** `files` relative to the server's folder; `name` names the kept output. */
-  const runTestFiles = async (worktree: string, server: string, files: readonly string[], name: string): Promise<boolean> => {
-    if (files.length === 0) return true;
+  /**
+   * Runs `body` as the server's tests run: behind the fake upstream, with fake
+   * tokens and the host guard. `blocked` gives the host programs the run tried
+   * to start, as the kept log's section.
+   */
+  const confined = async <T>(worktree: string, server: string, body: (env: Record<string, string>, blocked: () => Promise<string>) => Promise<T>): Promise<T> => {
     const target = targetFor(server, worktree);
     const guard = await (options.createHostGuard ?? (() => createHostGuard()))();
     try {
@@ -115,17 +132,53 @@ export function createTargetChecks(options: TargetChecksOptions): ChecksPort {
       try {
         const confinement = guard.env(options.env['PATH']);
         const env = { ...options.env, ...serverEnv(target, upstream.url, randomBytes(12).toString('hex'), confinement) };
-        const args = ['--test', `--test-timeout=${String(PER_TEST_TIMEOUT_MS)}`, ...files];
-        const cwd = join(worktree, serverDir(server));
-        const result = await options.command.run({ command: process.execPath, args, cwd, env, timeoutMs: TEST_TIMEOUT_MS });
-        await keep(`${server}-${name}`, result, blockedSection(await guard.take()));
-        return result.exitCode === 0;
+        return await body(env, async () => blockedSection(await guard.take()));
       } finally {
         await upstream.close();
       }
     } finally {
       await guard.dispose();
     }
+  };
+
+  /** `files` relative to the server's folder; `name` names the kept output. */
+  const runTestFiles = async (worktree: string, server: string, files: readonly string[], name: string): Promise<boolean> => {
+    if (files.length === 0) return true;
+    return confined(worktree, server, async (env, blocked) => {
+      const args = ['--test', `--test-timeout=${String(PER_TEST_TIMEOUT_MS)}`, ...files];
+      const cwd = join(worktree, serverDir(server));
+      const result = await options.command.run({ command: process.execPath, args, cwd, env, timeoutMs: TEST_TIMEOUT_MS });
+      await keep(`${server}-${name}`, result, await blocked());
+      return result.exitCode === 0;
+    });
+  };
+
+  /** Each step of the coverage run in turn; the first that fails ends it. Gives that step's description, or undefined. */
+  const runCoverageSteps = async (cwd: string, steps: readonly CoverageStep[], name: string, blocked: () => Promise<string>): Promise<string | undefined> => {
+    for (const [index, step] of steps.entries()) {
+      const result = await options.command.run({ command: step.command, args: step.args, cwd, env: step.env, timeoutMs: TEST_TIMEOUT_MS });
+      await keep(`${name}-${String(index + 1)}`, result, await blocked());
+      if (result.exitCode !== 0) return `${stepName(step)} ${result.timedOut ? 'timed out' : `exited ${String(result.exitCode)}`}`;
+    }
+    return undefined;
+  };
+
+  const coverage = async (worktree: string, ticket: TicketSpec, label: string): Promise<CoverageRun> => {
+    const cwd = join(worktree, serverDir(ticket.server));
+    const lcovPath = join(coverageDir(options.nightDir, ticket.id, label), LCOV_FILE);
+    await mkdir(dirname(lcovPath), { recursive: true });
+    await rm(lcovPath, { force: true });
+    const failed = await confined(worktree, ticket.server, (env, blocked) =>
+      runCoverageSteps(cwd, coverageSteps(cwd, env, TAKE_COVERAGE_PRELOAD, lcovPath), `${ticket.id}-coverage-${label}`, blocked),
+    );
+    if (failed !== undefined) return { ok: false, error: failed };
+    let text: string;
+    try {
+      text = await readFile(lcovPath, 'utf8');
+    } catch {
+      return { ok: false, error: 'the coverage run wrote no lcov report' };
+    }
+    return { ok: true, report: parseLcov(text, (file) => relative(worktree, resolve(cwd, file)).split(sep).join('/')) };
   };
 
   return {
@@ -152,6 +205,8 @@ export function createTargetChecks(options: TargetChecksOptions): ChecksPort {
       await saveExamination(recordingsDir(ticket, label), exam);
       return probeResults(exam);
     },
+
+    coverage,
 
     recordingPath(ticket: TicketSpec, label: string, probe: string): string {
       const file = (SESSION_PROBES as readonly string[]).includes(probe) ? `${probe}.json` : 'verdicts.json';

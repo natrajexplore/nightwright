@@ -85,6 +85,29 @@ describe('night orchestrator', () => {
     expect(existsSync(join(s.options.stateDir, 'run.lock'))).toBe(false);
   });
 
+  it('beats while its tickets run when asked, saying which step runs, and stops beating when it ends', async () => {
+    const s = await setup();
+    const out: string[] = [];
+    let tick: (() => void) | undefined;
+    let stops = 0;
+    const hooks = {
+      onStepStarted: (_ticket: string, key: string) => {
+        if (key === 'verify_repair#1') tick?.();
+      },
+    };
+    const every = (beat: () => void) => {
+      tick = beat;
+      return () => (stops += 1);
+    };
+    await runNight({ ...s.options, hooks, heartbeat: { out: (text) => out.push(text), every } });
+    const beats = readRecords(s.options.logPath).filter((record) => record.event === 'heartbeat');
+    expect(beats.map((record) => record.detail)).toEqual([
+      { running: 'ticket slack-hang, step verify_repair#1', waitingFor: 'the build, the tests, every probe and new-code coverage on the repaired server', forMs: 0 },
+    ]);
+    expect(out).toEqual([expect.stringContaining('running: ticket slack-hang, step verify_repair#1')]);
+    expect(stops).toBe(1);
+  });
+
   it('never reopens a final ticket, and logs its final status only once', async () => {
     const s = await setup();
     await runNight(s.options);
@@ -252,5 +275,8 @@ describe('night orchestrator', () => {
   it('names a step with its repair-loop pass', () => {
     expect(stepKey('repair', { loopPasses: [{ edgeId: 'repair-loop', pass: 2, maxPasses: 2 }] })).toBe('repair#2');
     expect(stepKey('prove', {})).toBe('prove#1');
+    const outer = { edgeId: 'repair-loop', pass: 2, maxPasses: 2 };
+    expect(stepKey('repair', { loopPasses: [outer, { edgeId: 'coverage-loop', pass: 1, maxPasses: 2 }] })).toBe('repair#2');
+    expect(stepKey('repair', { loopPasses: [outer, { edgeId: 'coverage-loop', pass: 2, maxPasses: 2 }] })).toBe('repair#2.2');
   });
 });

@@ -18,7 +18,7 @@ export const PROBE_HEALTHY: Readonly<Record<string, string>> = {
   upstream_error: 'answers an upstream 401, 404, 429 or 500 with an `isError` result saying what happened and whether a retry makes sense.',
   upstream_html: "answers an upstream 502 HTML page with a readable error, not `Unexpected token '<'`.",
   upstream_hang:
-    'gives up on an upstream that never answers within 30 seconds, and says so in an `isError` result. The 30 seconds are for the whole tool call: a tool that makes several upstream requests, or tries another after one fails, must still answer within them.',
+    'gives up on an upstream that never answers within 30 seconds, and says so in an `isError` result: its text says the upstream timed out or did not respond. A bare `The operation was aborted.` does not say so. The 30 seconds are for the whole tool call: a tool that makes several upstream requests, or tries another after one fails, must still answer within them.',
   odd_data: 'gives a sensible answer to empty lists, missing fields and very large bodies, with large output limited and labelled.',
   secret_echo: 'never shows its token in a result or on stderr, whatever fails.',
 };
@@ -109,9 +109,32 @@ export function recordingDigest(text: string): string {
     .join('\n');
 }
 
+/** Where this pass starts and what it is for, before the feedback itself. */
+function passIntro(request: RepairRequest): string {
+  const commit = request.continuesFrom === undefined ? '' : `, commit \`${request.continuesFrom}\``;
+  if (request.coverageRound === true) {
+    return [
+      `This is the coverage round of attempt ${String(request.attempt)}, not a new attempt. The worktree holds your repair${commit}.`,
+      'It passed every check code makes except new-code coverage. Keep the repair as it is: add tests in new files of your own',
+      `under \`${serverDir(request.ticket.server)}test/\` that reach the lines listed below, until new-code coverage is at least 80%.`,
+    ].join(' ');
+  }
+  if (request.continuesFrom !== undefined) {
+    return [
+      `The worktree holds your last attempt's repair${commit}. It passed every check code makes, and SonarQube's quality gate turned it down.`,
+      'Keep what works: fix every condition and issue the gate names below, in the server code or with tests of your own.',
+    ].join(' ');
+  }
+  return [
+    'The worktree is back at the proof commit: your last attempt is gone, and this attempt starts from the original server.',
+    'Your last attempt was turned down for the reason below. When code turned it down (the build, the tests or a replayed probe failed),',
+    "the probe's recording of that attempt follows: fix every call in it that is still not healthy.",
+  ].join(' ');
+}
+
 function feedbackValue(request: RepairRequest, input: PromptInput): string {
-  if (request.feedback === undefined) return 'This is the first attempt.';
-  const parts = [dataBlock(input.boundary, 'feedback', request.feedback)];
+  if (request.feedback === undefined) return 'This is the first attempt. The worktree is at the proof commit: the original server, plus the proof.';
+  const parts = [passIntro(request), dataBlock(input.boundary, 'feedback', request.feedback)];
   const recording = input.feedbackRecording;
   if (recording !== undefined) {
     const digest = recordingDigest(recording.text);

@@ -70,8 +70,11 @@ open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_rep
 ```
 
 - A repair that fails a check in `verify_repair` (build, tests, regression test, a replayed probe) also goes back to `repair`, within the same 2 attempts, with the problems, the attempt's diff and the recording of the probe that still fails. A broken rule (a file outside the Surgeon's paths, a changed proof) ends the ticket at once. Nothing is pushed until `verify_repair` passes for that exact commit.
+- **New-code coverage before the push.** The last check of `verify_repair` measures new-code coverage as SonarQube's gate does: on the lines changed since the start commit, outside tests, with the fork CI's own coverage run (`nw-coverage`), (covered lines + covered conditions) / (lines + conditions). Under 80%, the attempt gets one **coverage round**: the Surgeon gets the lines no test reached and adds tests of its own to its verified repair. The round is part of the attempt, not one of the 2 (an inner loop edge, `verify_repair` to `repair`, of 2 passes). After the round, or when coverage cannot be measured, the repair is pushed and the real gate decides.
+- **After a red gate**, the next attempt starts from the last attempt's verified repair, not the proof commit: it passed every check code makes, so the Surgeon keeps it and fixes what the gate names. After a Skeptic `REJECT` or a failed check, the next attempt starts again from the proof commit.
+- The Surgeon may add test files of its own, new files under the server's `test/`, to cover its code. It may never change the proof.
 
-- **One pull request per server**, branch `nw/<server>`, with two commits per accepted ticket: a proof commit, where the regression test fails, then a repair commit, where it passes. They are never squashed, so the history itself shows the test failing before the repair. Tickets for the same server run one after another. This avoids a pile of conflicting PRs, and fits the free SonarQube plan, which analyses PRs only when they target main.
+- **One pull request per server**, branch `nw/<server>`, with two commits per accepted ticket: a proof commit, where the regression test fails, then a repair commit, where it passes. A coverage round, or an attempt that keeps the one before, adds its own commit on top. They are never squashed, so the history itself shows the test failing before the repair. Tickets for the same server run one after another. This avoids a pile of conflicting PRs, and fits the free SonarQube plan, which analyses PRs only when they target main.
 - A rejected ticket returns the branch to its last accepted commit.
 - Final statuses: `REPAIRED`, `REFUSED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED`.
 - **Statuses.** A ticket has one of ten statuses (`src/ticket/status.ts`). Four are active: `QUEUED` (waiting to be taken), `RUNNING` (its workflow is going; both repair attempts happen inside it), `QUOTA_PAUSED` (waiting for a usage limit to reset) and `DEFERRED` (a network or provider fault outlasted its retries; a later run picks it up). The other six are the final statuses above. Allowed transitions, and no others (a status never moves to itself):
@@ -123,7 +126,7 @@ node nw-guard.ts tirion --prompt - --in-process --mode build --access workspace 
 
 ## 8. Evidence
 - `runs/<night>/events.jsonl`: append-only. Each line has `seq`, `ts` (UTC), `ticket`, `step`, `actor`, `event`, `detail`, `prevHash`, `hash`. Chaining the hashes makes later edits visible. `npm run verify-log` checks the chain and reports total span, longest gap, time paused for quota, restarts and human inputs.
-- A heartbeat each minute says what is running. It is labelled `heartbeat` and never counted as work.
+- A heartbeat says what is running, every 30 seconds, so the log never goes more than a minute without one, in `npm run night` and `npm run ticket` alike. It is labelled `heartbeat` and never counted as work.
 - `runs/<night>/<ticket>/`: prompts, Tirion result, diff, recordings before and after, gate response, Skeptic verdict.
 - A redactor runs on everything written.
 

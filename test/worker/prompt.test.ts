@@ -126,7 +126,7 @@ describe('the Surgeon prompt', () => {
     expect(prompt).toContain('repair attempt 2');
     expect(prompt).toContain('The proof, which you must not change: `src/slack/test/hang.test.mjs`');
     expect(prompt).toContain('Change only files inside these paths: `src/slack/`.');
-    expect(prompt).toContain('every probe that passed on the original server still passes:\n     `handshake`, `secret_echo`.');
+    expect(prompt).toContain('every probe that passed on the original server still passes:\n     `handshake`, `secret_echo`;');
     expect(outsideData(prompt)).not.toContain(INJECTION);
     expect(outsideData(prompt)).not.toContain('S3776');
   });
@@ -135,7 +135,26 @@ describe('the Surgeon prompt', () => {
     const first: RepairRequest = { ...repairRequest, attempt: 1 };
     delete first.feedback;
     const prompt = surgeonPrompt(await template('surgeon.md'), first, { recording, boundary: BOUNDARY });
-    expect(prompt).toContain('This is the first attempt.');
+    expect(prompt).toContain('This is the first attempt. The worktree is at the proof commit');
+  });
+
+  it('lets the Surgeon add tests of its own, asks for 80% on new code, and says why a killed server loses coverage', async () => {
+    const prompt = surgeonPrompt(await template('surgeon.md'), repairRequest, { recording, boundary: BOUNDARY });
+    expect(prompt).toContain('You may add test files of your own: new\n   files under `src/slack/test/`, named `*.test.mjs`');
+    expect(prompt).toContain('the tests reach at least 80% of your new code');
+    expect(prompt).toContain('a\ntest that stops it with SIGKILL loses what ran since the last write');
+    expect(PROBE_HEALTHY['upstream_hang']).toContain('A bare `The operation was aborted.` does not say so.');
+  });
+
+  it('says where each pass starts: back at the proof commit, on the last attempt after a red gate, or in a coverage round', async () => {
+    const back = surgeonPrompt(await template('surgeon.md'), repairRequest, { recording, boundary: BOUNDARY });
+    expect(back).toContain('The worktree is back at the proof commit: your last attempt is gone');
+    const gateRed = surgeonPrompt(await template('surgeon.md'), { ...repairRequest, continuesFrom: 'abc123' }, { recording, boundary: BOUNDARY });
+    expect(gateRed).toContain("The worktree holds your last attempt's repair, commit `abc123`. It passed every check code makes, and SonarQube's quality gate turned it down.");
+    const round = surgeonPrompt(await template('surgeon.md'), { ...repairRequest, continuesFrom: 'abc123', coverageRound: true }, { recording, boundary: BOUNDARY });
+    expect(round).toContain('This is the coverage round of attempt 2, not a new attempt. The worktree holds your repair, commit `abc123`.');
+    expect(round).toContain('add tests in new files of your own under `src/slack/test/`');
+    expect(outsideData(round)).not.toContain(INJECTION);
   });
 
   it('gives a coverage command that sets no environment variable, and forbids setting one', async () => {

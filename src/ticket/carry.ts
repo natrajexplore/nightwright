@@ -5,6 +5,7 @@
  */
 import type { JsonObject } from '@future-agi/omega-core';
 import type { GateVerdict, ProbeVerdicts, SkepticVerdict, SymptomEvidence, TicketSpec } from '../ports/ticket.ts';
+import type { LocalCoverage } from './new-coverage.ts';
 import type { FinalStatus } from './status.ts';
 
 export interface Carry {
@@ -32,6 +33,12 @@ export interface Carry {
   repairCommit?: string;
   /** The repair commit verify_repair passed. Only this commit may be pushed. */
   verifiedCommit?: string;
+  /** The repair's new-code coverage, measured by verify_repair as the gate measures it. */
+  localCoverage?: LocalCoverage;
+  /** Set by verify_repair: the repair passed every check but coverage, and the Surgeon adds tests in a coverage round. */
+  coverageRetry?: boolean;
+  /** Set by repair: this pass is the coverage round of its attempt, which has no other. */
+  coverageRound?: boolean;
   pushed?: boolean;
   pr?: number;
   gate?: GateVerdict;

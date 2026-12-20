@@ -190,6 +190,8 @@ export async function runTicketCli(
     now: io.now,
     redactor,
     workflow: { stopAfter: STOP_AFTER[args.until ?? 'verify_repair'] },
+    // A ticket's steps run for many minutes; the log must never go a minute without a heartbeat.
+    heartbeat: { out: io.out },
     onResult: (_ticket, ended) => {
       outcome = ended;
     },

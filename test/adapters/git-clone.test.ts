@@ -74,6 +74,12 @@ describe('createGitClonePort', () => {
     expect(proof).not.toBe(startCommit);
     expect(await git1.changedFiles(path, startCommit, proof)).toEqual(['src/slack/test/hang.test.mjs']);
     expect(await git1.diff(path, startCommit, proof)).toContain('+test');
+    await writeFile(join(path, 'src', 'slack', 'index.ts'), 'broken\nkept\n');
+    const repair = await git1.commitAll(path, 'Repair');
+    expect(await git1.addedLines(path, startCommit, repair)).toEqual({
+      'src/slack/index.ts': [{ line: 2, text: 'kept' }],
+      'src/slack/test/hang.test.mjs': [{ line: 1, text: 'test' }],
+    });
     await writeFile(join(path, 'src', 'slack', 'index.ts'), 'edited\n');
     await writeFile(join(path, 'stray.txt'), 'x');
     await git1.resetTo(path, startCommit);

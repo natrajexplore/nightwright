@@ -1,14 +1,22 @@
 /**
- * The heartbeat (SPEC section 8): once a minute, one labelled line on the
- * screen and one `heartbeat` event in the log, saying what is running, for how
- * long, and what it is waiting for. A still screen then never looks like a
- * hang. verify-log counts heartbeats apart and never as work.
+ * The heartbeat (SPEC section 8): never a minute without one labelled line
+ * on the screen and one `heartbeat` event in the log, saying what is running,
+ * for how long, and what it is waiting for. A still screen then never looks
+ * like a hang. verify-log counts heartbeats apart and never as work.
  */
 import type { EventLog } from '../evidence/event-log.ts';
 import { EVENTS } from '../evidence/record.ts';
 import { formatDuration } from '../evidence/verify-log.ts';
+import type { RecorderHooks } from './step-recorder.ts';
 
-export const HEARTBEAT_INTERVAL_MS = 60_000;
+/** The longest a night may go without a heartbeat. */
+export const HEARTBEAT_MAX_GAP_MS = 60_000;
+/**
+ * A beat every 30 s keeps the gap well under the minute. A timer is never
+ * early, only late: at 60 s, the night of 20 December 2026 had 68 gaps of
+ * 60.03 s between beats.
+ */
+export const HEARTBEAT_INTERVAL_MS = 30_000;
 export const HEARTBEAT_ACTOR = 'orchestrator';
 
 export interface Activity {
@@ -50,7 +58,7 @@ export const STEP_WAITS: Readonly<Record<string, string>> = {
   prove: 'Tirion, the Prover, to write a failing regression test',
   verify_proof: 'the build and the regression test on the original server',
   repair: 'Tirion, the Surgeon, to repair the server',
-  verify_repair: 'the build, the tests and every probe on the repaired server',
+  verify_repair: 'the build, the tests, every probe and new-code coverage on the repaired server',
   push: 'GitHub: the push and the pull request',
   wait_for_gate: "SonarQube Cloud's quality gate on the pull request",
   skeptic: "the Skeptic's verdict",
@@ -91,6 +99,27 @@ export interface Heartbeat {
   beat(): Promise<void>;
   /** No beat starts after this; waits for one in flight. */
   stop(): Promise<void>;
+}
+
+/** The board's activity follows each ticket step as it starts, then `hooks` run as before. */
+export function boardHooks(board: ActivityBoard, hooks: RecorderHooks = {}): RecorderHooks {
+  return {
+    ...hooks,
+    onStepStarted: async (ticketId, key) => {
+      board.set(`ticket ${ticketId}, step ${key}`, stepWait(key));
+      await hooks.onStepStarted?.(ticketId, key);
+    },
+  };
+}
+
+/** Runs `body` with a heartbeat, stopped however `body` ends. */
+export async function withHeartbeat<T>(options: HeartbeatOptions, body: () => Promise<T>): Promise<T> {
+  const heartbeat = startHeartbeat(options);
+  try {
+    return await body();
+  } finally {
+    await heartbeat.stop();
+  }
 }
 
 export function startHeartbeat(options: HeartbeatOptions): Heartbeat {

@@ -37,8 +37,22 @@ function definedEnv(env: Readonly<Record<string, string | undefined>>): Record<s
   return Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined));
 }
 
-/** As CI does it: rebuild with source maps when the server is TypeScript, then run every test with coverage and the preload. */
-export function coverageSteps(cwd: string, env: Readonly<Record<string, string | undefined>>, preload: string = TAKE_COVERAGE_PRELOAD): CoverageStep[] {
+/** The reporters: the readable table on stdout, and with `lcovPath`, CI's lcov report there too. */
+function reporterArgs(lcovPath: string | undefined): string[] {
+  if (lcovPath === undefined) return ['--test-reporter=spec'];
+  return ['--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=lcov', `--test-reporter-destination=${lcovPath}`];
+}
+
+/**
+ * As CI does it: rebuild with source maps when the server is TypeScript, then run every test with coverage and the preload.
+ * With `lcovPath`, the lcov report CI sends to SonarQube is written there.
+ */
+export function coverageSteps(
+  cwd: string,
+  env: Readonly<Record<string, string | undefined>>,
+  preload: string = TAKE_COVERAGE_PRELOAD,
+  lcovPath?: string,
+): CoverageStep[] {
   const base = definedEnv(env);
   const steps: CoverageStep[] = [];
   if (existsSync(join(cwd, 'tsconfig.json'))) steps.push({ command: 'npx', args: ['tsc', '--sourceMap'], env: base });
@@ -51,7 +65,7 @@ export function coverageSteps(cwd: string, env: Readonly<Record<string, string |
       '--experimental-test-coverage',
       '--test-coverage-exclude=test/**',
       `--test-coverage-exclude=${preload}`,
-      '--test-reporter=spec',
+      ...reporterArgs(lcovPath),
       'test/**/*.test.mjs',
     ],
     env: { ...base, NODE_OPTIONS: nodeOptions },

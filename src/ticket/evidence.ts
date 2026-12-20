@@ -9,6 +9,8 @@
  */
 import type { ProbeVerdicts } from '../ports/ticket.ts';
 import type { Carry } from './carry.ts';
+import { describeLocalCoverage, gapList, localSummary, type NewCodeCoverage } from './new-coverage.ts';
+import type { FinalStatus } from './status.ts';
 
 export function sectionStart(ticketId: string): string {
   return `<!-- nightwright:ticket:${ticketId} -->`;
@@ -38,10 +40,52 @@ function short(commit: string | undefined): string {
   return commit === undefined ? '-' : `\`${commit.slice(0, 12)}\``;
 }
 
+/** What each failed final status means, in words. */
+const FAILED_BECAUSE: Readonly<Record<Exclude<FinalStatus, 'REPAIRED'>, string>> = {
+  REFUSED: 'Triage refused it, so nobody tried to repair it',
+  NO_PROOF: 'no regression test could prove the symptom, so nothing was repaired',
+  REPAIR_FAILED: 'no repair attempt passed the checks code runs on the repaired server',
+  GATE_RED: "SonarQube's quality gate stayed red for the last repair attempt",
+  SKEPTIC_REJECTED: 'the Skeptic turned the repair down',
+};
+
+function attemptsText(carry: Carry): string {
+  const attempts = carry.attempt ?? 0;
+  return attempts === 0 ? '' : ` after ${String(attempts)} repair ${attempts === 1 ? 'attempt' : 'attempts'}`;
+}
+
+/** For a repair that failed its checks: what the replayed symptom probe still says. */
+function probeStill(carry: Carry): string {
+  const after = carry.probesAfter?.[carry.ticket.probe];
+  if (carry.outcome !== 'REPAIR_FAILED' || after === undefined || after.status === 'PASS') return '';
+  return ` The replayed probe \`${carry.ticket.probe}\` says: ${cell(after.summary)}.`;
+}
+
+/** For a failed ticket that was pushed: where the branch went. */
+function branchNote(carry: Carry): string {
+  if (carry.pushed !== true) return '';
+  return ` The branch \`nw/${carry.ticket.server}\` went back to its last accepted commit, so this pull request no longer holds this ticket's commits.`;
+}
+
+/** The status section's first line: for a final status, plainly whether the ticket failed, and why. */
 export function statusLine(carry: Carry): string {
-  if (carry.outcome !== undefined) return `**${carry.outcome}**: ${carry.reason ?? ''}`.trimEnd();
+  const { outcome } = carry;
+  if (outcome === 'REPAIRED') return `**Repaired** (\`REPAIRED\`)${attemptsText(carry)}. ${cell(carry.reason ?? '')}`.trimEnd();
+  if (outcome !== undefined) {
+    const why = `Why: ${cell(carry.reason ?? 'no reason was recorded')}.${probeStill(carry)}`;
+    return `**This ticket failed** (\`${outcome}\`)${attemptsText(carry)}: ${FAILED_BECAUSE[outcome]}. ${why}${branchNote(carry)}`;
+  }
   if (carry.gate === undefined) return 'Pushed; waiting for the SonarQube quality gate.';
   return carry.gate.green ? 'Quality gate green for the repair commit.' : 'Quality gate red for the repair commit.';
+}
+
+function repairLine(carry: Carry): string {
+  const attempt = carry.attempt === undefined ? '' : `, attempt ${String(carry.attempt)}`;
+  if (carry.repairCommit === undefined) return `- Repair commit: none${attempt}`;
+  const head = `- Repair commit ${short(carry.repairCommit)}${attempt}`;
+  if (carry.verifiedCommit === carry.repairCommit) return `${head}: passed every check code runs: the build, every test, the regression test and the replayed probes`;
+  if (carry.outcome !== undefined) return `${head}: turned down by code (${cell(carry.reason ?? '')}), and never pushed`;
+  return `${head}: not checked yet`;
 }
 
 function probeRows(before: ProbeVerdicts | undefined, after: ProbeVerdicts | undefined): string[] {
@@ -53,12 +97,24 @@ function probeRows(before: ProbeVerdicts | undefined, after: ProbeVerdicts | und
   });
 }
 
+function noGateLine(carry: Carry): string {
+  if (carry.outcome === undefined) return '- SonarQube quality gate: not read yet';
+  return carry.pushed === true ? '- SonarQube quality gate: not read for the last attempt, which was never pushed' : '- SonarQube quality gate: not read: nothing was pushed';
+}
+
 function gateLines(carry: Carry): string[] {
   const { gate } = carry;
-  if (gate === undefined) return ['- SonarQube quality gate: not read yet'];
+  if (gate === undefined) return [noGateLine(carry)];
   const where = gate.url === undefined ? '' : ` ([analysis](${gate.url}))`;
-  const lines = [`- SonarQube quality gate for ${short(carry.repairCommit)}: **${gate.green ? 'green' : 'red'}**${where}`];
+  const commit = gate.analysedRevision ?? carry.repairCommit;
+  const earlier = commit !== undefined && commit !== carry.repairCommit ? ', an earlier attempt' : '';
+  const lines = [`- SonarQube quality gate for ${short(commit)}${earlier}: **${gate.green ? 'green' : 'red'}**${where}`];
   return [...lines, ...gate.issues.map((issue) => `  - ${cell(issue)}`)];
+}
+
+function coverageLines(carry: Carry): string[] {
+  if (carry.localCoverage === undefined) return [];
+  return [`- New-code coverage, measured by code before the push as the gate measures it: ${describeLocalCoverage(carry.localCoverage)}`];
 }
 
 export function renderEvidence(carry: Carry): string {
@@ -70,8 +126,9 @@ export function renderEvidence(carry: Carry): string {
     statusLine(carry),
     '',
     `- Proof commit ${short(carry.proofCommit)}: the regression test fails on the original server`,
-    `- Repair commit ${short(carry.repairCommit)}${carry.attempt === undefined ? '' : `, attempt ${String(carry.attempt)}`}: the regression test passes`,
+    repairLine(carry),
     `- Proof files, unchanged since the Prover finished: ${proof.length === 0 ? 'none' : proof.join(', ')}`,
+    ...coverageLines(carry),
     ...gateLines(carry),
     '',
     `Probes, replayed by code against a fake upstream. The symptom's probe is \`${ticket.probe}\`.`,
@@ -99,6 +156,18 @@ export function verifyFeedback(carry: Carry, problems: readonly string[], diff: 
     '',
     'The diff of that attempt. The worktree is back at the proof commit, so it is gone: write the repair again, and fix what still fails.',
     shown,
+  ].join('\n');
+}
+
+/** What the Surgeon reads in the coverage round of an attempt that passed every check but new-code coverage. */
+export function coverageFeedback(carry: Carry, coverage: NewCodeCoverage): string {
+  return [
+    `Code checked repair attempt ${String(carry.attempt ?? '?')} (commit ${carry.repairCommit ?? '?'}): the build, every test, the regression test and every replayed probe pass.`,
+    `Only new-code coverage is short: ${describeLocalCoverage(localSummary(coverage))}.`,
+    "Code measured it as SonarQube's gate does: on the lines changed since the start commit, with the fork CI's own coverage run.",
+    '',
+    'The new lines and branch conditions no test reached, as `file:line: text`:',
+    gapList(coverage.gaps),
   ].join('\n');
 }
 

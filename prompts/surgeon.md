@@ -23,36 +23,49 @@ nobody reads your explanation.
 1. Change only files inside these paths: {{allowed_paths}}. Never change,
    rename or delete the proof files above: their SHA-256 is checked.
 2. Fix the cause, with the smallest change that does it. Keep functions
-   small and free of duplication.
+   small and free of duplication. You may add test files of your own: new
+   files under `{{server_dir}}test/`, named `*.test.mjs`, the only test files
+   the test command and CI run.
 3. Afterwards all of these must hold, and code checks each one:
    - `{{build_command}}` in `{{server_dir}}` succeeds;
    - every test passes with `{{test_command}}` there, the proof included;
    - the probe `{{probe}}` passes when replayed;
    - every probe that passed on the original server still passes:
-     {{baseline_probes}}.
+     {{baseline_probes}};
+   - the tests reach at least 80% of your new code, as SonarQube's quality
+     gate counts it (see "Covering your new code").
 4. Add no dependency, and do not change lock files.
 5. No real network, no real tokens. If you run the server or the tests, the
    upstream must be simulated, as the proof does.
 6. Leave your changes uncommitted. Do not run `git commit`, `reset`,
    `checkout`, `stash`, `rebase` or `clean`.
-7. When the build and the tests pass, stop.
+7. When the build and the tests pass, and the tests reach your new code, stop.
 8. Never set an environment variable in a command (`NAME=value command`,
    `export NAME=...`, `env NAME=... command`). Tirion asks before running
    such a command, and in this headless run a question ends the run and
    fails the repair.
 
-## Why the last attempt was turned down
+## Covering your new code
 
-When this comes from SonarQube's quality gate, fix every condition and issue
-it names in the server's code. For missing coverage on new code, add tests in
-a new file under `{{server_dir}}test/`; the proof files stay as they are.
+SonarQube's quality gate needs at least 80% coverage on new code: of the
+lines you add or change outside `test/`, and of their branch conditions, the
+share the tests reach. Code measures it the same way before anything is
+pushed. Cover what you add with tests in new files of your own under
+`{{server_dir}}test/`; the proof files stay as they are.
+
 To see coverage as the gate measures it, run {{coverage_command}} in
 `{{server_dir}}`: it runs the tests with coverage exactly as CI does, servers
 started by the tests included, and lists the lines no test reached.
 
-When this comes from code (the build, the tests or a replayed probe failed),
-the probe's recording of your last attempt follows: fix every call in it that
-is still not healthy.
+A server a test starts writes its coverage only four times a second, and a
+test that stops it with SIGKILL loses what ran since the last write. Code that
+runs just before the server answers, such as the code that turns a hung call
+into its timeout error, then counts as never run, even though the test saw
+its answer. Cover such code in the test's own process (import the built
+module from `dist/` and call it), or let the server exit by itself before the
+test ends (close its stdin and wait for it to exit).
+
+## This pass
 
 {{feedback}}
 

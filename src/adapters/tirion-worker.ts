@@ -79,7 +79,8 @@ export function createTirionWorker(options: TirionWorkerOptions): CodingWorkerPo
     },
     async repair(request: RepairRequest): Promise<WorkerRun> {
       const template = await readFile(join(options.promptsDir, SURGEON_TEMPLATE), 'utf8');
-      return run(request, `repair-${String(request.attempt)}`, surgeonPrompt(template, request, await repairInput(request)));
+      const role = `repair-${String(request.attempt)}${request.coverageRound === true ? '-coverage' : ''}`;
+      return run(request, role, surgeonPrompt(template, request, await repairInput(request)));
     },
   };
 }

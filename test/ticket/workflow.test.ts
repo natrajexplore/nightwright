@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import type { AgentWorkflowCheckpoint } from '@future-agi/omega-core';
 import type { TicketSpec } from '../../src/ports/ticket.ts';
 import { CONNECTION_RETRY_DELAYS_MS, MAX_QUOTA_PAUSES, QUOTA_DEFAULT_WAIT_MS } from '../../src/ticket/worker-run.ts';
+import { workflowLoopCeiling } from '@future-agi/omega-core';
 import {
+  MAX_PASSES_PER_ATTEMPT,
   MAX_REPAIR_ATTEMPTS,
   STOP_AFTER_GATE_STEP_IDS,
   STOP_AFTER_STEP_IDS,
@@ -16,7 +18,7 @@ import {
   runTicket,
   STEP_IDS,
 } from '../../src/ticket/workflow.ts';
-import { FakeWorld, PROOF_FILE, SERVER_FILE, type FakeScript } from '../fakes/ticket-ports.ts';
+import { FakeWorld, OWN_TEST_FILE, PROOF_FILE, SERVER_FILE, type FakeScript } from '../fakes/ticket-ports.ts';
 import { PROJECTS_CLASSIC_ERROR } from '../fixtures/gh-errors.ts';
 import { INFRA_RETRY_DELAYS_MS } from '../../src/ticket/infra-retry.ts';
 import { finish, judge, push, stillFailing } from '../../src/ticket/steps.ts';
@@ -33,12 +35,15 @@ async function run(script: FakeScript = {}, ticket: TicketSpec = SLACK) {
 }
 
 describe('ticket workflow graph', () => {
-  it('has the steps of SPEC section 5, plus judge, and one loop edge of two passes into repair', () => {
+  it('has the steps of SPEC section 5, plus judge, a repair loop of two attempts, and inside it a coverage round per attempt', () => {
     const { workflow } = defineTicketWorkflow(new FakeWorld(SLACK));
     expect(workflow.nodes.map((node) => node.id)).toEqual([...STEP_IDS]);
     const loops = workflow.edges.filter((edge) => edge.loop !== undefined);
-    expect(loops).toHaveLength(1);
-    expect(loops[0]).toMatchObject({ source: 'judge', target: 'repair', loop: { maxPasses: MAX_REPAIR_ATTEMPTS } });
+    expect(loops).toHaveLength(2);
+    const bySource = Object.fromEntries(loops.map((edge) => [edge.source, edge]));
+    expect(bySource['judge']).toMatchObject({ target: 'repair', loop: { maxPasses: MAX_REPAIR_ATTEMPTS } });
+    expect(bySource['verify_repair']).toMatchObject({ target: 'repair', loop: { maxPasses: MAX_PASSES_PER_ATTEMPT } });
+    expect(workflowLoopCeiling(workflow).nodeRuns['repair']).toBe(MAX_REPAIR_ATTEMPTS * MAX_PASSES_PER_ATTEMPT);
   });
 });
 
@@ -116,7 +121,9 @@ describe('ticket workflow final statuses', () => {
       "SonarQube's quality gate on pull request #1 is red for commit c2. Fix every item below; the gate must be green for the next commit.\n- S3776 complexity, attempt 1",
     );
     expect(world.remote.get('slack')).toBe('c0');
-    expect(world.bodies.get('1')).toContain('**GATE_RED**: quality gate red: S3776 complexity, attempt 2');
+    expect(world.bodies.get('1')).toContain(
+      "**This ticket failed** (`GATE_RED`) after 2 repair attempts: SonarQube's quality gate stayed red for the last repair attempt. Why: quality gate red: S3776 complexity, attempt 2.",
+    );
   });
 
   it('SKEPTIC_REJECTED: the Skeptic rejects both attempts', async () => {
@@ -149,7 +156,9 @@ describe('ticket workflow repair loop', () => {
     expect(result).toMatchObject({ ok: true, status: 'REPAIR_FAILED', attempts: 2 });
     expect(result.ok && result.carry.pr).toBe(1);
     expect(world.remote.get('slack')).toBe('c0');
-    expect(world.bodies.get('1')).toContain('**REPAIR_FAILED**: the regression test still fails');
+    expect(world.bodies.get('1')).toContain('**This ticket failed** (`REPAIR_FAILED`) after 2 repair attempts');
+    expect(world.bodies.get('1')).toContain('Why: the regression test still fails; probe upstream_hang still fails. The replayed probe `upstream_hang` says: broken.');
+    expect(world.bodies.get('1')).toContain("The branch `nw/slack` went back to its last accepted commit, so this pull request no longer holds this ticket's commits.");
   });
 
   it('after a red gate, a Surgeon that fails its second attempt still returns the branch and updates the pull request', async () => {
@@ -157,7 +166,8 @@ describe('ticket workflow repair loop', () => {
     expect(result).toMatchObject({ ok: true, status: 'REPAIR_FAILED', reason: 'Surgeon ended FAILED (exit 1)', attempts: 2 });
     expect(result.ok && result.carry.pr).toBe(1);
     expect(world.remote.get('slack')).toBe('c0');
-    expect(world.bodies.get('1')).toContain('**REPAIR_FAILED**: Surgeon ended FAILED (exit 1)');
+    expect(world.bodies.get('1')).toContain('Why: Surgeon ended FAILED (exit 1).');
+    expect(world.bodies.get('1')).toContain('- SonarQube quality gate for `c2`, an earlier attempt: **red**');
   });
 
   it('push refuses a commit that verify_repair did not pass', async () => {
@@ -192,9 +202,18 @@ describe('ticket workflow repair loop', () => {
     expect(world.pullRequests.size).toBe(1);
   });
 
+  it("after a red gate, the next attempt keeps the last attempt's verified repair", async () => {
+    const { world, result } = await run({ gates: [false, true] });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIRED', attempts: 2 });
+    expect(world.repairRequests[0]?.continuesFrom).toBeUndefined();
+    expect(world.repairRequests[1]?.continuesFrom).toBe('c2');
+    expect(world.calls.filter((call) => call === 'git.resetTo')).toHaveLength(3);
+  });
+
   it('a rejection, then acceptance, ends REPAIRED, and the second repair starts from the proof commit', async () => {
     const { world, result } = await run({ verdicts: ['REJECT', 'ACCEPT'] });
     expect(result).toMatchObject({ ok: true, status: 'REPAIRED', attempts: 2 });
+    expect(world.repairRequests[1]?.continuesFrom).toBeUndefined();
     expect(world.skepticRequests).toHaveLength(2);
     expect(world.skepticRequests[1]?.evidence).toContain('"baselineProbes":["bad_args","handshake"],"symptomProbe":"upstream_hang"');
     expect(world.accepted.get('slack')).toBe(world.remote.get('slack'));
@@ -218,6 +237,69 @@ describe('ticket workflow repair loop', () => {
     await expect(finish({ ticket: SLACK, outcome: 'REPAIRED', repairCommit: 'c2' }, world)).rejects.toThrow('without a Skeptic ACCEPT');
     expect(world.status(SLACK.id)).not.toBe('REPAIRED');
     expect(judge({ ticket: SLACK, gate: { green: true, issues: [] } })).toMatchObject({ outcome: 'SKEPTIC_REJECTED', reason: 'Skeptic rejected: no verdict' });
+  });
+});
+
+describe('ticket workflow coverage round', () => {
+  it('a repair short of coverage gets a coverage round in the same attempt, with the lines no test reached, and the covered repair is pushed', async () => {
+    const { world, result } = await run({ coverage: [false, true] });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIRED', attempts: 1 });
+    expect(world.repairRequests.map((request) => [request.attempt, request.coverageRound ?? false, request.continuesFrom])).toEqual([
+      [1, false, undefined],
+      [1, true, 'c2'],
+    ]);
+    const feedback = world.repairRequests[1]?.feedback ?? '';
+    expect(feedback).toContain('Code checked repair attempt 1 (commit c2): the build, every test, the regression test and every replayed probe pass.');
+    expect(feedback).toContain('Only new-code coverage is short: 0% (0 of 1 new lines, 0 of 0 conditions); the gate needs at least 80%.');
+    expect(feedback).toContain(`- ${SERVER_FILE}:1: fixed 1`);
+    expect(world.coverageLabels).toEqual(['after-1', 'after-1-coverage']);
+    expect(world.count('forge.push')).toBe(1);
+    expect(world.remote.get('slack')).toBe('c3');
+    expect(world.commits.get('c3')?.[OWN_TEST_FILE]).toBe('covers attempt 1');
+    expect(result.ok && result.carry.localCoverage).toEqual({ percent: 100, linesToCover: 1, uncoveredLines: 0, conditions: 0, uncoveredConditions: 0 });
+    expect(world.bodies.get('1')).toContain('- New-code coverage, measured by code before the push as the gate measures it: 100%');
+  });
+
+  it('pushes a repair still short after its round, so the real gate decides', async () => {
+    const { world, result } = await run({ coverage: [false, false], gates: [false, false] });
+    expect(result).toMatchObject({ ok: true, status: 'GATE_RED', attempts: 2 });
+    expect(world.count('forge.push')).toBe(3);
+    expect(world.count('gate.waitForGate')).toBe(2);
+    expect(world.coverageLabels).toEqual(['after-1', 'after-1-coverage', 'after-2']);
+  });
+
+  it('gives each attempt its own coverage round', async () => {
+    const { world, result } = await run({ coverage: [false, true, false, true], gates: [false, true] });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIRED', attempts: 2 });
+    expect(world.repairRequests.map((request) => [request.attempt, request.coverageRound ?? false])).toEqual([
+      [1, false],
+      [1, true],
+      [2, false],
+      [2, true],
+    ]);
+    expect(world.coverageLabels).toEqual(['after-1', 'after-1-coverage', 'after-2', 'after-2-coverage']);
+  });
+
+  it('a round the Surgeon does not finish leaves the verified repair as it was, and pushes it', async () => {
+    const { world, result } = await run({ coverage: [false, false], roundExit: 1 });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIRED', attempts: 1 });
+    expect(world.remote.get('slack')).toBe('c2');
+    expect(world.commits.get('c2')?.[OWN_TEST_FILE]).toBeUndefined();
+  });
+
+  it('a coverage run that fails sends nothing back: the repair is verified and the gate decides', async () => {
+    const { world, result } = await run({ coverage: ['error'] });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIRED', attempts: 1 });
+    expect(world.count('worker.repair')).toBe(1);
+    expect(result.ok && result.carry.localCoverage).toEqual({ error: 'the tests with coverage exited 1' });
+  });
+
+  it('runs the coverage round in a run that stops after verify_repair too', async () => {
+    const world = new FakeWorld(SLACK, { coverage: [false, true] });
+    const result = await runTicket(SLACK, world, { stopAfter: 'verify_repair' });
+    expect(result).toMatchObject({ ok: true, status: 'VERIFIED', attempts: 1 });
+    expect(world.count('worker.repair')).toBe(2);
+    expect(world.count('forge.push')).toBe(0);
   });
 });
 

@@ -2,7 +2,16 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EVENTS } from '../../src/evidence/record.ts';
 import { computeStats } from '../../src/evidence/verify-log.ts';
-import { ActivityBoard, HEARTBEAT_INTERVAL_MS, heartbeatLine, startHeartbeat, stepWait } from '../../src/night/heartbeat.ts';
+import {
+  ActivityBoard,
+  HEARTBEAT_INTERVAL_MS,
+  HEARTBEAT_MAX_GAP_MS,
+  boardHooks,
+  heartbeatLine,
+  startHeartbeat,
+  stepWait,
+  withHeartbeat,
+} from '../../src/night/heartbeat.ts';
 import { readEvents } from '../../src/night/shift-state.ts';
 import { openLog, scratchDir } from '../evidence/helpers.ts';
 
@@ -90,6 +99,31 @@ describe('heartbeat', () => {
     expect(out).toHaveLength(2);
     const stats = computeStats(records);
     expect([stats.heartbeats, stats.workEvents]).toEqual([2, 0]);
+  });
+
+  it('beats well within the minute a night may go without one', () => {
+    expect(HEARTBEAT_MAX_GAP_MS).toBe(60_000);
+    expect(HEARTBEAT_INTERVAL_MS * 2).toBeLessThanOrEqual(HEARTBEAT_MAX_GAP_MS);
+  });
+
+  it('stops with its body, however the body ends, and the board follows each step as it starts', async () => {
+    const scratch = await scratchDir();
+    cleanup = scratch.cleanup;
+    const log = await openLog(join(scratch.dir, 'events.jsonl'));
+    const board = new ActivityBoard(() => new Date(T0));
+    let stopped = 0;
+    const options = { board, log, out: () => undefined, now: () => new Date(T0), every: () => () => (stopped += 1) };
+    await expect(withHeartbeat(options, () => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
+    expect(await withHeartbeat(options, () => Promise.resolve(7))).toBe(7);
+    expect(stopped).toBe(2);
+    const seen: string[] = [];
+    const hooks = boardHooks(board, { onStepStarted: (ticketId, key) => void seen.push(`${ticketId} ${key}`) });
+    await hooks.onStepStarted?.('slack-hang', 'verify_repair#1');
+    expect(board.current()).toMatchObject({ running: 'ticket slack-hang, step verify_repair#1', waitingFor: stepWait('verify_repair') });
+    expect(seen).toEqual(['slack-hang verify_repair#1']);
+    await boardHooks(board).onStepStarted?.('t', 'prove#1');
+    expect(board.current().running).toBe('ticket t, step prove#1');
+    await log.close();
   });
 
   it('says so on screen when a beat cannot be logged, and keeps going', async () => {

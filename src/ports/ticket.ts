@@ -6,6 +6,7 @@
  */
 import type { AgentSaw } from '../examiner/saw.ts';
 import type { VerdictStatus } from '../examiner/types.ts';
+import type { AddedLines, CoverageReport } from '../ticket/new-coverage.ts';
 import type { TicketStatus } from '../ticket/status.ts';
 import type { TirionOutcome } from './tirion.ts';
 
@@ -56,6 +57,8 @@ export interface GitPort {
   /** The files that differ between two commits. */
   changedFiles(worktree: string, from: string, to: string): Promise<string[]>;
   diff(worktree: string, from: string, to: string): Promise<string>;
+  /** The lines added or changed between two commits, by file, as SonarQube counts new code. */
+  addedLines(worktree: string, from: string, to: string): Promise<AddedLines>;
   /** Records `commit` as the branch's last accepted commit. */
   markAccepted(server: string, commit: string): Promise<void>;
   /** Returns the local branch to its last accepted commit, and returns that commit. */
@@ -121,6 +124,16 @@ export interface RepairRequest extends WorkerRequest {
   feedback?: string;
   /** When verify_repair turned the last attempt down: the recording of the probe that still failed. */
   feedbackRecordingPath?: string;
+  /**
+   * Set when the worktree does not start at the proof commit but holds an
+   * earlier repair that passed every check code makes: its commit.
+   */
+  continuesFrom?: string;
+  /**
+   * A coverage round: the repair passed every check but new-code coverage, and
+   * the Surgeon adds tests to it within the same attempt.
+   */
+  coverageRound?: boolean;
 }
 
 /** How one worker run ended. Code decides it from the exit code and Tirion's diagnostics. */
@@ -148,6 +161,9 @@ export interface ProbeResult {
 /** Every probe's verdict, by probe name. */
 export type ProbeVerdicts = Record<string, ProbeResult>;
 
+/** A coverage run's lcov report, or why there is none. */
+export type CoverageRun = { ok: true; report: CoverageReport } | { ok: false; error: string };
+
 /** Facts about the worktree, checked by code. */
 export interface ChecksPort {
   /** Whether the server builds. */
@@ -163,6 +179,11 @@ export interface ChecksPort {
   recordingPath(ticket: TicketSpec, label: string, probe: string): string;
   /** Whether the server builds and all its tests pass. */
   buildAndTest(worktree: string, server: string): Promise<boolean>;
+  /**
+   * Runs every test of the server with coverage, as the fork's CI does (`nw-coverage`),
+   * and gives the lcov report by repository path. The report is kept as the ticket's `label` set.
+   */
+  coverage(worktree: string, ticket: TicketSpec, label: string): Promise<CoverageRun>;
   sha256(worktree: string, file: string): Promise<string>;
 }
 

@@ -31,6 +31,8 @@ import type { TicketStatus } from '../../src/ticket/status.ts';
 
 export const SERVER_FILE = 'src/slack/index.ts';
 export const PROOF_FILE = 'src/slack/test/hang.test.mjs';
+/** The test file the Surgeon adds in a coverage round. */
+export const OWN_TEST_FILE = 'src/slack/test/own.test.mjs';
 export const FAKE_NOW = new Date('2026-12-18T09:00:00.000Z');
 /** What the agent saw on the hang probe, on the broken server and on the repaired one. */
 export const FAKE_SAW_BEFORE = { tool: 'slack_list_channels', isError: false, text: '(no answer at all)' };
@@ -68,6 +70,10 @@ export interface FakeScript {
   repairFaults?: WorkerRun[];
   /** The regression test breaks the server's build. */
   proofBreaksBuild?: boolean;
+  /** Whether each coverage run, in turn, finds the repair's new line covered, or fails. Default covered. */
+  coverage?: (boolean | 'error')[];
+  /** Exit code of every coverage round. Default 0. */
+  roundExit?: number;
   /** Calls that fail with an infrastructure fault, `times` times in a row, such as `forge.publishEvidence`. */
   infraFaults?: { call: string; times: number; message: string; service?: string; retryable?: boolean }[];
 }
@@ -95,6 +101,8 @@ export class FakeWorld implements TicketPorts {
   readonly skepticRequests: SkepticRequest[] = [];
   /** Every wait the steps asked for, in milliseconds. */
   readonly sleeps: number[] = [];
+  /** The label of each coverage run. */
+  readonly coverageLabels: string[] = [];
   /** Every ledger move, with its note. */
   readonly moves: { to: TicketStatus; resetAt?: string; reason?: string }[] = [];
   ledgerState: Ledger;
@@ -248,6 +256,13 @@ export class FakeWorld implements TicketPorts {
       this.record('git.diff');
       return Promise.resolve(`diff ${from}..${to}`);
     },
+    addedLines: async (_worktree, from, to) => {
+      this.record('git.addedLines');
+      const a = this.commits.get(from) ?? {};
+      const b = this.commits.get(to) ?? {};
+      const changed = Object.entries(b).filter(([name, text]) => a[name] !== text);
+      return Promise.resolve(Object.fromEntries(changed.map(([name, text]) => [name, [{ line: 1, text }]])));
+    },
     markAccepted: async (server, commit) => {
       this.record('git.markAccepted');
       this.accepted.set(server, commit);
@@ -302,6 +317,10 @@ export class FakeWorld implements TicketPorts {
       this.repairRequests.push(request);
       const fault = this.script.repairFaults?.shift();
       if (fault !== undefined) return fault;
+      if (request.coverageRound === true) {
+        this.files[OWN_TEST_FILE] = `covers attempt ${String(request.attempt)}`;
+        return Promise.resolve(exitRun(this.script.roundExit ?? 0));
+      }
       const exitCode = this.pick(this.script.surgeonExits, 0);
       this.files[SERVER_FILE] = this.pick(this.script.fixes, true) ? `fixed ${String(request.attempt)}` : 'still broken';
       if (this.script.surgeonEditsProof === true) this.files[PROOF_FILE] = 'expect(true).toBe(true)';
@@ -331,6 +350,13 @@ export class FakeWorld implements TicketPorts {
     buildAndTest: async () => {
       this.record('checks.buildAndTest');
       return Promise.resolve(this.script.buildFails !== true);
+    },
+    coverage: async (_worktree, _ticket, label) => {
+      this.record('checks.coverage');
+      this.coverageLabels.push(label);
+      const covered = this.script.coverage?.shift() ?? true;
+      if (covered === 'error') return Promise.resolve({ ok: false as const, error: 'the tests with coverage exited 1' });
+      return Promise.resolve({ ok: true as const, report: { [SERVER_FILE]: { lines: { '1': covered ? 1 : 0 }, branches: [] } } });
     },
     sha256: async (_worktree, file) => {
       this.record('checks.sha256');

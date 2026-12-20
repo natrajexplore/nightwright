@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { isNotFound, writeFileAtomic } from '../evidence/atomic-write.ts';
 import type { CommandPort } from '../ports/command.ts';
 import type { GitPort, TicketSpec, Worktree } from '../ports/ticket.ts';
+import { parseAddedLines, type AddedLines } from '../ticket/new-coverage.ts';
 import { serverDir } from '../ticket/paths.ts';
 
 export const GIT_TIMEOUT_MS = 120_000;
@@ -151,6 +152,10 @@ export function createGitClonePort(options: GitCloneOptions): GitPort {
 
     diff(worktree: string, from: string, to: string): Promise<string> {
       return git(worktree, ['diff', from, to]);
+    },
+
+    async addedLines(worktree: string, from: string, to: string): Promise<AddedLines> {
+      return parseAddedLines(await git(worktree, ['diff', '-U0', '--no-renames', '--no-color', '--no-ext-diff', from, to]));
     },
 
     async markAccepted(server: string, commit: string): Promise<void> {

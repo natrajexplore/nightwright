@@ -7,7 +7,8 @@
  */
 import type { ProbeVerdicts, RepairRequest, TicketPorts, TicketSpec, WorkerRequest } from '../ports/ticket.ts';
 import { need, type Carry } from './carry.ts';
-import { gateFeedback, renderEvidence, verifyFeedback } from './evidence.ts';
+import { coverageFeedback, gateFeedback, renderEvidence, verifyFeedback } from './evidence.ts';
+import { isShort, localSummary, newCodeCoverage, type LocalCoverage, type NewCodeCoverage } from './new-coverage.ts';
 import { withInfraRetry } from './infra-retry.ts';
 import { proofFilesProblem, proverPaths, repairFilesProblem, surgeonPaths } from './paths.ts';
 import { describeRun, runWorker, type WorkerRunOptions } from './worker-run.ts';
@@ -17,9 +18,13 @@ export { isTestFile } from './paths.ts';
 /** The label of the probe recordings made on the original server. */
 export const BEFORE = 'before';
 
-/** The label of the probe recordings made after repair attempt `attempt`. */
-export function afterLabel(attempt: number): string {
-  return `after-${String(attempt)}`;
+/** The label of the probe recordings and the coverage report made after repair attempt `attempt`, or after its coverage round. */
+export function afterLabel(attempt: number, coverageRound = false): string {
+  return `after-${String(attempt)}${coverageRound ? '-coverage' : ''}`;
+}
+
+function labelOf(carry: Carry): string {
+  return afterLabel(need(carry, 'attempt'), carry.coverageRound === true);
 }
 
 /** Settings of the steps themselves, such as the worker's retry delays. */
@@ -103,52 +108,96 @@ export async function verifyProof(carry: Carry, ports: TicketPorts): Promise<Car
   return { ...carry, proofCommit, proofFiles: files, proofHashes };
 }
 
-/**
- * The Surgeon repairs the server, starting from the proof commit. Its input
- * is every step's latest result: `verify_proof` for the facts, and on a second
- * pass `judge` for why the first attempt was turned down.
- */
-export async function repair(
-  verified: Carry,
-  previous: { repair?: Carry; judge?: Carry },
-  ports: TicketPorts,
-  options: StepOptions = {},
-): Promise<Carry> {
-  const worktree = need(verified, 'worktree');
+/** What every repair request says, whatever the pass. */
+function repairRequest(verified: Carry, attempt: number): RepairRequest {
   const { ticket } = verified;
-  const attempt = (previous.repair?.attempt ?? 0) + 1;
-  const { judge: judged } = previous;
-  const feedback = judged?.feedback;
-  const carry: Carry = { ...verified, attempt, ...(judged === undefined ? {} : earlierAttempt(judged)) };
-  await ports.git.resetTo(worktree, need(verified, 'proofCommit'));
-  const request: RepairRequest = {
+  return {
     ticket,
-    worktree,
+    worktree: need(verified, 'worktree'),
     symptom: need(verified, 'symptom'),
     allowedPaths: surgeonPaths(ticket.server),
     attempt,
     proofFiles: need(verified, 'proofFiles'),
     probesBefore: need(verified, 'probesBefore'),
-    ...(feedback === undefined ? {} : { feedback }),
-    ...(judged?.feedbackRecording === undefined ? {} : { feedbackRecordingPath: judged.feedbackRecording }),
   };
-  const run = await runWorker('Surgeon', ticket, ports, () => ports.worker.repair(request), options.worker);
+}
+
+/**
+ * The Surgeon repairs the server. Its input is every step's latest result:
+ * `verify_proof` for the facts, on a second attempt `judge` for why the first
+ * was turned down, and `verify_repair` when it asked for a coverage round.
+ *
+ * A new attempt starts from the proof commit, except after a red gate: that
+ * repair passed every check code makes, so the next attempt keeps it and
+ * fixes what the gate names. On 20 December 2026 google-maps' second attempt
+ * started over from the proof commit after a red gate and wrote a different
+ * fix, whose error no longer said the upstream timed out.
+ */
+export async function repair(
+  verified: Carry,
+  previous: { repair?: Carry; judge?: Carry; verify?: Carry },
+  ports: TicketPorts,
+  options: StepOptions = {},
+): Promise<Carry> {
+  if (previous.verify?.coverageRetry === true) return coverageRound(verified, previous.verify, ports, options);
+  const attempt = (previous.repair?.attempt ?? 0) + 1;
+  const { judge: judged } = previous;
+  const carry: Carry = { ...verified, attempt, ...(judged === undefined ? {} : earlierAttempt(judged)) };
+  const request = attemptRequest(verified, attempt, judged);
+  await ports.git.resetTo(need(verified, 'worktree'), request.continuesFrom ?? need(verified, 'proofCommit'));
+  const run = await runWorker('Surgeon', verified.ticket, ports, () => ports.worker.repair(request), options.worker);
   if (run.outcome !== 'DONE') return { ...carry, outcome: 'REPAIR_FAILED', reason: describeRun('Surgeon', run) };
   return carry;
 }
 
+/** A new attempt's request: why the last one was turned down, and after a red gate, the verified repair it keeps. */
+function attemptRequest(verified: Carry, attempt: number, judged: Carry | undefined): RepairRequest {
+  const continuesFrom = judged?.outcome === 'GATE_RED' ? judged.verifiedCommit : undefined;
+  return {
+    ...repairRequest(verified, attempt),
+    ...(judged?.feedback === undefined ? {} : { feedback: judged.feedback }),
+    ...(judged?.feedbackRecording === undefined ? {} : { feedbackRecordingPath: judged.feedbackRecording }),
+    ...(continuesFrom === undefined ? {} : { continuesFrom }),
+  };
+}
+
 /**
- * What a new attempt keeps from the one before: why it was turned down, and
- * whether the branch and its pull request already hold that attempt, so that
- * `finish` returns the branch and updates the pull request even when this
- * attempt never gets as far as `push`.
+ * The coverage round of an attempt: its repair passed every check code makes
+ * but new-code coverage, so the Surgeon adds tests to it. The round is part
+ * of the attempt and uses none of the two. A round that does not finish
+ * leaves the repair as it was, and the gate decides.
  */
+async function coverageRound(verified: Carry, round: Carry, ports: TicketPorts, options: StepOptions): Promise<Carry> {
+  const worktree = need(verified, 'worktree');
+  const commit = need(round, 'repairCommit');
+  const attempt = need(round, 'attempt');
+  const carry: Carry = { ...verified, attempt, coverageRound: true, feedback: need(round, 'feedback'), ...pullRequestState(round) };
+  await ports.git.resetTo(worktree, commit);
+  const request: RepairRequest = { ...repairRequest(verified, attempt), feedback: need(round, 'feedback'), continuesFrom: commit, coverageRound: true };
+  const run = await runWorker('Surgeon', verified.ticket, ports, () => ports.worker.repair(request), options.worker);
+  if (run.outcome !== 'DONE') await ports.git.resetTo(worktree, commit);
+  return carry;
+}
+
+/**
+ * Whether the branch and its pull request already hold an earlier attempt,
+ * and the gate's verdict on it, so that `finish` returns the branch and
+ * updates the pull request even when this attempt never gets as far as `push`.
+ */
+function pullRequestState(from: Carry): Partial<Carry> {
+  return {
+    ...(from.pushed === true ? { pushed: true } : {}),
+    ...(from.pr === undefined ? {} : { pr: from.pr }),
+    ...(from.gate === undefined ? {} : { gate: from.gate }),
+  };
+}
+
+/** What a new attempt keeps from the one before: why it was turned down, and the pull request's state. */
 function earlierAttempt(judged: Carry): Partial<Carry> {
   return {
     ...(judged.feedback === undefined ? {} : { feedback: judged.feedback }),
     ...(judged.feedbackRecording === undefined ? {} : { feedbackRecording: judged.feedbackRecording }),
-    ...(judged.pushed === true ? { pushed: true } : {}),
-    ...(judged.pr === undefined ? {} : { pr: judged.pr }),
+    ...pullRequestState(judged),
   };
 }
 
@@ -177,8 +226,32 @@ async function repairProblems(carry: Carry, ports: TicketPorts): Promise<{ probl
   const problems: string[] = [];
   if (!(await ports.checks.buildAndTest(worktree, ticket.server))) problems.push('the build or the tests fail');
   if (!(await ports.checks.runTests(worktree, ticket.server, need(carry, 'proofFiles')))) problems.push('the regression test still fails');
-  const probes = await ports.checks.runProbes(worktree, ticket, afterLabel(need(carry, 'attempt')));
+  const probes = await ports.checks.runProbes(worktree, ticket, labelOf(carry));
   return { problems: [...problems, ...probeProblems(carry, probes)], probes };
+}
+
+/** The repair's new-code coverage, measured on the lines changed since the start commit, as the gate measures it. */
+async function measureCoverage(carry: Carry, ports: TicketPorts, commit: string): Promise<{ local: LocalCoverage; result?: NewCodeCoverage }> {
+  const worktree = need(carry, 'worktree');
+  const added = await ports.git.addedLines(worktree, need(carry, 'startCommit'), commit);
+  const run = await ports.checks.coverage(worktree, carry.ticket, labelOf(carry));
+  if (!run.ok) return { local: { error: run.error } };
+  const result = newCodeCoverage(added, run.report, carry.ticket.server);
+  return { local: localSummary(result), result };
+}
+
+/**
+ * The last check before anything leaves the machine: new-code coverage. Under
+ * the gate's 80%, the attempt gets one coverage round, with the lines no test
+ * reached. The local measure never fails a ticket: after the round, or when
+ * it cannot measure, the repair is verified and the real gate decides.
+ */
+async function checkCoverage(checked: Carry, ports: TicketPorts): Promise<Carry> {
+  const commit = need(checked, 'repairCommit');
+  const { local, result } = await measureCoverage(checked, ports, commit);
+  const measured: Carry = { ...checked, localCoverage: local };
+  if (result === undefined || !isShort(result) || checked.coverageRound === true) return { ...measured, verifiedCommit: commit };
+  return { ...measured, coverageRetry: true, feedback: coverageFeedback(measured, result) };
 }
 
 /**
@@ -191,6 +264,8 @@ async function repairProblems(carry: Carry, ports: TicketPorts): Promise<{ probl
  * A repair that fails a check asks for another attempt, like a red gate or a
  * REJECT: `retry`, with the problems, every probe's verdict, the attempt's
  * diff and the recording of the probe that still fails as `feedback`.
+ * A repair that passes them all has its new-code coverage measured last
+ * (`checkCoverage`).
  */
 export async function verifyRepair(carry: Carry, ports: TicketPorts): Promise<Carry> {
   const worktree = need(carry, 'worktree');
@@ -198,13 +273,16 @@ export async function verifyRepair(carry: Carry, ports: TicketPorts): Promise<Ca
   const base: Carry = { ...carry };
   delete base.retry;
   delete base.verifiedCommit;
-  const repairCommit = await ports.git.commitAll(worktree, `Repair ${ticket.server}: ${ticket.failure}`);
+  delete base.coverageRetry;
+  delete base.localCoverage;
+  const message = carry.coverageRound === true ? `Cover the repair of ${ticket.server} with tests` : `Repair ${ticket.server}: ${ticket.failure}`;
+  const repairCommit = await ports.git.commitAll(worktree, message);
   const files = await ports.git.changedFiles(worktree, need(carry, 'proofCommit'), repairCommit);
   const ruleBroken = repairFilesProblem(ticket.server, files, need(carry, 'proofFiles')) ?? (await proofProblem(carry, ports));
   if (ruleBroken !== undefined) return { ...base, repairCommit, outcome: 'REPAIR_FAILED', reason: ruleBroken };
   const { problems, probes } = await repairProblems(carry, ports);
   const checked: Carry = { ...base, repairCommit, probesAfter: probes };
-  if (problems.length === 0) return { ...checked, verifiedCommit: repairCommit };
+  if (problems.length === 0) return checkCoverage(checked, ports);
   const diff = await ports.git.diff(worktree, need(carry, 'proofCommit'), repairCommit);
   const failing = stillFailing(carry, probes);
   return {
@@ -213,7 +291,7 @@ export async function verifyRepair(carry: Carry, ports: TicketPorts): Promise<Ca
     reason: problems.join('; '),
     retry: true,
     feedback: verifyFeedback(checked, problems, diff),
-    ...(failing === undefined ? {} : { feedbackRecording: ports.checks.recordingPath(ticket, afterLabel(need(carry, 'attempt')), failing) }),
+    ...(failing === undefined ? {} : { feedbackRecording: ports.checks.recordingPath(ticket, labelOf(carry), failing) }),
   };
 }
 

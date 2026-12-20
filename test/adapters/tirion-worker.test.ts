@@ -96,6 +96,8 @@ describe('createTirionWorker', () => {
     await worker().repair(repair);
     expect(runs[0]?.runDir).toBe(workerRunDir(join(base, 'runs', 'night-1'), 'slack-upstream_hang', 'repair-2'));
     expect(runs[0]?.prompt).toContain('# You are the Surgeon');
+    await worker().repair({ ...repair, coverageRound: true, continuesFrom: 'c3', feedback: 'coverage short' });
+    expect(runs[1]?.runDir).toBe(workerRunDir(join(base, 'runs', 'night-1'), 'slack-upstream_hang', 'repair-2-coverage'));
   });
 
   it('gives the Surgeon the recording of what still failed on its last attempt', async () => {

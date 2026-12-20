@@ -14,6 +14,10 @@
  * edge carries the limit of two attempts. A step that decides the final status
  * takes a conditional edge to `finish`; `judge` reaches it by a fallback edge,
  * once its loop ends.
+ *
+ * Inside that loop, `verify_repair` closes a second, of two passes: a repair
+ * that passed every check but new-code coverage goes back to `repair` for its
+ * coverage round, within the same attempt.
  */
 import {
   AgentWorkflowRunner,
@@ -66,7 +70,12 @@ function runRepair(input: JsonObject, ports: TicketPorts, options: steps.StepOpt
   if (verified === undefined) throw new Error('repair ran before verify_proof');
   const earlier = carryFrom(input, 'repair');
   const judged = carryFrom(input, 'judge');
-  const previous = { ...(earlier === undefined ? {} : { repair: earlier }), ...(judged === undefined ? {} : { judge: judged }) };
+  const verify = carryFrom(input, 'verify_repair');
+  const previous = {
+    ...(earlier === undefined ? {} : { repair: earlier }),
+    ...(judged === undefined ? {} : { judge: judged }),
+    ...(verify === undefined ? {} : { verify }),
+  };
   return steps.repair(verified, previous, ports, options);
 }
 
@@ -113,6 +122,24 @@ function stepTool(id: StepId, run: StepRun): ToolDefinition {
 const DECIDED = { path: 'output.content.outcome', exists: true } as const;
 const UNDECIDED = { path: 'output.content.outcome', exists: false } as const;
 const RETRY = { path: 'output.content.retry', equals: true } as const;
+const NO_COVERAGE_RETRY = { path: 'output.content.coverageRetry', equals: true, not: true } as const;
+
+/** The most passes of `repair` within one attempt: the attempt itself and its one coverage round. */
+export const MAX_PASSES_PER_ATTEMPT = 2;
+
+/**
+ * The coverage round: a repair that passed every check but new-code coverage
+ * goes back to `repair` within the same attempt. The loop sits inside the
+ * repair loop, so `repair` runs at most MAX_REPAIR_ATTEMPTS * MAX_PASSES_PER_ATTEMPT times.
+ */
+function coverageLoop(): AgentWorkflowEdge {
+  return workflowLoopEdge('verify_repair', 'repair', {
+    id: 'coverage-loop',
+    label: 'new-code coverage short',
+    until: NO_COVERAGE_RETRY,
+    maxPasses: MAX_PASSES_PER_ATTEMPT,
+  });
+}
 
 /** `from` goes on to `next`, or to `finish` once it set the final status. */
 function onwardOrFinish(from: StepId, next: StepId): AgentWorkflowEdge[] {
@@ -137,8 +164,10 @@ function proofEdges(): AgentWorkflowEdge[] {
 function ticketEdges(afterGreen: 'skeptic' | 'finish' = 'skeptic'): AgentWorkflowEdge[] {
   return [
     ...proofEdges(),
-    // A verified repair is pushed; one that failed a check goes to judge for another attempt; a broken rule ends the ticket.
-    workflowEdge('verify_repair', 'push', { condition: UNDECIDED }),
+    // A verified repair is pushed; one short of coverage gets its coverage round; one that failed a check goes to judge
+    // for another attempt; a broken rule ends the ticket.
+    workflowEdge('verify_repair', 'push', { condition: { all: [UNDECIDED, NO_COVERAGE_RETRY] } }),
+    coverageLoop(),
     workflowEdge('verify_repair', 'judge', { condition: RETRY }),
     workflowEdge('verify_repair', 'finish', { condition: { all: [DECIDED, { ...RETRY, not: true }] } }),
     workflowEdge('push', 'wait_for_gate'),
@@ -187,7 +216,7 @@ function modeOf(stopAfter: StopAfter | undefined): Mode {
       id: 'nightwright-ticket-local',
       name: 'Nightwright ticket, stopping after verify_repair',
       steps: STOP_AFTER_STEP_IDS,
-      edges: () => [...proofEdges(), workflowEdge('verify_repair', 'finish')],
+      edges: () => [...proofEdges(), workflowEdge('verify_repair', 'finish', { condition: NO_COVERAGE_RETRY }), coverageLoop()],
     };
   }
   if (stopAfter === 'wait_for_gate') {

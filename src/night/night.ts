@@ -24,6 +24,7 @@ import { fileLedgerPort } from '../ticket/ledger-port.ts';
 import { isFinalStatus, type TicketStatus } from '../ticket/status.ts';
 import { resumeTicket, runTicket, type TicketRunResult, type TicketWorkflowOptions } from '../ticket/workflow.ts';
 import { CheckpointStore } from './checkpoint-store.ts';
+import { ActivityBoard, boardHooks, withHeartbeat, type HeartbeatOptions } from './heartbeat.ts';
 import { acquireRunLock, type LockRecord, type TakeOver } from './run-lock.ts';
 import { StepRecorder, type RecorderHooks } from './step-recorder.ts';
 
@@ -70,6 +71,8 @@ export interface NightOptions extends NightBaseOptions {
   workOrder: readonly TicketSpec[];
   /** Told how each ticket's run ended. */
   onResult?: (ticket: TicketSpec, result: TicketRunResult) => Promise<void> | void;
+  /** A heartbeat while the tickets run, as the night has: where its lines go, and for tests its schedule. */
+  heartbeat?: { out: (text: string) => void } & Pick<HeartbeatOptions, 'intervalMs' | 'every'>;
 }
 
 export type NightResult =
@@ -337,16 +340,26 @@ async function withNight<T>(options: NightBaseOptions, body: (night: Night) => P
   }
 }
 
-/** Runs a fixed work order: finishes every unfinished ticket of it, then takes the rest in order. */
+/**
+ * Runs a fixed work order: finishes every unfinished ticket of it, then takes
+ * the rest in order. With `heartbeat`, it beats as a night does, never a minute apart.
+ */
 export async function runNight(options: NightOptions): Promise<NightResult> {
-  const opened = await withNight(options, async (night) => {
-    const ledger = await addTickets(night, options.workOrder, false);
-    await logStart(night, ledger, options.workOrder);
-    for (const ticket of options.workOrder) {
-      const result = await runOne(night, ticket);
-      if (result !== undefined) await options.onResult?.(ticket, result);
-    }
-    return ticketStatuses(night, options.workOrder);
+  const board = new ActivityBoard(options.now);
+  const { heartbeat } = options;
+  const withBoard: NightOptions = heartbeat === undefined ? options : { ...options, hooks: boardHooks(board, options.hooks) };
+  const opened = await withNight(withBoard, async (night) => {
+    const work = async (): Promise<Record<string, TicketStatus>> => {
+      const ledger = await addTickets(night, options.workOrder, false);
+      await logStart(night, ledger, options.workOrder);
+      for (const ticket of options.workOrder) {
+        const result = await runOne(night, ticket);
+        if (result !== undefined) await options.onResult?.(ticket, result);
+      }
+      return ticketStatuses(night, options.workOrder);
+    };
+    if (heartbeat === undefined) return work();
+    return withHeartbeat({ ...heartbeat, board, log: night.log, now: options.now }, work);
   });
   return opened.status === 'locked' ? opened : { status: 'done', tickets: opened.value };
 }

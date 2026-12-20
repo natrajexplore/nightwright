@@ -209,6 +209,46 @@ describe('createTargetChecks', () => {
     expect(saved.server).toBe('slack');
   });
 
+  it("runs the fork CI's coverage, confined like the tests, and reads its lcov report by repository path", async () => {
+    await writeFile(join(worktree, 'src', 'slack', 'tsconfig.json'), '{}');
+    const port = createTargetChecks({
+      command: {
+        run: async (request) => {
+          requests.push(request);
+          const destination = request.args.filter((arg) => arg.startsWith('--test-reporter-destination=')).at(-1);
+          if (destination !== undefined) await writeFile(destination.slice('--test-reporter-destination='.length), 'SF:index.ts\nDA:3,0\nBRDA:3,0,0,-\nend_of_record\n');
+          return { exitCode: 0, stdout: `ok ${SECRET}`, stderr: '', timedOut: false, durationMs: 2 };
+        },
+      },
+      nightDir,
+      env: { PATH: '/bin', HOME: '/home/n' },
+      redactor: createRedactor([SECRET]),
+      examine: () => Promise.reject(new Error('unused')),
+      startUpstream: () => Promise.resolve({ url: 'http://127.0.0.1:9', setMode: () => undefined, takeCalls: () => [], close: () => Promise.resolve() }),
+    });
+    const run = await port.coverage(worktree, TICKET, 'after-1');
+    expect(run).toEqual({ ok: true, report: { 'src/slack/index.ts': { lines: { '3': 0 }, branches: [{ line: 3, taken: 0 }] } } });
+    expect(requests.map((request) => request.command)).toEqual(['npx', process.execPath]);
+    expect(requests[1]?.args).toContain(`--test-reporter-destination=${join(nightDir, TICKET.id, 'coverage-after-1', 'lcov.info')}`);
+    expect(requests[1]?.env['NW_FAKE_UPSTREAM']).toBe('http://127.0.0.1:9');
+    expect(requests[1]?.env['SLACK_BOT_TOKEN']).toMatch(/^xoxb-nwfake-/);
+    expect(requests[1]?.env['NODE_OPTIONS']).toMatch(/--import=\S+preload\S* --import=\S+take-coverage\.ts$/);
+    const kept = await readFile(join(nightDir, 'checks', `${TICKET.id}-coverage-after-1-2.log`), 'utf8');
+    expect(kept).toContain('blocked host programs: 0');
+    expect(kept).not.toContain(SECRET);
+  });
+
+  it('says which coverage step failed, and when the run wrote no report', async () => {
+    await writeFile(join(worktree, 'src', 'slack', 'tsconfig.json'), '{}');
+    exits = [2];
+    expect(await checks().coverage(worktree, TICKET, 'after-1')).toEqual({ ok: false, error: 'the build with source maps exited 2' });
+    exits = [0, null];
+    expect(await checks().coverage(worktree, TICKET, 'after-1')).toEqual({ ok: false, error: 'the tests with coverage timed out' });
+    exits = [0, 0];
+    expect(await checks().coverage(worktree, TICKET, 'after-1')).toEqual({ ok: false, error: 'the coverage run wrote no lcov report' });
+    expect(upstreams.every((upstream) => upstream.closed)).toBe(true);
+  });
+
   it('names where a recording is saved', () => {
     expect(checks().recordingPath(TICKET, 'before', 'upstream_hang')).toBe(join(nightDir, TICKET.id, 'probes-before', 'upstream_hang.json'));
     expect(checks().recordingPath(TICKET, 'before', 'secret_echo')).toBe(join(nightDir, TICKET.id, 'probes-before', 'verdicts.json'));

@@ -39,6 +39,16 @@ describe('coverageSteps', () => {
     expect(steps[1]?.env).toEqual({ PATH: '/bin', NODE_OPTIONS: '--import=file:///other.ts --import=file:///p/take.ts' });
   });
 
+  it("writes CI's lcov report too when asked, beside the table on stdout", () => {
+    const steps = coverageSteps(dir, {}, '/p/take.ts', '/runs/n/lcov.info');
+    expect(steps[0]?.args.filter((arg) => arg.startsWith('--test-reporter'))).toEqual([
+      '--test-reporter=spec',
+      '--test-reporter-destination=stdout',
+      '--test-reporter=lcov',
+      '--test-reporter-destination=/runs/n/lcov.info',
+    ]);
+  });
+
   it('skips the build for a server with no tsconfig.json, and uses the shipped preload by default', () => {
     const steps = coverageSteps(dir, {});
     expect(steps).toHaveLength(1);
