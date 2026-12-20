@@ -117,8 +117,10 @@ export interface RepairRequest extends WorkerRequest {
   proofFiles: string[];
   /** Every probe on the original server: those that passed must still pass. */
   probesBefore: ProbeVerdicts;
-  /** Why the last attempt was turned down: the gate's issues or the Skeptic's reason. */
+  /** Why the last attempt was turned down: verify_repair's problems, the gate's issues or the Skeptic's reason. */
   feedback?: string;
+  /** When verify_repair turned the last attempt down: the recording of the probe that still failed. */
+  feedbackRecordingPath?: string;
 }
 
 /** How one worker run ended. Code decides it from the exit code and Tirion's diagnostics. */

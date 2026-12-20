@@ -19,7 +19,7 @@ import {
 import { FakeWorld, PROOF_FILE, SERVER_FILE, type FakeScript } from '../fakes/ticket-ports.ts';
 import { PROJECTS_CLASSIC_ERROR } from '../fixtures/gh-errors.ts';
 import { INFRA_RETRY_DELAYS_MS } from '../../src/ticket/infra-retry.ts';
-import { finish, judge } from '../../src/ticket/steps.ts';
+import { finish, judge, push, stillFailing } from '../../src/ticket/steps.ts';
 
 const LOST = { outcome: 'CONNECTION_LOST', exitCode: 75 } as const;
 const LIMIT = { outcome: 'QUOTA_PAUSED', exitCode: 1, resetAt: '2026-12-18T10:30:00.000Z' } as const;
@@ -81,17 +81,29 @@ describe('ticket workflow final statuses', () => {
   it.each<[string, FakeScript, string]>([
     ['the Surgeon fails', { surgeonExits: [1] }, 'Surgeon ended FAILED (exit 1)'],
     ['the Surgeon hangs', { surgeonExits: [143] }, 'Surgeon ended TIMED_OUT (exit 143)'],
-    ['the build fails', { buildFails: true }, 'the build or the tests fail'],
-    ['the repair does not fix it', { fixes: [false] }, 'the regression test still fails; probe upstream_hang still fails'],
-    ['a probe that passed now fails', { breaksHandshake: true }, 'probes that passed before now fail: handshake'],
     ['the Surgeon edits the proof', { surgeonEditsProof: true }, `the Surgeon changed the proof: ${PROOF_FILE}`],
-  ])('REPAIR_FAILED when %s', async (_name, script, reason) => {
+  ])('REPAIR_FAILED at once when %s', async (_name, script, reason) => {
     const { world, result } = await run(script);
     expect(result).toMatchObject({ ok: true, status: 'REPAIR_FAILED', attempts: 1 });
     expect(result.ok && result.reason).toContain(reason);
     expect(world.status(SLACK.id)).toBe('REPAIR_FAILED');
     expect(world.count('forge.push')).toBe(0);
     expect(world.head).toBe('c0');
+  });
+
+  it.each<[string, FakeScript, string]>([
+    ['the build fails', { buildFails: true }, 'the build or the tests fail'],
+    ['the repair does not fix it', { fixes: [false, false] }, 'the regression test still fails; probe upstream_hang still fails'],
+    ['a probe that passed now fails', { breaksHandshake: true }, 'probes that passed before now fail: handshake'],
+  ])('REPAIR_FAILED after two attempts when %s, and nothing is pushed', async (_name, script, reason) => {
+    const { world, result } = await run(script);
+    expect(result).toMatchObject({ ok: true, status: 'REPAIR_FAILED', attempts: 2 });
+    expect(result.ok && result.reason).toContain(reason);
+    expect(world.count('worker.repair')).toBe(MAX_REPAIR_ATTEMPTS);
+    expect(world.repairRequests[1]?.feedback).toContain(`and turned it down: ${reason}`);
+    expect(world.count('forge.push')).toBe(0);
+    expect(world.count('forge.ensurePullRequest')).toBe(0);
+    expect(world.status(SLACK.id)).toBe('REPAIR_FAILED');
   });
 
   it('GATE_RED: the gate stays red, and the runner stops after two repair attempts', async () => {
@@ -118,6 +130,60 @@ describe('ticket workflow final statuses', () => {
 });
 
 describe('ticket workflow repair loop', () => {
+  it('a probe that still fails after verify_repair sends the Surgeon back, with the problems, the diff and the recording, and only the verified repair is pushed', async () => {
+    const { world, result } = await run({ fixes: [false] });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIRED', attempts: 2 });
+    const second = world.repairRequests[1];
+    expect(second?.attempt).toBe(2);
+    expect(second?.feedback).toContain('Code checked repair attempt 1 (commit c2) and turned it down: the regression test still fails; probe upstream_hang still fails.');
+    expect(second?.feedback).toContain('- upstream_hang: FAIL: broken');
+    expect(second?.feedback).toContain('diff c1..c2');
+    expect(second?.feedbackRecordingPath).toBe('/runs/slack-hang/probes-after-1/upstream_hang.json');
+    expect(world.repairRequests[0]?.feedbackRecordingPath).toBeUndefined();
+    expect(world.count('forge.push')).toBe(1);
+    expect(world.remote.get('slack')).toBe(result.ok ? result.carry.repairCommit : undefined);
+  });
+
+  it('after a red gate, a second attempt that fails verify_repair returns the branch and updates the pull request', async () => {
+    const { world, result } = await run({ gates: [false], fixes: [true, false] });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIR_FAILED', attempts: 2 });
+    expect(result.ok && result.carry.pr).toBe(1);
+    expect(world.remote.get('slack')).toBe('c0');
+    expect(world.bodies.get('1')).toContain('**REPAIR_FAILED**: the regression test still fails');
+  });
+
+  it('after a red gate, a Surgeon that fails its second attempt still returns the branch and updates the pull request', async () => {
+    const { world, result } = await run({ gates: [false], surgeonExits: [0, 1] });
+    expect(result).toMatchObject({ ok: true, status: 'REPAIR_FAILED', reason: 'Surgeon ended FAILED (exit 1)', attempts: 2 });
+    expect(result.ok && result.carry.pr).toBe(1);
+    expect(world.remote.get('slack')).toBe('c0');
+    expect(world.bodies.get('1')).toContain('**REPAIR_FAILED**: Surgeon ended FAILED (exit 1)');
+  });
+
+  it('push refuses a commit that verify_repair did not pass', async () => {
+    const world = new FakeWorld(SLACK);
+    const carry = { ticket: SLACK, repairCommit: 'c2' };
+    await expect(push(carry, world)).rejects.toThrow('refusing to push c2, which verify_repair did not pass');
+    await expect(push({ ...carry, verifiedCommit: 'c1' }, world)).rejects.toThrow('refusing to push c2');
+    await expect(push({ ...carry, verifiedCommit: 'c2', outcome: 'REPAIR_FAILED' }, world)).rejects.toThrow('refusing to push c2');
+    expect(world.count('forge.push')).toBe(0);
+  });
+
+  it('judge sends a repair verify_repair turned down round again, as it is', () => {
+    const carry = { ticket: SLACK, outcome: 'REPAIR_FAILED' as const, reason: 'probe upstream_hang still fails', feedback: 'f' };
+    expect(judge(carry)).toEqual({ ...carry, retry: true });
+  });
+
+  it('the next attempt is given the recording of the first probe that passed before and now fails, or none', () => {
+    const carry = { ticket: SLACK, baselineProbes: ['bad_args', 'handshake'] };
+    const pass = { status: 'PASS' as const, summary: '' };
+    const fail = { status: 'FAIL' as const, summary: '' };
+    expect(stillFailing(carry, { upstream_hang: fail })).toBe('upstream_hang');
+    expect(stillFailing(carry, { upstream_hang: pass, bad_args: pass, handshake: fail })).toBe('handshake');
+    expect(stillFailing(carry, { upstream_hang: pass, bad_args: pass, handshake: pass })).toBeUndefined();
+    expect(stillFailing(carry, {})).toBeUndefined();
+  });
+
   it('a red gate, then green and accepted, ends REPAIRED on the second attempt', async () => {
     const { world, result } = await run({ gates: [false, true] });
     expect(result).toMatchObject({ ok: true, status: 'REPAIRED', attempts: 2 });

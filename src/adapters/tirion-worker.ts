@@ -51,6 +51,12 @@ export function createTirionWorker(options: TirionWorkerOptions): CodingWorkerPo
     boundary: boundary(),
   });
 
+  const repairInput = async (request: RepairRequest): Promise<PromptInput> => {
+    const path = request.feedbackRecordingPath;
+    if (path === undefined) return input(request);
+    return { ...(await input(request)), feedbackRecording: { path, text: await readFile(path, 'utf8') } };
+  };
+
   const run = async (request: WorkerRequest, role: string, prompt: string): Promise<WorkerRun> => {
     const runDir = workerRunDir(options.nightDir, request.ticket.id, role);
     await writeFileAtomic(join(runDir, 'prompt.md'), redactor.text(prompt));
@@ -73,7 +79,7 @@ export function createTirionWorker(options: TirionWorkerOptions): CodingWorkerPo
     },
     async repair(request: RepairRequest): Promise<WorkerRun> {
       const template = await readFile(join(options.promptsDir, SURGEON_TEMPLATE), 'utf8');
-      return run(request, `repair-${String(request.attempt)}`, surgeonPrompt(template, request, await input(request)));
+      return run(request, `repair-${String(request.attempt)}`, surgeonPrompt(template, request, await repairInput(request)));
     },
   };
 }

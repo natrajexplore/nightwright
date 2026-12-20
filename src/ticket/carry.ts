@@ -27,7 +27,11 @@ export interface Carry {
   attempt?: number;
   /** Why the last attempt was turned down, for the next one. */
   feedback?: string;
+  /** The recording of the probe that still failed on the last attempt, for the next one. */
+  feedbackRecording?: string;
   repairCommit?: string;
+  /** The repair commit verify_repair passed. Only this commit may be pushed. */
+  verifiedCommit?: string;
   pushed?: boolean;
   pr?: number;
   gate?: GateVerdict;

@@ -69,6 +69,8 @@ open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_rep
                                                               +---- gate red or REJECT (max 2 repair attempts) ---+
 ```
 
+- A repair that fails a check in `verify_repair` (build, tests, regression test, a replayed probe) also goes back to `repair`, within the same 2 attempts, with the problems, the attempt's diff and the recording of the probe that still fails. A broken rule (a file outside the Surgeon's paths, a changed proof) ends the ticket at once. Nothing is pushed until `verify_repair` passes for that exact commit.
+
 - **One pull request per server**, branch `nw/<server>`, with two commits per accepted ticket: a proof commit, where the regression test fails, then a repair commit, where it passes. They are never squashed, so the history itself shows the test failing before the repair. Tickets for the same server run one after another. This avoids a pile of conflicting PRs, and fits the free SonarQube plan, which analyses PRs only when they target main.
 - A rejected ticket returns the branch to its last accepted commit.
 - Final statuses: `REPAIRED`, `REFUSED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED`.

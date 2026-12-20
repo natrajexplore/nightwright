@@ -23,7 +23,8 @@ export default defineConfig(
     },
   },
   {
-    files: ['**/*.js'],
+    // Plain JavaScript, such as the fixture server of the coverage helper's tests, which the fork's test pattern needs as .mjs.
+    files: ['**/*.js', '**/*.mjs'],
     extends: [tseslint.configs.disableTypeChecked],
   },
 );

@@ -7,7 +7,7 @@
  */
 import type { ProbeVerdicts, RepairRequest, TicketPorts, TicketSpec, WorkerRequest } from '../ports/ticket.ts';
 import { need, type Carry } from './carry.ts';
-import { gateFeedback, renderEvidence } from './evidence.ts';
+import { gateFeedback, renderEvidence, verifyFeedback } from './evidence.ts';
 import { withInfraRetry } from './infra-retry.ts';
 import { proofFilesProblem, proverPaths, repairFilesProblem, surgeonPaths } from './paths.ts';
 import { describeRun, runWorker, type WorkerRunOptions } from './worker-run.ts';
@@ -117,8 +117,9 @@ export async function repair(
   const worktree = need(verified, 'worktree');
   const { ticket } = verified;
   const attempt = (previous.repair?.attempt ?? 0) + 1;
-  const feedback = previous.judge?.feedback;
-  const carry: Carry = feedback === undefined ? { ...verified, attempt } : { ...verified, attempt, feedback };
+  const { judge: judged } = previous;
+  const feedback = judged?.feedback;
+  const carry: Carry = { ...verified, attempt, ...(judged === undefined ? {} : earlierAttempt(judged)) };
   await ports.git.resetTo(worktree, need(verified, 'proofCommit'));
   const request: RepairRequest = {
     ticket,
@@ -129,10 +130,26 @@ export async function repair(
     proofFiles: need(verified, 'proofFiles'),
     probesBefore: need(verified, 'probesBefore'),
     ...(feedback === undefined ? {} : { feedback }),
+    ...(judged?.feedbackRecording === undefined ? {} : { feedbackRecordingPath: judged.feedbackRecording }),
   };
   const run = await runWorker('Surgeon', ticket, ports, () => ports.worker.repair(request), options.worker);
   if (run.outcome !== 'DONE') return { ...carry, outcome: 'REPAIR_FAILED', reason: describeRun('Surgeon', run) };
   return carry;
+}
+
+/**
+ * What a new attempt keeps from the one before: why it was turned down, and
+ * whether the branch and its pull request already hold that attempt, so that
+ * `finish` returns the branch and updates the pull request even when this
+ * attempt never gets as far as `push`.
+ */
+function earlierAttempt(judged: Carry): Partial<Carry> {
+  return {
+    ...(judged.feedback === undefined ? {} : { feedback: judged.feedback }),
+    ...(judged.feedbackRecording === undefined ? {} : { feedbackRecording: judged.feedbackRecording }),
+    ...(judged.pushed === true ? { pushed: true } : {}),
+    ...(judged.pr === undefined ? {} : { pr: judged.pr }),
+  };
 }
 
 /** Proof check 5: the proof files hash as they did when the Prover finished. */
@@ -153,12 +170,11 @@ export function probeProblems(carry: Carry, after: ProbeVerdicts): string[] {
   return problems;
 }
 
+/** Proof checks 2 to 4, by running the repaired server: what failed, if anything, and every probe's verdict. */
 async function repairProblems(carry: Carry, ports: TicketPorts): Promise<{ problems: string[]; probes: ProbeVerdicts }> {
   const worktree = need(carry, 'worktree');
   const { ticket } = carry;
   const problems: string[] = [];
-  const touched = await changedProof(carry, ports);
-  if (touched.length > 0) problems.push(`the Surgeon changed the proof: ${touched.join(', ')}`);
   if (!(await ports.checks.buildAndTest(worktree, ticket.server))) problems.push('the build or the tests fail');
   if (!(await ports.checks.runTests(worktree, ticket.server, need(carry, 'proofFiles')))) problems.push('the regression test still fails');
   const probes = await ports.checks.runProbes(worktree, ticket, afterLabel(need(carry, 'attempt')));
@@ -170,18 +186,47 @@ async function repairProblems(carry: Carry, ports: TicketPorts): Promise<{ probl
  * and left the proof alone, the build and every test pass, the regression
  * test passes, and every probe, replayed, passes where it passed before, and
  * the symptom's probe now passes too.
+ *
+ * Breaking a rule (a file outside its paths, a changed proof) ends the ticket.
+ * A repair that fails a check asks for another attempt, like a red gate or a
+ * REJECT: `retry`, with the problems, every probe's verdict, the attempt's
+ * diff and the recording of the probe that still fails as `feedback`.
  */
 export async function verifyRepair(carry: Carry, ports: TicketPorts): Promise<Carry> {
   const worktree = need(carry, 'worktree');
   const { ticket } = carry;
+  const base: Carry = { ...carry };
+  delete base.retry;
+  delete base.verifiedCommit;
   const repairCommit = await ports.git.commitAll(worktree, `Repair ${ticket.server}: ${ticket.failure}`);
   const files = await ports.git.changedFiles(worktree, need(carry, 'proofCommit'), repairCommit);
-  const filesProblem = repairFilesProblem(ticket.server, files, need(carry, 'proofFiles'));
-  if (filesProblem !== undefined) return { ...carry, repairCommit, outcome: 'REPAIR_FAILED', reason: filesProblem };
+  const ruleBroken = repairFilesProblem(ticket.server, files, need(carry, 'proofFiles')) ?? (await proofProblem(carry, ports));
+  if (ruleBroken !== undefined) return { ...base, repairCommit, outcome: 'REPAIR_FAILED', reason: ruleBroken };
   const { problems, probes } = await repairProblems(carry, ports);
-  const checked: Carry = { ...carry, repairCommit, probesAfter: probes };
-  if (problems.length > 0) return { ...checked, outcome: 'REPAIR_FAILED', reason: problems.join('; ') };
-  return checked;
+  const checked: Carry = { ...base, repairCommit, probesAfter: probes };
+  if (problems.length === 0) return { ...checked, verifiedCommit: repairCommit };
+  const diff = await ports.git.diff(worktree, need(carry, 'proofCommit'), repairCommit);
+  const failing = stillFailing(carry, probes);
+  return {
+    ...checked,
+    outcome: 'REPAIR_FAILED',
+    reason: problems.join('; '),
+    retry: true,
+    feedback: verifyFeedback(checked, problems, diff),
+    ...(failing === undefined ? {} : { feedbackRecording: ports.checks.recordingPath(ticket, afterLabel(need(carry, 'attempt')), failing) }),
+  };
+}
+
+async function proofProblem(carry: Carry, ports: TicketPorts): Promise<string | undefined> {
+  const touched = await changedProof(carry, ports);
+  return touched.length === 0 ? undefined : `the Surgeon changed the proof: ${touched.join(', ')}`;
+}
+
+/** The probe whose recording the next attempt needs: the symptom's if it still fails, else the first that passed before and now fails. */
+export function stillFailing(carry: Carry, after: ProbeVerdicts): string | undefined {
+  const probe = carry.ticket.probe;
+  if (after[probe]?.status !== 'PASS') return after[probe] === undefined ? undefined : probe;
+  return need(carry, 'baselineProbes').find((name) => after[name] !== undefined && after[name].status !== 'PASS');
 }
 
 type Retry = <T>(call: () => Promise<T>) => Promise<T>;
@@ -203,6 +248,10 @@ export async function push(carry: Carry, ports: TicketPorts, options: StepOption
   const retry = infra('push', carry, ports, options);
   const { server } = carry.ticket;
   const commit = need(carry, 'repairCommit');
+  // Nothing leaves the machine before verify_repair passed for this exact commit.
+  if (carry.outcome !== undefined || carry.verifiedCommit !== commit) {
+    throw new Error(`ticket ${carry.ticket.id}: refusing to push ${commit}, which verify_repair did not pass`);
+  }
   await retry(() => ports.forge.push(server, commit));
   const pr = await retry(() => ports.forge.ensurePullRequest(server));
   const pushed: Carry = { ...carry, pushed: true, pr };
@@ -260,6 +309,8 @@ export async function skeptic(carry: Carry, ports: TicketPorts): Promise<Carry> 
  * will not go round again, `outcome` is the ticket's final status.
  */
 export function judge(carry: Carry): Carry {
+  // verify_repair turned the attempt down and wrote the feedback already.
+  if (carry.outcome === 'REPAIR_FAILED') return { ...carry, retry: true };
   const gate = carry.gate;
   if (gate?.green !== true) {
     const issues = gate?.issues.join('; ') ?? 'no gate verdict';

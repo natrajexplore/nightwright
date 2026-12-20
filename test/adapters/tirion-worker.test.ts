@@ -98,6 +98,23 @@ describe('createTirionWorker', () => {
     expect(runs[0]?.prompt).toContain('# You are the Surgeon');
   });
 
+  it('gives the Surgeon the recording of what still failed on its last attempt', async () => {
+    const lastAttempt = join(base, 'probes-after-1-upstream_hang.json');
+    await writeFile(lastAttempt, '{"probe":"upstream_hang","steps":[]}');
+    const repair: RepairRequest = {
+      ...request,
+      allowedPaths: ['src/slack/'],
+      attempt: 2,
+      proofFiles: ['src/slack/test/hang.test.mjs'],
+      probesBefore: { upstream_hang: { status: 'FAIL', summary: 'no answer' } },
+      feedback: 'Code checked repair attempt 1 and turned it down: probe upstream_hang still fails.',
+      feedbackRecordingPath: lastAttempt,
+    };
+    await worker().repair(repair);
+    expect(runs[0]?.prompt).toContain(`from \`${lastAttempt}\`:`);
+    expect(runs[0]?.prompt).toContain('BEGIN last attempt recording>>>\n{"probe":"upstream_hang","steps":[]}');
+  });
+
   it('passes on a usage limit with its reset time, and a lost connection, as they are', async () => {
     expect(await worker({ outcome: 'QUOTA_PAUSED', exitCode: 1, resetAt: '2026-12-18T10:30:00.000Z' }).prove(request)).toEqual({
       outcome: 'QUOTA_PAUSED',

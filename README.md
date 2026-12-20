@@ -43,6 +43,7 @@ flowchart LR
     SU -- diff --> GK
     GK -- evidence bundle --> SK
     GK -- red gate issues --> SU
+    GK -- failed check, with its recording --> SU
     SK -- REJECT, 2 attempts max --> SU
     SK -- ACCEPT --> RP
     NC -- score before and after --> RP
@@ -54,7 +55,7 @@ One ticket is one server plus one kind of failure, such as "slack: every call ha
 open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_repair -> push -> wait_for_gate -> skeptic -> judge -> finish
 ```
 
-A red gate or a Skeptic `REJECT` sends the ticket back to `repair`, at most twice in all.
+A repair that fails a check in `verify_repair`, a red gate or a Skeptic `REJECT` sends the ticket back to `repair`, at most twice in all. The Surgeon then gets what failed: the problems, its last diff and the recording of the probe that still fails, or the gate's issues, or the Skeptic's reason. Nothing is pushed before `verify_repair` passes.
 
 ## Why each repair can be trusted
 

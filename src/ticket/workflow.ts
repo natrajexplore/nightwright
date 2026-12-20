@@ -3,13 +3,14 @@
  * `defineWorkflow` and run by `AgentWorkflowRunner`.
  *
  *   open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_repair -> push -> wait_for_gate -> skeptic -> judge -> finish
- *                                                                ^                                              |  (red)              |
- *                                                                |                                              +------> judge        |
+ *                                                                ^              |  (a check fails)              |  (red)              |
+ *                                                                |              +------------------------------>+------> judge        |
  *                                                                +------- loop edge, until judge says no retry, at most 2 passes -----+
  *
- * The spec draws two back edges into `repair`, one from the gate and one from
- * the Skeptic. Omega multiplies the passes of nested loops, so two loop edges
- * would allow up to four repairs. Both instead meet at `judge`, whose one loop
+ * The spec draws back edges into `repair` from the gate and the Skeptic, and
+ * a repair that fails a check of verify_repair goes round too. Omega
+ * multiplies the passes of nested loops, so several loop edges would allow
+ * more repairs than the limit. All instead meet at `judge`, whose one loop
  * edge carries the limit of two attempts. A step that decides the final status
  * takes a conditional edge to `finish`; `judge` reaches it by a fallback edge,
  * once its loop ends.
@@ -111,6 +112,7 @@ function stepTool(id: StepId, run: StepRun): ToolDefinition {
 
 const DECIDED = { path: 'output.content.outcome', exists: true } as const;
 const UNDECIDED = { path: 'output.content.outcome', exists: false } as const;
+const RETRY = { path: 'output.content.retry', equals: true } as const;
 
 /** `from` goes on to `next`, or to `finish` once it set the final status. */
 function onwardOrFinish(from: StepId, next: StepId): AgentWorkflowEdge[] {
@@ -135,7 +137,10 @@ function proofEdges(): AgentWorkflowEdge[] {
 function ticketEdges(afterGreen: 'skeptic' | 'finish' = 'skeptic'): AgentWorkflowEdge[] {
   return [
     ...proofEdges(),
-    ...onwardOrFinish('verify_repair', 'push'),
+    // A verified repair is pushed; one that failed a check goes to judge for another attempt; a broken rule ends the ticket.
+    workflowEdge('verify_repair', 'push', { condition: UNDECIDED }),
+    workflowEdge('verify_repair', 'judge', { condition: RETRY }),
+    workflowEdge('verify_repair', 'finish', { condition: { all: [DECIDED, { ...RETRY, not: true }] } }),
     workflowEdge('push', 'wait_for_gate'),
     workflowEdge('wait_for_gate', afterGreen, { condition: { path: 'output.content.gate.green', equals: true } }),
     workflowEdge('wait_for_gate', 'judge', { condition: { path: 'output.content.gate.green', equals: false } }),

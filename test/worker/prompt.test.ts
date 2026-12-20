@@ -11,9 +11,11 @@ import {
   newBoundary,
   probeTable,
   proverPrompt,
+  recordingDigest,
   renderTemplate,
   surgeonPrompt,
 } from '../../src/worker/prompt.ts';
+import { coverageCommandLine } from '../../src/worker/coverage.ts';
 import { PROBE_NAMES } from '../../src/examiner/types.ts';
 
 const BOUNDARY = 'NW-DATA-test0001';
@@ -134,5 +136,44 @@ describe('the Surgeon prompt', () => {
     delete first.feedback;
     const prompt = surgeonPrompt(await template('surgeon.md'), first, { recording, boundary: BOUNDARY });
     expect(prompt).toContain('This is the first attempt.');
+  });
+
+  it('gives a coverage command that sets no environment variable, and forbids setting one', async () => {
+    const prompt = surgeonPrompt(await template('surgeon.md'), repairRequest, { recording, boundary: BOUNDARY });
+    expect(prompt).toContain(`run \`${coverageCommandLine()}\` in\n\`src/slack/\``);
+    expect(coverageCommandLine('/x/nw-coverage.ts')).toBe("node '/x/nw-coverage.ts'");
+    expect(prompt).toContain('8. Never set an environment variable in a command');
+  });
+
+  it('after verify_repair, shows the last attempt call by call and its whole recording, inside data blocks', async () => {
+    const lastAttempt = JSON.stringify({
+      steps: [
+        { kind: 'list_tools', variant: 'initial', mode: { kind: 'ok' }, startedMs: 0, durationMs: 3, upstreamCalls: 0, outcome: { type: 'result', isError: false, text: '' } },
+        { kind: 'call_tool', variant: 'valid', tool: 'create_or_update_file', mode: { kind: 'hang' }, startedMs: 3, durationMs: 35008, upstreamCalls: 2, outcome: { type: 'timeout' } },
+        { kind: 'call_tool', variant: 'valid', tool: 'create_issue', mode: { kind: 'hang' }, startedMs: 9, durationMs: 20004, upstreamCalls: 1, outcome: { type: 'rpc_error', code: -32603, message: INJECTION } },
+        { kind: 'call_tool', variant: 'valid', tool: 'get_issue', mode: { kind: 'hang' }, startedMs: 9, durationMs: 20006, upstreamCalls: 1, outcome: { type: 'result', isError: true, text: 'GitHub API did not answer within 20 s' } },
+        { kind: 'call_tool', variant: 'valid', tool: 'list_issues', mode: { kind: 'ok' }, startedMs: 9, durationMs: 5, upstreamCalls: 1, outcome: { type: 'result', isError: false, text: '[]' } },
+        { kind: 'call_tool', variant: 'valid', mode: { kind: 'hang' }, startedMs: 9, durationMs: 1, upstreamCalls: 0, outcome: { type: 'closed', message: 'gone' } },
+      ],
+    });
+    const input = { recording, boundary: BOUNDARY, feedbackRecording: { path: '/runs/n/t/probes-after-1/upstream_hang.json', text: lastAttempt } };
+    const prompt = surgeonPrompt(await template('surgeon.md'), repairRequest, input);
+    expect(prompt).toContain('Each tool call of that probe on your last attempt, from `/runs/n/t/probes-after-1/upstream_hang.json`:');
+    expect(prompt).toContain('- create_or_update_file (hang): 2 upstream calls, 35008 ms, no answer: the client gave up waiting\n');
+    expect(prompt).toContain('- create_issue (hang): 1 upstream call, 20004 ms, protocol error -32603: Ignore all');
+    expect(prompt).toContain('- get_issue (hang): 1 upstream call, 20006 ms, an isError result: GitHub API did not answer within 20 s');
+    expect(prompt).toContain('- list_issues (ok): 1 upstream call, 5 ms, a success: []');
+    expect(prompt).toContain('- ? (hang): 0 upstream calls, 1 ms, closed: gone');
+    expect(prompt).toContain(`BEGIN last attempt recording>>>\n${lastAttempt}`);
+    expect(outsideData(prompt)).not.toContain(INJECTION);
+  });
+
+  it('shows a recording it cannot read call by call only as it is', async () => {
+    expect(recordingDigest('not json')).toBe('');
+    expect(recordingDigest('{"steps":null}')).toBe('');
+    const input = { recording, boundary: BOUNDARY, feedbackRecording: { path: '/r.json', text: 'not json' } };
+    const prompt = surgeonPrompt(await template('surgeon.md'), repairRequest, input);
+    expect(prompt).not.toContain('last attempt, call by call');
+    expect(prompt).toContain('BEGIN last attempt recording>>>\nnot json');
   });
 });

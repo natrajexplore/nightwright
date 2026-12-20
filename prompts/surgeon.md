@@ -36,12 +36,23 @@ nobody reads your explanation.
 6. Leave your changes uncommitted. Do not run `git commit`, `reset`,
    `checkout`, `stash`, `rebase` or `clean`.
 7. When the build and the tests pass, stop.
+8. Never set an environment variable in a command (`NAME=value command`,
+   `export NAME=...`, `env NAME=... command`). Tirion asks before running
+   such a command, and in this headless run a question ends the run and
+   fails the repair.
 
 ## Why the last attempt was turned down
 
 When this comes from SonarQube's quality gate, fix every condition and issue
 it names in the server's code. For missing coverage on new code, add tests in
 a new file under `{{server_dir}}test/`; the proof files stay as they are.
+To see coverage as the gate measures it, run {{coverage_command}} in
+`{{server_dir}}`: it runs the tests with coverage exactly as CI does, servers
+started by the tests included, and lists the lines no test reached.
+
+When this comes from code (the build, the tests or a replayed probe failed),
+the probe's recording of your last attempt follows: fix every call in it that
+is still not healthy.
 
 {{feedback}}
 

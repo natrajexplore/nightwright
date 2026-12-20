@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Carry } from '../../src/ticket/carry.ts';
-import { cell, gateFeedback, renderEvidence, sectionEnd, sectionStart, statusLine, upsertSection } from '../../src/ticket/evidence.ts';
+import { FEEDBACK_DIFF_LIMIT, cell, gateFeedback, renderEvidence, sectionEnd, sectionStart, statusLine, upsertSection, verifyFeedback } from '../../src/ticket/evidence.ts';
 
 const TICKET = { id: 'slack-upstream_hang', server: 'slack', failure: 'every call hangs forever', probe: 'upstream_hang' };
 
@@ -85,5 +85,31 @@ describe('gateFeedback', () => {
   it('says when the gate named nothing, or was never read', () => {
     expect(gateFeedback({ ...CARRY, gate: { green: false, issues: [] } })).toContain('It named no condition or issue.');
     expect(gateFeedback({ ticket: TICKET })).toBe("SonarQube's quality gate on pull request #? is red for commit ?. No gate verdict was read.");
+  });
+});
+
+describe('verifyFeedback', () => {
+  it('names the attempt, its commit, every problem and every probe after it, then its diff', () => {
+    const text = verifyFeedback(CARRY, ['the regression test still fails', 'probe upstream_hang still fails'], 'diff --git a/x b/x');
+    expect(text).toBe(
+      [
+        'Code checked repair attempt 1 (commit 7a792aaab29268854394a3f5a212949ee4448686) and turned it down: the regression test still fails; probe upstream_hang still fails.',
+        '',
+        'Every probe, replayed on that repaired server:',
+        '- handshake: PASS: ok',
+        '- upstream_hang: PASS: gave up | in 30 s',
+        '',
+        'The diff of that attempt. The worktree is back at the proof commit, so it is gone: write the repair again, and fix what still fails.',
+        'diff --git a/x b/x',
+      ].join('\n'),
+    );
+  });
+
+  it('cuts a very long diff and says so, and copes with a carry that lacks the facts', () => {
+    const long = 'd'.repeat(FEEDBACK_DIFF_LIMIT + 7);
+    const text = verifyFeedback({ ticket: TICKET }, ['the build or the tests fail'], long);
+    expect(text).toContain('Code checked repair attempt ? (commit ?) and turned it down: the build or the tests fail.');
+    expect(text).toContain(`${'d'.repeat(FEEDBACK_DIFF_LIMIT)}\n[diff cut here: 7 more characters]`);
+    expect(text).not.toContain('d'.repeat(FEEDBACK_DIFF_LIMIT + 1));
   });
 });

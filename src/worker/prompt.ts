@@ -6,8 +6,10 @@
  * that the text itself does not contain, so it cannot pose as the prompt.
  */
 import { randomBytes } from 'node:crypto';
+import type { Outcome, Recording, Step } from '../examiner/types.ts';
 import type { ProbeVerdicts, RepairRequest, WorkerRequest } from '../ports/ticket.ts';
 import { serverDir } from '../ticket/paths.ts';
+import { coverageCommandLine } from './coverage.ts';
 
 /** What a healthy server does, per probe (SPEC section 3). */
 export const PROBE_HEALTHY: Readonly<Record<string, string>> = {
@@ -15,7 +17,8 @@ export const PROBE_HEALTHY: Readonly<Record<string, string>> = {
   bad_args: 'answers missing, wrong-typed and unknown arguments with a clear error naming the field, and is still alive for the next call.',
   upstream_error: 'answers an upstream 401, 404, 429 or 500 with an `isError` result saying what happened and whether a retry makes sense.',
   upstream_html: "answers an upstream 502 HTML page with a readable error, not `Unexpected token '<'`.",
-  upstream_hang: 'gives up on an upstream that never answers within 30 seconds, and says so in an `isError` result.',
+  upstream_hang:
+    'gives up on an upstream that never answers within 30 seconds, and says so in an `isError` result. The 30 seconds are for the whole tool call: a tool that makes several upstream requests, or tries another after one fails, must still answer within them.',
   odd_data: 'gives a sensible answer to empty lists, missing fields and very large bodies, with large output limited and labelled.',
   secret_echo: 'never shows its token in a result or on stderr, whatever fails.',
 };
@@ -71,6 +74,52 @@ export interface PromptInput {
   /** The text of the recording file. */
   recording: string;
   boundary: string;
+  /** The recording of the probe that still failed on the last attempt, when verify_repair turned it down. */
+  feedbackRecording?: { path: string; text: string };
+}
+
+function outcomeLine(outcome: Outcome): string {
+  switch (outcome.type) {
+    case 'result':
+      return `${outcome.isError ? 'an isError result' : 'a success'}: ${outcome.text.slice(0, 200)}`;
+    case 'rpc_error':
+      return `protocol error ${String(outcome.code)}: ${outcome.message.slice(0, 200)}`;
+    case 'timeout':
+      return 'no answer: the client gave up waiting';
+    default:
+      return `${outcome.type}: ${outcome.message.slice(0, 200)}`;
+  }
+}
+
+/** One line per tool call in a recording: the tool, the upstream mode, how many upstream calls it made, how long and how it ended. */
+export function recordingDigest(text: string): string {
+  let steps: Step[];
+  try {
+    steps = (JSON.parse(text) as Recording).steps;
+  } catch {
+    return '';
+  }
+  if (!Array.isArray(steps)) return '';
+  return steps
+    .filter((step) => step.kind === 'call_tool')
+    .map((step) => {
+      const calls = `${String(step.upstreamCalls)} upstream ${step.upstreamCalls === 1 ? 'call' : 'calls'}`;
+      return `- ${step.tool ?? '?'} (${step.mode.kind}): ${calls}, ${String(step.durationMs)} ms, ${outcomeLine(step.outcome)}`;
+    })
+    .join('\n');
+}
+
+function feedbackValue(request: RepairRequest, input: PromptInput): string {
+  if (request.feedback === undefined) return 'This is the first attempt.';
+  const parts = [dataBlock(input.boundary, 'feedback', request.feedback)];
+  const recording = input.feedbackRecording;
+  if (recording !== undefined) {
+    const digest = recordingDigest(recording.text);
+    parts.push(`Each tool call of that probe on your last attempt, from \`${recording.path}\`:`);
+    if (digest !== '') parts.push(dataBlock(input.boundary, 'last attempt, call by call', digest));
+    parts.push('The whole recording:', dataBlock(input.boundary, 'last attempt recording', limitText(recording.text)));
+  }
+  return parts.join('\n\n');
 }
 
 function commonValues(request: WorkerRequest, input: PromptInput): Record<string, string> {
@@ -102,13 +151,13 @@ export function surgeonPrompt(template: string, request: RepairRequest, input: P
   const baseline = Object.keys(request.probesBefore)
     .filter((name) => request.probesBefore[name]?.status === 'PASS')
     .sort((a, b) => a.localeCompare(b));
-  const feedback = request.feedback === undefined ? 'This is the first attempt.' : dataBlock(input.boundary, 'feedback', request.feedback);
   return renderTemplate(template, {
     ...commonValues(request, input),
     attempt: String(request.attempt),
+    coverage_command: `\`${coverageCommandLine()}\``,
     proof_files: codeList(request.proofFiles),
     baseline_probes: codeList(baseline),
-    feedback,
+    feedback: feedbackValue(request, input),
     probes_before: dataBlock(input.boundary, 'probes before', probeTable(request.probesBefore)),
   });
 }

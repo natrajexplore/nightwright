@@ -82,6 +82,26 @@ export function renderEvidence(carry: Carry): string {
   ].join('\n');
 }
 
+/** The longest diff of a turned-down attempt put in its feedback, in characters. */
+export const FEEDBACK_DIFF_LIMIT = 20_000;
+
+/** What the Surgeon reads on its next attempt after verify_repair turned this one down. */
+export function verifyFeedback(carry: Carry, problems: readonly string[], diff: string): string {
+  const probes = Object.entries(carry.probesAfter ?? {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, result]) => `- ${name}: ${result.status}: ${result.summary}`);
+  const shown = diff.length <= FEEDBACK_DIFF_LIMIT ? diff : `${diff.slice(0, FEEDBACK_DIFF_LIMIT)}\n[diff cut here: ${String(diff.length - FEEDBACK_DIFF_LIMIT)} more characters]`;
+  return [
+    `Code checked repair attempt ${String(carry.attempt ?? '?')} (commit ${carry.repairCommit ?? '?'}) and turned it down: ${problems.join('; ')}.`,
+    '',
+    'Every probe, replayed on that repaired server:',
+    ...probes,
+    '',
+    'The diff of that attempt. The worktree is back at the proof commit, so it is gone: write the repair again, and fix what still fails.',
+    shown,
+  ].join('\n');
+}
+
 /** What the Surgeon reads on its next attempt after a red gate. */
 export function gateFeedback(carry: Carry): string {
   const issues = carry.gate?.issues ?? [];
