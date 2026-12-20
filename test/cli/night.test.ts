@@ -57,8 +57,9 @@ function healthyWorld(): ShiftWorld {
 
 describe('parseNightArgs', () => {
   it('reads the hours, with every patient, the default ticket budget and one Newcomer trial', () => {
-    expect(parseNightArgs(['--hours', '7'])).toEqual({ hours: 7, servers: ['slack'], ticketMinutes: DEFAULT_TICKET_MINUTES, newcomerTrials: 1 });
+    expect(parseNightArgs(['--hours', '7'])).toEqual({ hours: 7, servers: ['slack', 'gitlab', 'github', 'google-maps', 'brave-search', 'everart'], ticketMinutes: DEFAULT_TICKET_MINUTES, newcomerTrials: 1 });
     expect(parseNightArgs(['--hours', '0.5', '--servers', 'slack', '--ticket-minutes', '20', '--newcomer-trials', '3'])).toEqual({ hours: 0.5, servers: ['slack'], ticketMinutes: 20, newcomerTrials: 3 });
+    expect(parseNightArgs(['--hours', '1', '--servers', 'github, everart'])).toMatchObject({ servers: ['github', 'everart'] });
   });
 
   it.each([[[]], [['--hours', '0']], [['--hours', '25']], [['--hours', 'x']], [['--hours', '1', '--servers', 'nope']], [['--hours', '1', '--newcomer-trials', '1.5']], [['--hours', '1', '--ticket-minutes', '0']], [['--hours', '1', '--wat']]])(

@@ -114,7 +114,7 @@ async function recordProbe(probe: SessionProbe, context: ProbeContext): Promise<
 }
 
 export async function examine(target: ExamTarget, deps: ExamineDeps, options: ExamineOptions = {}): Promise<Examination> {
-  const limits: ProbeLimits = { ...DEFAULT_LIMITS, ...options.limits };
+  const limits: ProbeLimits = { ...DEFAULT_LIMITS, ...target.limits, ...options.limits };
   const clock = deps.clock ?? (() => performance.now());
   const upstream = await deps.startUpstream(target.upstreamHosts, clock);
   const pids: number[] = [];

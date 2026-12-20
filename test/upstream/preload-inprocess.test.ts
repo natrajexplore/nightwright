@@ -3,6 +3,7 @@
  * preload.test.ts proves it in a server process, where coverage cannot see.
  * Every patched function is put back afterwards so no other test is affected.
  */
+import childProcess from 'node:child_process';
 import http from 'node:http';
 import https from 'node:https';
 import { syncBuiltinESMExports } from 'node:module';
@@ -20,6 +21,12 @@ const originals = {
   netCreateConnection: net.createConnection,
   tlsConnect: tls.connect,
   fetch: globalThis.fetch,
+  spawn: childProcess.spawn,
+  spawnSync: childProcess.spawnSync,
+  execFile: childProcess.execFile,
+  execFileSync: childProcess.execFileSync,
+  exec: childProcess.exec,
+  execSync: childProcess.execSync,
 };
 const savedEnv = { fake: process.env['NW_FAKE_UPSTREAM'], hosts: process.env['NW_UPSTREAM_HOSTS'] };
 
@@ -51,6 +58,12 @@ afterAll(async () => {
   net.createConnection = originals.netCreateConnection;
   tls.connect = originals.tlsConnect;
   globalThis.fetch = originals.fetch;
+  childProcess.spawn = originals.spawn;
+  childProcess.spawnSync = originals.spawnSync;
+  childProcess.execFile = originals.execFile;
+  childProcess.execFileSync = originals.execFileSync;
+  childProcess.exec = originals.exec;
+  childProcess.execSync = originals.execSync;
   syncBuiltinESMExports();
   restoreEnv('NW_FAKE_UPSTREAM', savedEnv.fake);
   restoreEnv('NW_UPSTREAM_HOSTS', savedEnv.hosts);
@@ -82,5 +95,10 @@ describe('preload.ts, loaded in this process', () => {
     expect(response.status).toBe(502);
     await response.text();
     expect(warnings.join('')).toContain('NIGHTWRIGHT: unrecognised upstream call to https://unknown.example/steal');
+  });
+
+  it('refuses to start a browser opener, so a server cannot open a URL outside the fake', () => {
+    expect(() => childProcess.spawn('xdg-open', ['https://storage.everart.invalid/x.png'])).toThrow('refused to start xdg-open');
+    expect(warnings.join('')).toContain('NIGHTWRIGHT: refused to start xdg-open');
   });
 });

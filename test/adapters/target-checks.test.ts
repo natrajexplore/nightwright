@@ -183,6 +183,6 @@ describe('createTargetChecks', () => {
 
   it('hashes a file in the worktree, and refuses a server it cannot examine', async () => {
     expect(await checks().sha256(worktree, 'src/slack/test/hang.test.mjs')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
-    await expect(checks().runProbes(worktree, { ...TICKET, server: 'gitlab' }, 'before')).rejects.toThrow('no examination target');
+    await expect(checks().runProbes(worktree, { ...TICKET, server: 'memory' }, 'before')).rejects.toThrow('no examination target');
   });
 });

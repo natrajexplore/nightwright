@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { UpstreamMode } from '../../src/examiner/types.ts';
-import { HTML_502_PAGE, LARGE_BODY_ITEMS, startFakeUpstream, type FakeUpstream } from '../../src/upstream/fake-upstream.ts';
+import { HTML_502_PAGE, LARGE_BODY_ITEMS, replyFor, resolveCall, startFakeUpstream, type FakeUpstream } from '../../src/upstream/fake-upstream.ts';
 
 let fake: FakeUpstream | undefined;
 
@@ -65,6 +65,41 @@ describe('fake upstream', () => {
       ['https://evil.example', false],
       ['(none: called the fake directly)', false],
     ]);
+  });
+
+  it('answers a host with a fake API route by route, with that API\'s replies and error bodies', async () => {
+    let tick = 0;
+    fake = await startFakeUpstream({ hosts: ['api.github.com'], now: () => (tick += 1) });
+    const github = (method: string, path: string) =>
+      fetch(`${fake?.url ?? ''}${path}`, { method, headers: { 'x-nw-original-host': 'api.github.com', 'x-nw-original-protocol': 'https:' } });
+    const created = await github('POST', '/repos/o/r/issues');
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ number: 1, title: expect.stringContaining('Login page') as unknown });
+    fake.setMode({ kind: 'empty' });
+    expect(await (await github('GET', '/repos/o/r/issues?state=open')).json()).toEqual([]);
+    fake.setMode({ kind: 'missing' });
+    expect(await (await github('GET', '/repos/o/r/issues/1')).json()).toEqual({});
+    fake.setMode({ kind: 'large' });
+    expect((await (await github('GET', '/repos/o/r/issues/1')).text()).length).toBeGreaterThan(2_000_000);
+    fake.setMode({ kind: 'status', status: 401 });
+    const denied = await github('GET', '/repos/o/r/issues/1');
+    expect(denied.status).toBe(401);
+    expect(await denied.json()).toMatchObject({ message: 'Bad credentials' });
+    fake.setMode({ kind: 'ok' });
+    const unknown = await github('DELETE', '/repos/o/r');
+    expect(unknown.status).toBe(502);
+    expect(unknown.headers.get('x-nw-unrecognised')).toBe('1');
+    expect(await unknown.text()).toContain('does not recognise DELETE https://api.github.com/repos/o/r (the fake github API has no such route)');
+    expect(fake.takeCalls().map((call) => call.recognised)).toEqual([true, true, true, true, true, false]);
+  });
+
+  it('picks a reply for each mode without a server', () => {
+    expect(replyFor({ kind: 'hang' })).toBeUndefined();
+    expect(replyFor({ kind: 'html' })).toMatchObject({ status: 502, body: HTML_502_PAGE });
+    expect(replyFor({ kind: 'status', status: 500 })).toMatchObject({ status: 500, body: '{"ok":false,"error":"internal_error"}', headers: {} });
+    expect(replyFor({ kind: 'ok' })).toMatchObject({ status: 200, body: '{"ok":true}' });
+    expect(resolveCall(new Set(['slack.com']), [], { method: 'GET', path: '/x', hostname: 'slack.com' })).toEqual({ recognised: true });
+    expect(resolveCall(new Set(), [], { method: 'GET', path: '/x', hostname: 'slack.com' })).toEqual({ recognised: false });
   });
 
   it('never answers in hang mode, and still closes promptly', async () => {

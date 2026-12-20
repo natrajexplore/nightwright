@@ -59,10 +59,19 @@ export function precheck(recording: Recording): Verdict | undefined {
   }
   const unknown = recording.upstream.filter((call) => !call.recognised);
   if (unknown.length > 0) {
-    const hosts = [...new Set(unknown.map((call) => call.host))].join(', ');
-    return invalid(recording.probe, `unrecognised upstream call to ${hosts}; the fake upstream refused it`);
+    const shown = [...new Set(unknown.map((call) => `${call.method} ${call.host}${withoutQuery(call.path)}`))];
+    const more = shown.length > SHOWN_CALLS ? ` (and ${String(shown.length - SHOWN_CALLS)} more)` : '';
+    return invalid(recording.probe, `unrecognised upstream call to ${shown.slice(0, SHOWN_CALLS).join(', ')}${more}; the fake upstream refused it`);
   }
   return undefined;
+}
+
+const SHOWN_CALLS = 3;
+
+/** A path without its query, which may carry a (fake) key. */
+function withoutQuery(path: string): string {
+  const query = path.indexOf('?');
+  return query === -1 ? path : path.slice(0, query);
 }
 
 /** Tool calls in a recording that reached the fake upstream. */

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT_INVALID, EXIT_OK, EXIT_USAGE, runExamine, type CliIo } from '../../src/cli/examine.ts';
 import type { ExamineDeps } from '../../src/examiner/examine.ts';
 import { renderChart } from '../../src/examiner/report.ts';
-import { findTarget } from '../../src/examiner/targets.ts';
+import { PATIENT_NAMES, findTarget, patientTarget } from '../../src/examiner/targets.ts';
 import type { LaunchResult } from '../../src/ports/mcp.ts';
 
 let dir: string | undefined;
@@ -41,7 +41,7 @@ describe('npm run examine', () => {
   it('names the known servers when given an unknown one', async () => {
     const { value, err } = io();
     expect(await runExamine(['--server', 'nope'], value, DEAD)).toBe(EXIT_USAGE);
-    expect(err.join('')).toContain('Known: fixture-healthy, fixture-hang, fixture-leaky, slack');
+    expect(err.join('')).toContain('Known: fixture-healthy, fixture-hang, fixture-leaky, slack, gitlab, github, google-maps, brave-search, everart');
   });
 
   it('prints the chart, saves every recording, and exits non-zero when a verdict is INVALID', async () => {
@@ -81,6 +81,30 @@ describe('targets and chart', () => {
     expect(findTarget('slack', {})).toMatchObject({ ok: false, error: expect.stringContaining('NW_TARGET_DIR') as unknown });
     const found = findTarget('slack', { NW_TARGET_DIR: '/fork' });
     expect(found).toMatchObject({ ok: true, target: { args: ['/fork/src/slack/dist/index.js'], upstreamHosts: ['slack.com'] } });
+  });
+
+  it('knows all six patients from SPEC section 1, each with a marked fake token and only its own hosts', () => {
+    const expected: Record<string, [string, string[]]> = {
+      slack: ['SLACK_BOT_TOKEN', ['slack.com']],
+      gitlab: ['GITLAB_PERSONAL_ACCESS_TOKEN', ['gitlab.com']],
+      github: ['GITHUB_PERSONAL_ACCESS_TOKEN', ['api.github.com']],
+      'google-maps': ['GOOGLE_MAPS_API_KEY', ['maps.googleapis.com']],
+      'brave-search': ['BRAVE_API_KEY', ['api.search.brave.com']],
+      everart: ['EVERART_API_KEY', ['api.everart.ai']],
+    };
+    expect([...PATIENT_NAMES]).toEqual(Object.keys(expected));
+    for (const [name, [token, hosts]] of Object.entries(expected)) {
+      const found = findTarget(name, { NW_TARGET_DIR: '/fork' });
+      if (!found.ok) throw new Error(found.error);
+      expect(found.target.args).toEqual([`/fork/src/${name}/dist/index.js`]);
+      expect(Object.keys(found.target.secretEnv)).toEqual([token]);
+      expect(found.target.upstreamHosts).toEqual(hosts);
+      expect(patientTarget(name, '/wt')?.args).toEqual([`/wt/src/${name}/dist/index.js`]);
+    }
+    expect(findTarget('gitlab', { NW_TARGET_DIR: '/fork' })).toMatchObject({ target: { env: { GITLAB_API_URL: 'https://gitlab.com/api/v4' } } });
+    expect(findTarget('brave-search', { NW_TARGET_DIR: '/fork' })).toMatchObject({ target: { limits: { callGapMs: 1100 } } });
+    expect(patientTarget('fixture-healthy', '/wt')).toBeUndefined();
+    expect(findTarget('toString', {})).toMatchObject({ ok: false });
   });
 
   it('exits 0 and prints every finding when nothing is INVALID', () => {

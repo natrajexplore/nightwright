@@ -107,4 +107,19 @@ describe('examine', () => {
     expect(exam.pids).toHaveLength(6);
     expect(exam.verdicts).toHaveLength(7);
   });
+
+  it("waits the target's call gap before each tool call, and records it in the limits", async () => {
+    const upstream = fakeUpstream();
+    const started: number[] = [];
+    const session = stubSession(() => {
+      started.push(performance.now());
+      return Promise.resolve({ type: 'result', isError: true, text: 'no' });
+    });
+    const gapped: ExamTarget = { ...TARGET, limits: { callGapMs: 40 } };
+    const before = performance.now();
+    const exam = await examine(gapped, deps(() => Promise.resolve({ ok: true, session }), upstream), { probes: ['upstream_html'] });
+    expect(exam.recordings[0]?.limits.callGapMs).toBe(40);
+    expect(started).toHaveLength(1);
+    expect((started[0] ?? 0) - before).toBeGreaterThanOrEqual(35);
+  });
 });

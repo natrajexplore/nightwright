@@ -88,6 +88,12 @@ export interface ProbeLimits {
   hangGraceMs: number;
   /** Largest tool result, in characters, that counts as limited. */
   outputLimitChars: number;
+  /**
+   * Milliseconds to wait before each tool call, for a server that limits its
+   * own call rate. Without it, which calls the server refuses would depend on
+   * timing, and a probe would not be deterministic. Default 0.
+   */
+  callGapMs?: number;
 }
 
 export const DEFAULT_LIMITS: ProbeLimits = {

@@ -127,8 +127,10 @@ That is all the plug test, the fixture examinations and the test suite need. No 
 git clone https://github.com/<you>/servers-archived.git
 cd servers-archived
 npm ci
-npm run build --workspace src/slack
+for s in slack gitlab github google-maps brave-search everart; do npm run build --workspace src/$s; done
 ```
+
+Each patient then starts as `node src/<name>/dist/index.js`, which is what the Examiner runs, from `NW_TARGET_DIR` or a ticket's worktree.
 
 ### 4. Environment
 
@@ -136,7 +138,7 @@ Settings come from environment variables only, never from files.
 
 | Variable | Needed by | Meaning |
 | --- | --- | --- |
-| `NW_TARGET_DIR` | `examine -- --server slack`, `ticket`, `night` | Absolute path of the built fork checkout |
+| `NW_TARGET_DIR` | `examine` of a patient, `ticket`, `night` | Absolute path of the built fork checkout |
 | `NW_TARGET_REPO` | `ticket --until gate`, `night` | The fork, `owner/name`. Never a `modelcontextprotocol/*` repo |
 | `NW_SONAR_PROJECT` | `ticket --until gate`, `night` | The fork's SonarQube Cloud project key |
 | `NW_TRIAGE_MODEL`, `NW_SKEPTIC_MODEL`, `NW_NEWCOMER_MODEL` | `night`; `skeptic-eval` needs the Skeptic's | `claude-cli:<model>`, such as `claude-cli:opus` |
@@ -158,10 +160,10 @@ export NW_TRIAGE_MODEL=claude-cli:opus NW_SKEPTIC_MODEL=claude-cli:opus NW_NEWCO
 | --- | --- | --- |
 | `npm run check` | Lint, types, tests and coverage, as CI runs them | nothing |
 | `npm run lint` / `npm run typecheck` / `npm test` / `npm run coverage` | Each part of `check` alone | nothing |
-| `npm run examine -- --server <name> [--out runs/<dir>]` | Probe one server and print its chart. No model. Servers: `fixture-healthy`, `fixture-hang`, `fixture-leaky`, `slack` | `NW_TARGET_DIR` for `slack` |
+| `npm run examine -- --server <name> [--out runs/<dir>]` | Probe one server and print its chart. No model. Servers: `fixture-healthy`, `fixture-hang`, `fixture-leaky`, and the patients `slack`, `gitlab`, `github`, `google-maps`, `brave-search`, `everart` | `NW_TARGET_DIR` for a patient |
 | `npm run plug-test` | Kill the orchestrator mid-step, restart it, check the log and the process table. See below | nothing |
-| `npm run ticket -- --server slack --probe <probe> --failure "<text>" [--night <name>] [--until verify_repair\|gate]` | One real ticket. By default it stops once the repair is verified and pushes nothing. `--until gate` pushes to the fork, opens or updates the draft PR and waits for the gate. The same `--night` resumes | Tirion; for `gate`, `gh`, `NW_TARGET_REPO`, `NW_SONAR_PROJECT` |
-| `npm run night -- --hours <n> [--servers slack] [--ticket-minutes <n>] [--newcomer-trials <n>]` | Preflight, then the shift: examine, triage, tickets until the hours run out, Newcomer scores. Resumes an unfinished shift. `SIGTERM` stops it cleanly | everything in the set-up |
+| `npm run ticket -- --server <name> --probe <probe> --failure "<text>" [--night <name>] [--until verify_repair\|gate]` | One real ticket. By default it stops once the repair is verified and pushes nothing. `--until gate` pushes to the fork, opens or updates the draft PR and waits for the gate. The same `--night` resumes | Tirion; for `gate`, `gh`, `NW_TARGET_REPO`, `NW_SONAR_PROJECT` |
+| `npm run night -- --hours <n> [--servers slack,gitlab,...] [--ticket-minutes <n>] [--newcomer-trials <n>]` | Preflight, then the shift: examine, triage, tickets until the hours run out, Newcomer scores. Resumes an unfinished shift. `SIGTERM` stops it cleanly | everything in the set-up |
 | `npm run verify-log -- [--night <name> \| <path>]` | Check a night's hash chain. Reports span, longest gap, quota pauses, restarts and human inputs | a log under `runs/` |
 | `npm run report -- [--night <name>]` | Rebuild `report.html` and `report.txt` from the night's `events.jsonl`, and print the text | a log under `runs/` |
 | `npm run skeptic-eval -- [--runs <n>]` | Run the Skeptic on the five cases in `test/skeptic/cases.ts`, `--runs` times (default 3) | `NW_SKEPTIC_MODEL`, `claude` |
@@ -174,6 +176,7 @@ What these printed on 19 December 2026:
 
 - `npm run examine -- --server fixture-hang`: 6 of 7 probes passed, `upstream_hang` failed, as built.
 - `npm run examine -- --server slack` on the fork's `main`: 2 of 7 probes passed (`handshake`, `secret_echo`). For example, every tool answered a 502 HTML page with `Unexpected token '<'` as a success, no tool answered within 30 s of a hung upstream, and a very large body came back at 2,877,789 characters.
+- On 20 December 2026, the other five on the fork's `main`, each 2 of 7 (`handshake` and `secret_echo` passed, the other five probes failed, none `INVALID`): `gitlab`, `github`, `google-maps`, `brave-search`, `everart`. For example, no tool of any of them answered within 30 s of a hung upstream; `google-maps` answered a 502 HTML page with `Unexpected token '<'`, and a reply with missing fields with `Cannot read properties of undefined`; `brave-search` returned a very large body at 1,899,236 characters; `github` and `gitlab` threw upstream errors as protocol errors instead of `isError` results.
 - `npm run night` with no `NW_TARGET_DIR`: `Refusing to start: set NW_TARGET_DIR to the checkout of the target fork`.
 - `NW_SKEPTIC_MODEL=claude-cli:opus npm run skeptic-eval -- --runs 1`: 1 of 1 runs had every verdict right.
 
@@ -220,7 +223,11 @@ Evidence that already exists:
 ## Known limits
 
 - **The official night run has not happened.** The longest real shift so far is the 21-minute rehearsal above.
-- **Only `slack` is wired as a patient.** SPEC names six servers, and `data/newcomer/` has task files for all six, but `src/examiner/targets.ts` knows only `slack` (plus three fixtures).
+- **The fake APIs are written by hand, not recorded.** `src/upstream/apis/` holds one profile each for GitLab, GitHub, Google Maps, Brave Search and EverArt: only the routes the server's tools call, with replies shaped from the server's own schemas and each API's documented examples. A call to a known host that matches no route is refused, loudly, like a call to an unknown host, and makes the probe `INVALID`. `slack` has no profile and still gets the generic replies (`{"ok":true}`, `[]`, `{}`).
+- **`gitlab`'s file create or update fails even when the upstream is fine.** The fake answers it as GitLab documents (`file_path` and `branch` only), and the server's schema wants a `commit_id`. That is a finding against GitLab's documentation, not a live call.
+- **`everart` opens every image it makes in a browser.** The preload refuses to start any URL or browser opener (`xdg-open`, `powershell`, `open` and the like) and says so, so nothing is opened. On this machine, then, `generate_image` never succeeds under examination, and some of its findings quote that refusal.
+- **`brave-search` limits itself to one request a second.** Its probes wait 1.1 s before each call so that every call reaches the fake upstream; without the wait the verdicts would depend on timing.
+- **The new Newcomer tasks have not been scored yet.** The tasks for the five new patients were rewritten to turn on optional arguments, enum values and tool choice (a draft merge request, a branch from a named ref, the model ID for a style, a page offset, a search radius), so a poorly described tool should lose points. No Newcomer run has measured them yet, and `slack`'s tasks are unchanged, so it may still score 10 of 10 before and after.
 - **The Skeptic and the Surgeon are both Claude Opus.** SPEC asks for a different model if possible. The only model route built so far is `claude-cli`.
 - **The Newcomer score is a model measurement.** It is shown as information, with its number of trials, and never used as proof.
 - **The fork's `main` gate is red** from the old code. Only the new code in each pull request is judged.

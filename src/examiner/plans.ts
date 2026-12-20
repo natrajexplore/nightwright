@@ -2,6 +2,7 @@
  * What each probe does to a running server. Every call is recorded as a Step;
  * the probes in ./probes judge the steps afterwards, without the server.
  */
+import { setTimeout as delay } from 'node:timers/promises';
 import type { McpSession } from '../ports/mcp.ts';
 import type { FakeUpstream } from '../upstream/fake-upstream.ts';
 import { badCalls, validArgs, type ToolInfo } from './schema-args.ts';
@@ -70,6 +71,8 @@ export async function listToolsStep(run: ProbeRun, variant: StepVariant): Promis
 }
 
 async function callStep(run: ProbeRun, spec: CallSpec): Promise<void> {
+  const gap = run.limits.callGapMs ?? 0;
+  if (gap > 0) await delay(gap);
   const timeoutMs = spec.timeoutMs ?? run.limits.callTimeoutMs;
   const result = await timed(run, spec.mode, () => run.session.callTool(spec.tool, spec.args, timeoutMs));
   run.steps.push({

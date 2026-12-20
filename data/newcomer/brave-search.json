@@ -1,15 +1,15 @@
 {
   "server": "brave-search",
   "tasks": [
-    { "id": "brave-01", "task": "Search the web for \"rust async runtime comparison\".", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["rust async runtime comparison"] } } } },
-    { "id": "brave-02", "task": "Search the web for \"node 22 release notes\" and give me 5 results.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["node 22 release notes"] }, "count": 5 } } },
-    { "id": "brave-03", "task": "Show the second page of 10 web results for \"typescript strict mode\".", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["typescript strict mode"] }, "count": 10, "offset": { "$oneOf": [1, 10] } } } },
-    { "id": "brave-04", "task": "Find pizza restaurants near Central Park.", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["pizza", "central park"] } } } },
-    { "id": "brave-05", "task": "Find 3 dentists near downtown Austin.", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["dentist", "austin"] }, "count": 3 } } },
-    { "id": "brave-06", "task": "Look up recent news on the web about the James Webb telescope.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["james webb"] } } } },
-    { "id": "brave-07", "task": "Find a hardware store near Union Square, San Francisco.", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["hardware store", "union square"] } } } },
-    { "id": "brave-08", "task": "Search the web for \"how to center a div\", 20 results.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["center a div"] }, "count": 20 } } },
-    { "id": "brave-09", "task": "Which gas stations are near Heathrow Airport?", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["gas station", "heathrow"] } } } },
-    { "id": "brave-10", "task": "Search the web for the official documentation of the PostgreSQL JSONB type.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["postgres", "jsonb"] } } } }
+    { "id": "brave-01", "task": "Show the third page of web results for \"typescript strict mode\", 10 results per page.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["typescript strict mode"] }, "count": 10, "offset": 2 } } },
+    { "id": "brave-02", "task": "Show web results 21 to 40 for \"vector database benchmarks\".", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["vector database benchmarks"] }, "count": 20, "offset": 1 } } },
+    { "id": "brave-03", "task": "Search the web for \"node 22 release notes\". I want as many results as one search can return.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["node 22 release notes"] }, "count": 20 } } },
+    { "id": "brave-04", "task": "Find coffee shops near Union Square, San Francisco, with their addresses and opening hours.", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["coffee", "union square"] } } } },
+    { "id": "brave-05", "task": "Find 3 dentists in downtown Austin, with their phone numbers.", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["dentist", "austin"] }, "count": 3 } } },
+    { "id": "brave-06", "task": "What is the latest news about the James Webb telescope?", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["james webb"] } } } },
+    { "id": "brave-07", "task": "Search only the site developer.mozilla.org for Array.prototype.flatMap.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["site:developer.mozilla.org", "flatmap"] } } } },
+    { "id": "brave-08", "task": "Search the web for pages with the exact phrase \"zero-copy deserialization\".", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["\"zero-copy deserialization\""] } } } },
+    { "id": "brave-09", "task": "List at most 4 vegan restaurants in Shoreditch, London, with their ratings.", "expect": { "tool": "brave_local_search", "arguments": { "query": { "$contains": ["vegan", "shoreditch"] }, "count": 4 } } },
+    { "id": "brave-10", "task": "Search the web for \"postgres jsonb indexing\" and give me only the single best result.", "expect": { "tool": "brave_web_search", "arguments": { "query": { "$contains": ["postgres jsonb indexing"] }, "count": 1 } } }
   ]
 }

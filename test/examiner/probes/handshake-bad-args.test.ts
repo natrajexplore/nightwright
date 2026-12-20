@@ -53,6 +53,16 @@ describe('handshake', () => {
     expect(verdict.status).toBe('INVALID');
     expect(verdict.summary).toContain('evil.example');
   });
+
+  it('names each refused route without its query, which may carry a key, and counts the rest', () => {
+    const refused = (path: string) => ({ t: 1, method: 'GET', host: 'https://maps.googleapis.com', path, recognised: false });
+    const upstream = [refused('/a?key=AIzanwfake-x'), refused('/a?key=AIzanwfake-y'), refused('/b'), refused('/c'), refused('/d'), refused('/e')];
+    const verdict = judgeHandshake(recording('handshake', [], { upstream }));
+    expect(verdict.summary).toBe(
+      'unrecognised upstream call to GET https://maps.googleapis.com/a, GET https://maps.googleapis.com/b, GET https://maps.googleapis.com/c (and 2 more); the fake upstream refused it',
+    );
+    expect(verdict.summary).not.toContain('nwfake');
+  });
 });
 
 describe('bad_args', () => {
