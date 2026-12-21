@@ -63,6 +63,8 @@ export interface Step {
   /** Requests the fake upstream received while this step ran. */
   upstreamCalls: number;
   outcome: Outcome;
+  /** Which server process of the probe this step ran on, when the probe used several. */
+  session?: number;
 }
 
 export interface WireMessage {
@@ -70,6 +72,8 @@ export interface WireMessage {
   t: number;
   dir: 'client_to_server' | 'server_to_client';
   message: unknown;
+  /** As in {@link Step}: JSON-RPC ids are only unique within one session. */
+  session?: number;
 }
 
 export interface UpstreamCall {
@@ -78,6 +82,8 @@ export interface UpstreamCall {
   host: string;
   path: string;
   recognised: boolean;
+  /** As in {@link Step}. */
+  session?: number;
 }
 
 export interface ProbeLimits {
@@ -95,13 +101,24 @@ export interface ProbeLimits {
    * timing, and a probe would not be deterministic. Default 0.
    */
   callGapMs?: number;
+  /**
+   * The most server processes `upstream_hang` spreads its calls over. Each has a
+   * fake upstream of its own and one call at a time, so every call is made and
+   * counted as it would be alone. Default 1.
+   */
+  hangSessions?: number;
 }
 
+/**
+ * A hung call is all waiting: one at a time, github's 26 tools took 15 of the
+ * 25 minutes a ticket was given, and 11 more after each repair (20 December 2026).
+ */
 export const DEFAULT_LIMITS: ProbeLimits = {
   callTimeoutMs: 15_000,
   hangLimitMs: 30_000,
   hangGraceMs: 5_000,
   outputLimitChars: 50_000,
+  hangSessions: 8,
 };
 
 export type ConnectResult = { ok: true } | { ok: false; error: string };

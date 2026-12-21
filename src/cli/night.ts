@@ -18,6 +18,7 @@ import { createRedactor, secretsFromEnv, type Redactor } from '../evidence/redac
 import { PATIENT_NAMES } from '../examiner/targets.ts';
 import { loadTaskFile } from '../newcomer/score.ts';
 import type { ClockPort } from '../ports/ticket.ts';
+import { DEFAULT_TICKET_MINUTES } from '../night/budget.ts';
 import { preflight, renderChecks, type Check } from '../night/preflight.ts';
 import { realForge, toolEnv } from '../night/real-ports.ts';
 import { realWorld } from '../night/real-shift.ts';
@@ -47,7 +48,6 @@ export const EXIT_FAILED = 1;
 export const EXIT_USAGE = 2;
 export const EXIT_LOCKED = 3;
 
-export const DEFAULT_TICKET_MINUTES = 25;
 export const MAX_HOURS = 24;
 
 const USAGE = `Usage: npm run night -- --hours <n> [--servers ${PATIENT_NAMES.join(',')}] [--ticket-minutes <n>] [--newcomer-trials <n>]\n`;
@@ -55,6 +55,7 @@ const USAGE = `Usage: npm run night -- --hours <n> [--servers ${PATIENT_NAMES.jo
 export interface NightArgs {
   hours: number;
   servers: string[];
+  /** What a ticket needs besides its probes (budget.ts). */
   ticketMinutes: number;
   newcomerTrials: number;
 }

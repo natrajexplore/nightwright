@@ -9,9 +9,9 @@ import type { McpLauncher, McpSession, ServerLaunch, Transcript } from '../ports
 import type { FakeUpstream } from '../upstream/fake-upstream.ts';
 import { FAKE_UPSTREAM_ENV, UPSTREAM_HOSTS_ENV } from '../upstream/headers.ts';
 import { createHostGuard, type HostGuard } from '../upstream/host-guard.ts';
-import { PLANS, collectCalls, listToolsStep, takeCalls, type ProbeRun } from './plans.ts';
+import { PLANS, collectCalls, dealt, gathered, hangPlan, listToolsStep, takeCalls, type ProbeRun } from './plans.ts';
 import { judgeAll } from './probes/index.ts';
-import { parseTools } from './schema-args.ts';
+import { parseTools, type ToolInfo } from './schema-args.ts';
 import type { ExamTarget } from './targets.ts';
 import { DEFAULT_LIMITS, SESSION_PROBES, type ProbeLimits, type Recording, type SessionProbe, type Verdict } from './types.ts';
 
@@ -83,47 +83,132 @@ async function runThenClose(session: McpSession, work: () => Promise<void>): Pro
   return session.close();
 }
 
-async function recordProbe(probe: SessionProbe, context: ProbeContext): Promise<Recording> {
-  const zero = context.clock();
+/** What one server process did in a probe. */
+type SessionRecord = Pick<Recording, 'connect' | 'tools' | 'steps' | 'messages' | 'stderr' | 'upstream'>;
+
+interface SessionSetup {
+  context: ProbeContext;
+  /** This session's own fake upstream: no other session calls it while this one runs. */
+  upstream: FakeUpstream;
+  /** The clock reading at which the probe's recording started. */
+  zero: number;
+}
+
+/** Starts one server, lists its tools, does `work`, and stops it. */
+async function recordSession(setup: SessionSetup, work: (run: ProbeRun) => Promise<void>): Promise<SessionRecord> {
+  const { context, upstream, zero } = setup;
   const now = () => Math.round(context.clock() - zero);
-  const startedAt = new Date().toISOString();
-  context.upstream.setMode({ kind: 'ok' });
-  context.upstream.takeCalls();
-  // Anything a server of an earlier probe left behind is not this probe's.
-  await context.guard.take();
   const launch: ServerLaunch = {
     command: context.target.command,
     args: context.target.args,
-    env: serverEnv(context.target, context.upstream.url, context.marker, context.guard.env(process.env['PATH'])),
+    env: serverEnv(context.target, upstream.url, context.marker, context.guard.env(process.env['PATH'])),
     connectTimeoutMs: CONNECT_TIMEOUT_MS,
     ...(context.target.cwd === undefined ? {} : { cwd: context.target.cwd }),
   };
-  const base = {
-    format: 'nightwright.recording/1' as const,
+  const started = await context.deps.launcher.start(launch, now);
+  if (!started.ok) {
+    return { connect: { ok: false, error: started.error }, tools: [], steps: [], ...started.transcript, upstream: takeCalls(upstream, zero) };
+  }
+  const { session } = started;
+  if (session.pid !== null) context.pids.push(session.pid);
+  const run: ProbeRun = { session, upstream, limits: context.limits, tools: [], steps: [], calls: [], now, zero };
+  let tools: unknown[] = [];
+  const transcript = await runThenClose(session, async () => {
+    tools = await listToolsStep(run, 'initial');
+    run.tools = parseTools(tools);
+    await work(run);
+  });
+  collectCalls(run);
+  return { connect: { ok: true }, tools, steps: run.steps, ...transcript, upstream: run.calls };
+}
+
+/** Waits for all of `work`, then throws the first failure if there was one: nothing is left running behind it. */
+async function allEnded<T>(work: readonly Promise<T>[]): Promise<T[]> {
+  const settled = await Promise.allSettled(work);
+  return settled.map((result) => {
+    if (result.status === 'rejected') throw result.reason;
+    return result.value;
+  });
+}
+
+/** A further session of the hang probe, on a server and a fake upstream of its own. */
+async function recordHangShare(context: ProbeContext, zero: number, tools: readonly ToolInfo[]): Promise<SessionRecord> {
+  const upstream = await context.deps.startUpstream(context.target.upstreamHosts, context.clock);
+  try {
+    return await recordSession({ context, upstream, zero }, (run) => hangPlan(run, tools));
+  } finally {
+    await upstream.close();
+  }
+}
+
+function inSession<T extends object>(items: readonly T[], session: number): (T & { session: number })[] {
+  return items.map((item) => ({ ...item, session }));
+}
+
+/**
+ * The sessions of one probe as one record: the calls in tool order, the
+ * messages and upstream calls in time order, each naming its session. If any
+ * session's server did not start, the probe's did not.
+ */
+function mergeSessions(first: SessionRecord, rest: readonly SessionRecord[]): SessionRecord {
+  if (rest.length === 0) return first;
+  const sessions = [first, ...rest];
+  const steps = sessions.map((record, index) => inSession(record.steps, index));
+  const byTime = (a: { t: number }, b: { t: number }): number => a.t - b.t;
+  return {
+    connect: sessions.find((record) => !record.connect.ok)?.connect ?? first.connect,
+    tools: first.tools,
+    steps: [
+      ...steps.flatMap((list) => list.filter((step) => step.kind === 'list_tools')),
+      ...gathered(steps.map((list) => list.filter((step) => step.kind === 'call_tool'))),
+    ],
+    messages: sessions.flatMap((record, index) => inSession(record.messages, index)).sort(byTime),
+    stderr: sessions.map((record) => record.stderr).join(''),
+    upstream: sessions.flatMap((record, index) => inSession(record.upstream, index)).sort(byTime),
+  };
+}
+
+/**
+ * The hang probe, its calls dealt over up to `hangSessions` servers at once. A
+ * hung call only waits, so this takes as long as the largest share. No server
+ * or fake upstream is shared, so each call still runs alone where it runs, and
+ * the upstream calls counted for it are its own.
+ */
+async function recordHang(context: ProbeContext, zero: number): Promise<SessionRecord> {
+  let rest: SessionRecord[] = [];
+  const first = await recordSession({ context, upstream: context.upstream, zero }, async (run) => {
+    const [own = [], ...others] = dealt(run.tools, context.limits.hangSessions ?? 1);
+    const shares = allEnded(others.map((tools) => recordHangShare(context, zero, tools)));
+    [, rest] = await bothEnded(hangPlan(run, own), shares);
+  });
+  return mergeSessions(first, rest);
+}
+
+/** As {@link allEnded}, for two of different types. */
+async function bothEnded<A, B>(a: Promise<A>, b: Promise<B>): Promise<[A, B]> {
+  await Promise.allSettled([a, b]);
+  return [await a, await b];
+}
+
+async function recordProbe(probe: SessionProbe, context: ProbeContext): Promise<Recording> {
+  const zero = context.clock();
+  const startedAt = new Date().toISOString();
+  const { upstream } = context;
+  upstream.setMode({ kind: 'ok' });
+  upstream.takeCalls();
+  // Anything a server of an earlier probe left behind is not this probe's.
+  await context.guard.take();
+  const record = probe === 'upstream_hang' ? await recordHang(context, zero) : await recordSession({ context, upstream, zero }, (run) => PLANS[probe](run));
+  return {
+    format: 'nightwright.recording/1',
     probe,
     server: context.target.name,
     startedAt,
     limits: context.limits,
     secretMarker: context.marker,
+    ...record,
+    blockedPrograms: await context.guard.take(),
   };
-  const started = await context.deps.launcher.start(launch, now);
-  if (!started.ok) {
-    const upstream = takeCalls(context.upstream, zero);
-    const failed = { ok: false as const, error: started.error };
-    return { ...base, connect: failed, tools: [], steps: [], ...started.transcript, upstream, blockedPrograms: await context.guard.take() };
-  }
-  const { session } = started;
-  if (session.pid !== null) context.pids.push(session.pid);
-  const run: ProbeRun = { session, upstream: context.upstream, limits: context.limits, tools: [], steps: [], calls: [], now, zero };
-  let tools: unknown[] = [];
-  const transcript = await runThenClose(session, async () => {
-    tools = await listToolsStep(run, 'initial');
-    run.tools = parseTools(tools);
-    await PLANS[probe](run);
-  });
-  collectCalls(run);
-  const blockedPrograms = await context.guard.take();
-  return { ...base, connect: { ok: true }, tools, steps: run.steps, ...transcript, upstream: run.calls, blockedPrograms };
 }
 
 export async function examine(target: ExamTarget, deps: ExamineDeps, options: ExamineOptions = {}): Promise<Examination> {

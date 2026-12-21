@@ -86,8 +86,8 @@ async function callStep(run: ProbeRun, spec: CallSpec): Promise<void> {
   });
 }
 
-async function eachTool(run: ProbeRun, mode: UpstreamMode, timeoutMs?: number): Promise<void> {
-  for (const tool of run.tools) {
+async function eachTool(run: ProbeRun, mode: UpstreamMode, timeoutMs?: number, tools: readonly ToolInfo[] = run.tools): Promise<void> {
+  for (const tool of tools) {
     await callStep(run, {
       variant: 'valid',
       tool: tool.name,
@@ -119,14 +119,34 @@ async function oddDataPlan(run: ProbeRun): Promise<void> {
   }
 }
 
-/** The plan for each probe, after the initial tools/list that every session starts with. */
-export const PLANS: Readonly<Record<SessionProbe, (run: ProbeRun) => Promise<void>>> = {
+/** `items` dealt in turn over at most `most` shares, none of them empty: item `i` goes to share `i % shares`. */
+export function dealt<T>(items: readonly T[], most: number): T[][] {
+  const count = Math.max(1, Math.min(Math.floor(most), items.length));
+  return Array.from({ length: count }, (_, share) => items.filter((_item, index) => index % count === share));
+}
+
+/** What was dealt, back in its first order. */
+export function gathered<T>(shares: readonly (readonly T[])[]): T[] {
+  const longest = Math.max(0, ...shares.map((share) => share.length));
+  return Array.from({ length: longest }, (_, index) => shares.flatMap((share) => share.slice(index, index + 1))).flat();
+}
+
+/** A hung upstream for each of `tools`, one call after another on this run's server. */
+export function hangPlan(run: ProbeRun, tools: readonly ToolInfo[]): Promise<void> {
+  return eachTool(run, { kind: 'hang' }, run.limits.hangLimitMs + run.limits.hangGraceMs, tools);
+}
+
+/**
+ * The plan for each probe, after the initial tools/list that every session
+ * starts with. `upstream_hang` has none: the Examiner deals its calls over
+ * several sessions (`hangPlan`, examine.ts).
+ */
+export const PLANS: Readonly<Record<Exclude<SessionProbe, 'upstream_hang'>, (run: ProbeRun) => Promise<void>>> = {
   handshake: async () => {
     // The initial tools/list is the whole probe.
   },
   bad_args: badArgsPlan,
   upstream_error: upstreamErrorPlan,
   upstream_html: (run) => eachTool(run, { kind: 'html' }),
-  upstream_hang: (run) => eachTool(run, { kind: 'hang' }, run.limits.hangLimitMs + run.limits.hangGraceMs),
   odd_data: oddDataPlan,
 };

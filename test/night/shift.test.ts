@@ -262,6 +262,55 @@ describe('the night shift', () => {
     expect(await events(h)).not.toContain('newcomer_scored');
   });
 
+  /** A shift whose clock the script moves, on two servers with a hang ticket each. */
+  async function timedShift(script: Script, at: { ms: number }, extra: Partial<ShiftOptions>): Promise<Harness> {
+    const tickets = ['slack', 'github'].map((server) => ({ server, probe: 'upstream_hang', failure: 'every call hangs forever' }));
+    const triage = (): Promise<TriageResult> => Promise.resolve({ ...ORDER, order: { tickets, refusals: [] } });
+    return harness({ triage, ...script }, { servers: ['slack', 'github'], now: () => new Date(T0 + at.ms), ...extra });
+  }
+
+  it("budgets a ticket by how long the Examiner took on its server, and keeps that for a restart", async () => {
+    const at = { ms: 0 };
+    const examine = (server: string): Promise<Examination> => {
+      at.ms += server === 'github' ? 600_000 : 60_000;
+      return Promise.resolve(exam(server));
+    };
+    // 49 minutes are left after the examinations: slack needs 25 + 4, github 25 + 40.
+    const h = await timedShift({ examine }, at, { hours: 1 });
+    expect(await runShift(h.options)).toMatchObject({ tickets: { [HANG_ID]: 'REPAIRED', 'github-upstream_hang': 'QUEUED' } });
+    expect(await detailOf(h, 'ticket_not_started')).toMatchObject({ remainingMs: 49 * 60_000, neededMs: 65 * 60_000 });
+    expect(await loadShift(h.options.stateDir)).toMatchObject({ probesMs: { slack: 60_000, github: 600_000 } });
+    expect(h.out.join('')).toContain('a ticket on github needs 1h 05m 00s');
+  });
+
+  it('does not count a usage-limit wait as time a ticket needs', async () => {
+    const at = { ms: 0 };
+    const waiting = (ports: TicketPorts): TicketPorts => ({
+      ...ports,
+      clock: {
+        now: () => new Date(T0 + at.ms),
+        sleep: (ms) => {
+          at.ms += ms;
+          return Promise.resolve();
+        },
+      },
+    });
+    const order = ['upstream_hang', 'upstream_html'].map((probe) => ({ server: 'slack', probe, failure: 'fails' }));
+    const resetAt = new Date(T0 + 90 * 60_000).toISOString();
+    const h = await harness(
+      {
+        fake: { proveFaults: [{ outcome: 'QUOTA_PAUSED', exitCode: 1, resetAt }] },
+        triage: () => Promise.resolve({ ...ORDER, order: { tickets: order, refusals: [] } }),
+        ports: waiting,
+      },
+      { hours: 2, now: () => new Date(T0 + at.ms) },
+    );
+    await runShift(h.options);
+    // 30 minutes are left after a 90-minute wait: enough for a ticket, though not for another 90 minutes.
+    expect(at.ms).toBe(90 * 60_000);
+    expect(await events(h)).not.toContain('ticket_not_started');
+  });
+
   it('carries a ticket a fault stopped over to the next night, which resumes it first', async () => {
     const h = await harness({ fake: { failOnce: ['forge.ensurePullRequest'] } });
     expect(await runShift(h.options)).toMatchObject({ status: 'ended', tickets: { [HANG_ID]: 'RUNNING' } });

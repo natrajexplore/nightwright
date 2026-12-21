@@ -198,6 +198,11 @@ describe('verifyFeedback', () => {
     );
   });
 
+  it('says what the build or the tests said, before the probes', () => {
+    const text = verifyFeedback(CARRY, ['the build or the tests fail'], 'diff', 'the test run exited 1:\nnot ok 1 - x');
+    expect(text).toContain('the build or the tests fail.\n\nWhat failed, from the output:\nthe test run exited 1:\nnot ok 1 - x\n\nEvery probe,');
+  });
+
   it('cuts a very long diff and says so, and copes with a carry that lacks the facts', () => {
     const long = 'd'.repeat(FEEDBACK_DIFF_LIMIT + 7);
     const text = verifyFeedback({ ticket: TICKET }, ['the build or the tests fail'], long);

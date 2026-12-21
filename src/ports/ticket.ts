@@ -164,6 +164,9 @@ export type ProbeVerdicts = Record<string, ProbeResult>;
 /** A coverage run's lcov report, or why there is none. */
 export type CoverageRun = { ok: true; report: CoverageReport } | { ok: false; error: string };
 
+/** Whether a build or a test run passed; when it did not, what its output says about why. */
+export type CheckRun = { ok: true } | { ok: false; output: string };
+
 /** Facts about the worktree, checked by code. */
 export interface ChecksPort {
   /** Whether the server builds. */
@@ -178,7 +181,7 @@ export interface ChecksPort {
   /** Where `runProbes` saved the recording of `probe` in its `label` set. */
   recordingPath(ticket: TicketSpec, label: string, probe: string): string;
   /** Whether the server builds and all its tests pass. */
-  buildAndTest(worktree: string, server: string): Promise<boolean>;
+  buildAndTest(worktree: string, server: string): Promise<CheckRun>;
   /**
    * Runs every test of the server with coverage, as the fork's CI does (`nw-coverage`),
    * and gives the lcov report by repository path. The report is kept as the ticket's `label` set.

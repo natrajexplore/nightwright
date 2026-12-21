@@ -113,7 +113,7 @@ describe('createTirionWorker', () => {
       feedbackRecordingPath: lastAttempt,
     };
     await worker().repair(repair);
-    expect(runs[0]?.prompt).toContain(`from \`${lastAttempt}\`:`);
+    expect(runs[0]?.prompt).not.toContain(lastAttempt);
     expect(runs[0]?.prompt).toContain('BEGIN last attempt recording>>>\n{"probe":"upstream_hang","steps":[]}');
   });
 

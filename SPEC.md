@@ -47,6 +47,8 @@ Each is deterministic: same server, same probe, same verdict.
 
 **The fake upstream.** A preload script (`node --import`) sends the server's outbound `fetch`, `http` and `https` calls to a local fake, keeping the original host in a header. Tested in a spike with both built-in `fetch` and `node-fetch` 3: ok, HTML and hang modes all worked through a real MCP client. Any call the fake doesn't recognise fails loudly. Nothing goes to the real internet.
 
+**The hang probe runs on up to 8 servers at once.** A hung call only waits, so its calls are dealt over several server processes. Each has a fake upstream of its own and one call at a time, so every call is made, timed and counted as it would be alone. What it no longer shows is a server that only breaks after more hung calls in one process than its share: at most 4 for `github`'s 26 tools.
+
 **Recordings.** Every probe saves the exact MCP messages with timings as JSON. That's the "before" picture.
 
 **Newcomer score.** For each server, 10 fixed tasks with a known right tool and arguments ("Find the last 5 messages in #general"). The Newcomer sees only the tool list. Code scores its choice. Report it as "7 of 10, then 9 of 10", with the number of trials. It's a model measurement, so it's shown as information and never used as proof.
@@ -69,8 +71,10 @@ open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_rep
                                                               +---- gate red or REJECT (max 2 repair attempts) ---+
 ```
 
-- A repair that fails a check in `verify_repair` (build, tests, regression test, a replayed probe) also goes back to `repair`, within the same 2 attempts, with the problems, the attempt's diff and the recording of the probe that still fails. A broken rule (a file outside the Surgeon's paths, a changed proof) ends the ticket at once. Nothing is pushed until `verify_repair` passes for that exact commit.
+- A repair that fails a check in `verify_repair` (build, tests, regression test, a replayed probe) also goes back to `repair`, within the same 2 attempts, with the problems, what a failed build or test run said, the attempt's diff and the recording of the probe that still fails. A broken rule (a file outside the Surgeon's paths, a changed proof) ends the ticket at once. Nothing is pushed until `verify_repair` passes for that exact commit.
 - **New-code coverage before the push.** The last check of `verify_repair` measures new-code coverage as SonarQube's gate does: on the lines changed since the start commit, outside tests, with the fork CI's own coverage run (`nw-coverage`), (covered lines + covered conditions) / (lines + conditions). Under 80%, the attempt gets one **coverage round**: the Surgeon gets the lines no test reached and adds tests of its own to its verified repair. The round is part of the attempt, not one of the 2 (an inner loop edge, `verify_repair` to `repair`, of 2 passes). After the round, or when coverage cannot be measured, the repair is pushed and the real gate decides.
+- **The Surgeon can run the tests as code does.** `nw-test` runs every test of the server behind the preload and the fake upstream, exactly as `verify_repair` will. A plain `node --test` does not: a test that calls an HTTP server of its own on localhost passes there and fails in the check.
+- **The time a ticket needs depends on its server.** The shift starts a ticket only when the time left covers 25 minutes (`--ticket-minutes`) plus four sets of probes, the most a ticket runs, at the time the Examiner took on that server this night. If an earlier ticket on that server took longer, usage-limit waits aside, that time counts instead.
 - **After a red gate**, the next attempt starts from the last attempt's verified repair, not the proof commit: it passed every check code makes, so the Surgeon keeps it and fixes what the gate names. After a Skeptic `REJECT` or a failed check, the next attempt starts again from the proof commit.
 - The Surgeon may add test files of its own, new files under the server's `test/`, to cover its code. It may never change the proof.
 

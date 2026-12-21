@@ -151,6 +151,11 @@ describe('ticket workflow repair loop', () => {
     expect(world.remote.get('slack')).toBe(result.ok ? result.carry.repairCommit : undefined);
   });
 
+  it('tells the second attempt what the build or the tests said', async () => {
+    const { world } = await run({ buildFails: true });
+    expect(world.repairRequests[1]?.feedback).toContain('What failed, from the output:\nthe build exited 2:\nTS2322');
+  });
+
   it('after a red gate, a second attempt that fails verify_repair returns the branch and updates the pull request', async () => {
     const { world, result } = await run({ gates: [false], fixes: [true, false] });
     expect(result).toMatchObject({ ok: true, status: 'REPAIR_FAILED', attempts: 2 });

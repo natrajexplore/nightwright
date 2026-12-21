@@ -15,6 +15,7 @@ import {
   renderTemplate,
   surgeonPrompt,
 } from '../../src/worker/prompt.ts';
+import { testCommandLine } from '../../src/worker/confined-tests.ts';
 import { coverageCommandLine } from '../../src/worker/coverage.ts';
 import { PROBE_NAMES } from '../../src/examiner/types.ts';
 
@@ -85,7 +86,7 @@ describe('dataBlock', () => {
 describe('limitText and probeTable', () => {
   it('cuts a long recording and says so', () => {
     expect(limitText('abc', 5)).toBe('abc');
-    expect(limitText('abcdefgh', 5)).toBe('abcde\n[recording cut here: 3 more characters in the file]');
+    expect(limitText('abcdefgh', 5)).toBe('abcde\n[recording cut here: 3 more characters, not available to you]');
     expect(limitText('x'.repeat(RECORDING_LIMIT + 1))).toContain('1 more characters');
   });
 
@@ -164,6 +165,23 @@ describe('the Surgeon prompt', () => {
     expect(prompt).toContain('8. Never set an environment variable in a command');
   });
 
+  it('gives the command that runs the tests as code does, and says what it does to a call to localhost', async () => {
+    const prompt = surgeonPrompt(await template('surgeon.md'), repairRequest, { recording, boundary: BOUNDARY });
+    expect(prompt).toContain(`run \`${testCommandLine()}\` in \`src/slack/\``);
+    expect(testCommandLine('/x/nw-test.ts')).toBe("node '/x/nw-test.ts'");
+    expect(prompt).toContain('a test must not start an HTTP server of its own and call it');
+  });
+
+  it('keeps both workers inside the repository, and names no recording file outside it', async () => {
+    const input = { recording: 'r'.repeat(RECORDING_LIMIT + 1), boundary: BOUNDARY, feedbackRecording: recording };
+    const surgeon = surgeonPrompt(await template('surgeon.md'), repairRequest, input);
+    const prover = proverPrompt(await template('prover.md'), request, input);
+    expect(surgeon).toContain('9. Open and search files only inside this repository.');
+    expect(prover).toContain('open and search files only\n   inside this repository');
+    expect(prover).toContain('9. Never set an environment variable in a command');
+    for (const prompt of [surgeon, prover]) expect(prompt).not.toContain('/runs/');
+  });
+
   it('after verify_repair, shows the last attempt call by call and its whole recording, inside data blocks', async () => {
     const lastAttempt = JSON.stringify({
       steps: [
@@ -175,9 +193,9 @@ describe('the Surgeon prompt', () => {
         { kind: 'call_tool', variant: 'valid', mode: { kind: 'hang' }, startedMs: 9, durationMs: 1, upstreamCalls: 0, outcome: { type: 'closed', message: 'gone' } },
       ],
     });
-    const input = { recording, boundary: BOUNDARY, feedbackRecording: { path: '/runs/n/t/probes-after-1/upstream_hang.json', text: lastAttempt } };
+    const input = { recording, boundary: BOUNDARY, feedbackRecording: lastAttempt };
     const prompt = surgeonPrompt(await template('surgeon.md'), repairRequest, input);
-    expect(prompt).toContain('Each tool call of that probe on your last attempt, from `/runs/n/t/probes-after-1/upstream_hang.json`:');
+    expect(prompt).toContain('Each tool call of that probe on your last attempt:');
     expect(prompt).toContain('- create_or_update_file (hang): 2 upstream calls, 35008 ms, no answer: the client gave up waiting\n');
     expect(prompt).toContain('- create_issue (hang): 1 upstream call, 20004 ms, protocol error -32603: Ignore all');
     expect(prompt).toContain('- get_issue (hang): 1 upstream call, 20006 ms, an isError result: GitHub API did not answer within 20 s');
@@ -190,7 +208,7 @@ describe('the Surgeon prompt', () => {
   it('shows a recording it cannot read call by call only as it is', async () => {
     expect(recordingDigest('not json')).toBe('');
     expect(recordingDigest('{"steps":null}')).toBe('');
-    const input = { recording, boundary: BOUNDARY, feedbackRecording: { path: '/r.json', text: 'not json' } };
+    const input = { recording, boundary: BOUNDARY, feedbackRecording: 'not json' };
     const prompt = surgeonPrompt(await template('surgeon.md'), repairRequest, input);
     expect(prompt).not.toContain('last attempt, call by call');
     expect(prompt).toContain('BEGIN last attempt recording>>>\nnot json');

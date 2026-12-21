@@ -27,6 +27,8 @@ export interface ShiftRecord {
   order?: string[];
   /** Each examined server's tool list exactly as it sent it, for the Newcomer's score before repair. */
   toolsBefore?: Record<string, unknown[]>;
+  /** How long the Examiner took on each server, in milliseconds: one set of probes, for the ticket budget. */
+  probesMs?: Record<string, number>;
   closed?: boolean;
 }
 

@@ -219,15 +219,23 @@ export function probeProblems(carry: Carry, after: ProbeVerdicts): string[] {
   return problems;
 }
 
+interface RepairCheck {
+  problems: string[];
+  probes: ProbeVerdicts;
+  /** What the build or the tests said, when they failed. */
+  output?: string;
+}
+
 /** Proof checks 2 to 4, by running the repaired server: what failed, if anything, and every probe's verdict. */
-async function repairProblems(carry: Carry, ports: TicketPorts): Promise<{ problems: string[]; probes: ProbeVerdicts }> {
+async function repairProblems(carry: Carry, ports: TicketPorts): Promise<RepairCheck> {
   const worktree = need(carry, 'worktree');
   const { ticket } = carry;
   const problems: string[] = [];
-  if (!(await ports.checks.buildAndTest(worktree, ticket.server))) problems.push('the build or the tests fail');
+  const tested = await ports.checks.buildAndTest(worktree, ticket.server);
+  if (!tested.ok) problems.push('the build or the tests fail');
   if (!(await ports.checks.runTests(worktree, ticket.server, need(carry, 'proofFiles')))) problems.push('the regression test still fails');
   const probes = await ports.checks.runProbes(worktree, ticket, labelOf(carry));
-  return { problems: [...problems, ...probeProblems(carry, probes)], probes };
+  return { problems: [...problems, ...probeProblems(carry, probes)], probes, ...(tested.ok ? {} : { output: tested.output }) };
 }
 
 /** The repair's new-code coverage, measured on the lines changed since the start commit, as the gate measures it. */
@@ -262,8 +270,9 @@ async function checkCoverage(checked: Carry, ports: TicketPorts): Promise<Carry>
  *
  * Breaking a rule (a file outside its paths, a changed proof) ends the ticket.
  * A repair that fails a check asks for another attempt, like a red gate or a
- * REJECT: `retry`, with the problems, every probe's verdict, the attempt's
- * diff and the recording of the probe that still fails as `feedback`.
+ * REJECT: `retry`, with the problems, what a failed build or test run said,
+ * every probe's verdict, the attempt's diff and the recording of the probe
+ * that still fails as `feedback`.
  * A repair that passes them all has its new-code coverage measured last
  * (`checkCoverage`).
  */
@@ -280,7 +289,7 @@ export async function verifyRepair(carry: Carry, ports: TicketPorts): Promise<Ca
   const files = await ports.git.changedFiles(worktree, need(carry, 'proofCommit'), repairCommit);
   const ruleBroken = repairFilesProblem(ticket.server, files, need(carry, 'proofFiles')) ?? (await proofProblem(carry, ports));
   if (ruleBroken !== undefined) return { ...base, repairCommit, outcome: 'REPAIR_FAILED', reason: ruleBroken };
-  const { problems, probes } = await repairProblems(carry, ports);
+  const { problems, probes, output } = await repairProblems(carry, ports);
   const checked: Carry = { ...base, repairCommit, probesAfter: probes };
   if (problems.length === 0) return checkCoverage(checked, ports);
   const diff = await ports.git.diff(worktree, need(carry, 'proofCommit'), repairCommit);
@@ -290,7 +299,7 @@ export async function verifyRepair(carry: Carry, ports: TicketPorts): Promise<Ca
     outcome: 'REPAIR_FAILED',
     reason: problems.join('; '),
     retry: true,
-    feedback: verifyFeedback(checked, problems, diff),
+    feedback: verifyFeedback(checked, problems, diff, output),
     ...(failing === undefined ? {} : { feedbackRecording: ports.checks.recordingPath(ticket, labelOf(carry), failing) }),
   };
 }

@@ -190,11 +190,17 @@ describe('createTargetChecks', () => {
   });
 
   it('builds, then runs every test of the server, but not those of its packages', async () => {
-    expect(await checks().buildAndTest(worktree, 'slack')).toBe(true);
+    expect(await checks().buildAndTest(worktree, 'slack')).toEqual({ ok: true });
     expect(requests.map((request) => request.args.at(-1))).toEqual(['build', 'test/hang.test.mjs']);
     expect(requests[1]?.args).toContain('test/deep/b.test.mjs');
+  });
+
+  it('gives what a failed build or test run said, redacted, and runs no test after a failed build', async () => {
     exits = [1];
-    expect(await checks().buildAndTest(worktree, 'slack')).toBe(false);
+    expect(await checks().buildAndTest(worktree, 'slack')).toEqual({ ok: false, output: 'the build exited 1:\nran [REDACTED]' });
+    expect(requests).toHaveLength(1);
+    exits = [0, null];
+    expect(await checks().buildAndTest(worktree, 'slack')).toEqual({ ok: false, output: 'the test run timed out:\nran [REDACTED]' });
   });
 
   it('replays every probe on the built server in the worktree and saves the recordings by label', async () => {

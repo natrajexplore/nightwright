@@ -54,7 +54,7 @@ export function createTirionWorker(options: TirionWorkerOptions): CodingWorkerPo
   const repairInput = async (request: RepairRequest): Promise<PromptInput> => {
     const path = request.feedbackRecordingPath;
     if (path === undefined) return input(request);
-    return { ...(await input(request)), feedbackRecording: { path, text: await readFile(path, 'utf8') } };
+    return { ...(await input(request)), feedbackRecording: await readFile(path, 'utf8') };
   };
 
   const run = async (request: WorkerRequest, role: string, prompt: string): Promise<WorkerRun> => {

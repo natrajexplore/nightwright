@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import type { Outcome, Recording, Step } from '../examiner/types.ts';
 import type { ProbeVerdicts, RepairRequest, WorkerRequest } from '../ports/ticket.ts';
 import { serverDir } from '../ticket/paths.ts';
+import { testCommandLine } from './confined-tests.ts';
 import { coverageCommandLine } from './coverage.ts';
 
 /** What a healthy server does, per probe (SPEC section 3). */
@@ -54,9 +55,10 @@ export function dataBlock(boundary: string, label: string, text: string): string
   return `<<<${boundary} BEGIN ${label}>>>\n${text}\n<<<${boundary} END ${label}>>>`;
 }
 
+/** The note names no file: a recording is outside the worktree, and a worker that opens one ends its run. */
 export function limitText(text: string, limit = RECORDING_LIMIT): string {
   if (text.length <= limit) return text;
-  return `${text.slice(0, limit)}\n[recording cut here: ${String(text.length - limit)} more characters in the file]`;
+  return `${text.slice(0, limit)}\n[recording cut here: ${String(text.length - limit)} more characters, not available to you]`;
 }
 
 function codeList(items: readonly string[]): string {
@@ -74,8 +76,8 @@ export interface PromptInput {
   /** The text of the recording file. */
   recording: string;
   boundary: string;
-  /** The recording of the probe that still failed on the last attempt, when verify_repair turned it down. */
-  feedbackRecording?: { path: string; text: string };
+  /** The text of the recording of the probe that still failed on the last attempt, when verify_repair turned it down. */
+  feedbackRecording?: string;
 }
 
 function outcomeLine(outcome: Outcome): string {
@@ -127,8 +129,8 @@ function passIntro(request: RepairRequest): string {
   }
   return [
     'The worktree is back at the proof commit: your last attempt is gone, and this attempt starts from the original server.',
-    'Your last attempt was turned down for the reason below. When code turned it down (the build, the tests or a replayed probe failed),',
-    "the probe's recording of that attempt follows: fix every call in it that is still not healthy.",
+    'Your last attempt was turned down for the reason below. When the build or the tests failed, what they said is there.',
+    "When a replayed probe failed, the probe's recording of that attempt follows: fix every call in it that is still not healthy.",
   ].join(' ');
 }
 
@@ -137,10 +139,9 @@ function feedbackValue(request: RepairRequest, input: PromptInput): string {
   const parts = [passIntro(request), dataBlock(input.boundary, 'feedback', request.feedback)];
   const recording = input.feedbackRecording;
   if (recording !== undefined) {
-    const digest = recordingDigest(recording.text);
-    parts.push(`Each tool call of that probe on your last attempt, from \`${recording.path}\`:`);
-    if (digest !== '') parts.push(dataBlock(input.boundary, 'last attempt, call by call', digest));
-    parts.push('The whole recording:', dataBlock(input.boundary, 'last attempt recording', limitText(recording.text)));
+    const digest = recordingDigest(recording);
+    if (digest !== '') parts.push('Each tool call of that probe on your last attempt:', dataBlock(input.boundary, 'last attempt, call by call', digest));
+    parts.push('The recording:', dataBlock(input.boundary, 'last attempt recording', limitText(recording)));
   }
   return parts.join('\n\n');
 }
@@ -161,7 +162,6 @@ function commonValues(request: WorkerRequest, input: PromptInput): Record<string
     test_command: `\`${TEST_COMMAND}\``,
     proof_check: `\`${PROOF_CHECK}\``,
     boundary: `\`${boundary}\``,
-    recording_path: `\`${request.symptom.recordingPath}\``,
     recording: dataBlock(boundary, 'recording', limitText(input.recording)),
   };
 }
@@ -177,6 +177,7 @@ export function surgeonPrompt(template: string, request: RepairRequest, input: P
   return renderTemplate(template, {
     ...commonValues(request, input),
     attempt: String(request.attempt),
+    check_command: `\`${testCommandLine()}\``,
     coverage_command: `\`${coverageCommandLine()}\``,
     proof_files: codeList(request.proofFiles),
     baseline_probes: codeList(baseline),

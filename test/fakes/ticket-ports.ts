@@ -349,7 +349,7 @@ export class FakeWorld implements TicketPorts {
     recordingPath: (ticket, label, probe) => `/runs/${ticket.id}/probes-${label}/${probe}.json`,
     buildAndTest: async () => {
       this.record('checks.buildAndTest');
-      return Promise.resolve(this.script.buildFails !== true);
+      return Promise.resolve(this.script.buildFails === true ? { ok: false as const, output: 'the build exited 2:\nTS2322' } : { ok: true as const });
     },
     coverage: async (_worktree, _ticket, label) => {
       this.record('checks.coverage');

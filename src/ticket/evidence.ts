@@ -143,13 +143,14 @@ export function renderEvidence(carry: Carry): string {
 export const FEEDBACK_DIFF_LIMIT = 20_000;
 
 /** What the Surgeon reads on its next attempt after verify_repair turned this one down. */
-export function verifyFeedback(carry: Carry, problems: readonly string[], diff: string): string {
+export function verifyFeedback(carry: Carry, problems: readonly string[], diff: string, output?: string): string {
   const probes = Object.entries(carry.probesAfter ?? {})
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, result]) => `- ${name}: ${result.status}: ${result.summary}`);
   const shown = diff.length <= FEEDBACK_DIFF_LIMIT ? diff : `${diff.slice(0, FEEDBACK_DIFF_LIMIT)}\n[diff cut here: ${String(diff.length - FEEDBACK_DIFF_LIMIT)} more characters]`;
   return [
     `Code checked repair attempt ${String(carry.attempt ?? '?')} (commit ${carry.repairCommit ?? '?'}) and turned it down: ${problems.join('; ')}.`,
+    ...(output === undefined ? [] : ['', 'What failed, from the output:', output]),
     '',
     'Every probe, replayed on that repaired server:',
     ...probes,

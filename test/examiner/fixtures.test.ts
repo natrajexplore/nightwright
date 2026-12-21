@@ -27,7 +27,8 @@ async function verdictsOf(name: string) {
   if (!found.ok) throw new Error(found.error);
   const target = { ...found.target, env: { ...found.target.env, FIXTURE_UPSTREAM_TIMEOUT_MS: '500' } };
   const exam = await examine(target, realDeps(), { limits: LIMITS });
-  expect(exam.pids).toHaveLength(6);
+  // One server per probe, and two more for the hang probe: its three tools each get their own.
+  expect(exam.pids).toHaveLength(8);
   for (const pid of exam.pids) expect(isAlive(pid), `server process ${String(pid)} still running`).toBe(false);
   return exam.verdicts;
 }

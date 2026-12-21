@@ -7,8 +7,9 @@
  * 3. Examine each patient, and let Triage turn the symptoms into a ranked work
  *    order (once per night: a restart reuses the saved order).
  * 4. Take tickets in order until the hours are up. A ticket starts only when
- *    the time left covers what a ticket needs: the configured budget, or the
- *    longest ticket of this run if that took longer. A refused ticket needs none.
+ *    the time left covers what a ticket on its server needs (budget.ts), or the
+ *    longest ticket of this run on that server if that took longer, usage-limit
+ *    waits aside. A refused ticket needs none.
  * 5. Score the Newcomer before and after on each server that got a repair, if
  *    the time left covers it; otherwise say why not.
  *
@@ -30,6 +31,7 @@ import type { ProcessIdentity, ProcessTable } from '../ports/process.ts';
 import type { ClockPort, TicketLedgerPort, TicketPorts, TicketSpec } from '../ports/ticket.ts';
 import { isFinalStatus, type TicketStatus } from '../ticket/status.ts';
 import type { TicketRunResult } from '../ticket/workflow.ts';
+import { PauseMeter, ticketBudgetMs } from './budget.ts';
 import { ActivityBoard, boardMove, startHeartbeat, stepWait, type Heartbeat, type HeartbeatOptions } from './heartbeat.ts';
 import { NIGHT_ACTOR, logStopped, openNight, selfDetail, type NightSession } from './night.ts';
 import { quotaPatientNewcomer, waitOutUsageLimits, type PauseHooks } from './quota.ts';
@@ -79,7 +81,7 @@ export interface ShiftOptions {
   servers: readonly string[];
   /** The length of a new shift. A resumed shift keeps its own end. */
   hours: number;
-  /** What one ticket is expected to need, at least. */
+  /** What one ticket is expected to need besides its probes, whose time the Examiner measures per server. */
   ticketMs: number;
   newcomerTrials: number;
   world: (nightDir: string) => ShiftWorld;
@@ -111,8 +113,9 @@ interface Shift {
   logPath: string;
   /** Tickets this run has taken, each at most once. */
   taken: Set<string>;
-  /** The longest ticket this run took, start to end. */
-  longestMs: number;
+  /** The longest ticket this run took on each server, usage-limit waits aside. */
+  longestMs: Map<string, number>;
+  pauses: PauseMeter;
 }
 
 function message(error: unknown): string {
@@ -168,24 +171,38 @@ function resultLine(ticket: TicketSpec, result: TicketRunResult | undefined, sta
   return `  ${ticket.id}: ${result.status}. ${result.reason}\n`;
 }
 
+function neededFor(shift: Shift, ticket: TicketSpec): number {
+  if (ticket.refusal !== undefined) return 0;
+  const budget = ticketBudgetMs(shift.options.ticketMs, shift.record.probesMs?.[ticket.server]);
+  return Math.max(budget, shift.longestMs.get(ticket.server) ?? 0);
+}
+
+/** Runs `ticket`, and keeps how long it took if it is the server's longest. */
+async function runTimed(shift: Shift, ticket: TicketSpec): Promise<TicketRunResult | undefined> {
+  const started = shift.options.now().getTime();
+  const pausedBefore = shift.pauses.totalMs();
+  const result = await endedOnStop(shift.session.run(ticket), shift.options.signal);
+  const tookMs = shift.options.now().getTime() - started - (shift.pauses.totalMs() - pausedBefore);
+  if (result?.ok === true && ticket.refusal === undefined) shift.longestMs.set(ticket.server, Math.max(shift.longestMs.get(ticket.server) ?? 0, tookMs));
+  return result;
+}
+
 /** Runs one ticket, unless it is final or the time left cannot cover it. */
 async function takeTicket(shift: Shift, ticket: TicketSpec): Promise<void> {
   throwIfStopped(shift.options.signal);
   if (shift.taken.has(ticket.id)) return;
   shift.taken.add(ticket.id);
   if (isFinalStatus(await shift.session.status(ticket.id))) return;
-  const neededMs = ticket.refusal === undefined ? Math.max(shift.options.ticketMs, shift.longestMs) : 0;
+  const neededMs = neededFor(shift, ticket);
   const leftMs = remainingMs(shift);
   if (leftMs < neededMs) {
     await append(shift, ticket.id, SHIFT_EVENTS.notStarted, { reason: 'not enough time left to finish it', remainingMs: Math.max(0, leftMs), neededMs });
-    shift.options.out(`  ${ticket.id}: not started, ${formatDuration(Math.max(0, leftMs))} left and a ticket needs ${formatDuration(neededMs)}\n`);
+    shift.options.out(`  ${ticket.id}: not started, ${formatDuration(Math.max(0, leftMs))} left and a ticket on ${ticket.server} needs ${formatDuration(neededMs)}\n`);
     return;
   }
   shift.options.out(`Ticket ${ticket.id} (${ticket.server}: ${ticket.failure})\n`);
   shift.board.set(`ticket ${ticket.id}`, 'its first step');
-  const started = shift.options.now().getTime();
-  const result = await endedOnStop(shift.session.run(ticket), shift.options.signal);
-  if (result?.ok === true && ticket.refusal === undefined) shift.longestMs = Math.max(shift.longestMs, shift.options.now().getTime() - started);
+  const result = await runTimed(shift, ticket);
   shift.options.out(resultLine(ticket, result, await shift.session.status(ticket.id)));
   shift.board.set('between tickets', 'nothing');
 }
@@ -232,12 +249,12 @@ async function askTriage(shift: Shift, symptoms: readonly Symptom[]): Promise<Tr
   }
 }
 
-async function saveOrder(shift: Shift, result: TriageResult, toolsBefore: Record<string, unknown[]>): Promise<void> {
+async function saveOrder(shift: Shift, result: TriageResult, seen: Pick<ShiftRecord, 'toolsBefore' | 'probesMs'>): Promise<void> {
   const tickets = ticketsOf(result.order);
   await addSpecs(shift.options.stateDir, tickets);
   await shift.session.add(tickets, true);
   await shift.world.saveEvidence('triage.json', { valid: result.valid, order: result.order, answers: result.answers, problems: result.problems });
-  shift.record = { ...shift.record, order: tickets.map((ticket) => ticket.id), toolsBefore };
+  shift.record = { ...shift.record, order: tickets.map((ticket) => ticket.id), ...seen };
   await saveShift(shift.options.stateDir, shift.record);
   const ids = (list: readonly { server: string; probe: string }[]): string[] => list.map((item) => `${item.server}/${item.probe}`);
   const refusalReasons = Object.fromEntries(result.order.refusals.map((refusal) => [`${refusal.server}/${refusal.probe}`, refusal.reason]));
@@ -250,15 +267,18 @@ async function ensureWorkOrder(shift: Shift): Promise<void> {
   if (shift.record.order !== undefined || remainingMs(shift) <= 0) return;
   const symptoms: Symptom[] = [];
   const toolsBefore: Record<string, unknown[]> = {};
+  const probesMs: Record<string, number> = {};
   for (const server of shift.options.servers) {
+    const started = shift.options.now().getTime();
     const exam = await examineOne(shift, server);
     if (exam === undefined) continue;
+    probesMs[server] = shift.options.now().getTime() - started;
     symptoms.push(...symptomsOf(server, exam.verdicts));
     const tools = handshakeTools(exam);
     if (tools !== undefined) toolsBefore[server] = tools;
   }
   const result = await askTriage(shift, symptoms);
-  if (result !== undefined) await saveOrder(shift, result, toolsBefore);
+  if (result !== undefined) await saveOrder(shift, result, { toolsBefore, probesMs });
 }
 
 async function takeOrder(shift: Shift): Promise<void> {
@@ -398,6 +418,7 @@ export async function runShift(options: ShiftOptions): Promise<ShiftResult> {
   const nightDir = join(options.runsDir, record.night);
   const world = options.world(nightDir);
   const board = new ActivityBoard(options.now);
+  const pauses = new PauseMeter(options.now);
   const logPath = join(nightDir, 'events.jsonl');
   const opened = await openNight(
     {
@@ -417,12 +438,13 @@ export async function runShift(options: ShiftOptions): Promise<ShiftResult> {
       },
       onMove: (_ticketId, from, to, note) => {
         boardMove(board, from, to, note);
+        pauses.move(to);
       },
     },
     async (session) => {
       // Only the lock holder may trust the shift record: read it again now that the lock is held.
       if (!sameShift(await loadShift(options.stateDir), record, resumed)) throw new Error('another night changed the shift record while this one started; start again');
-      const shift: Shift = { options, session, world, board, record, logPath, taken: new Set(), longestMs: 0 };
+      const shift: Shift = { options, session, world, board, record, logPath, taken: new Set(), longestMs: new Map(), pauses };
       return runShiftBody(shift, resumed);
     },
   );
