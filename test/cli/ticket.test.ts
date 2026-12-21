@@ -20,6 +20,7 @@ import {
 } from '../../src/cli/ticket.ts';
 import type { NightOptions } from '../../src/night/night.ts';
 import { acquireRunLock } from '../../src/night/run-lock.ts';
+import { StopRequested } from '../../src/night/stop.ts';
 import type { TicketSpec } from '../../src/ports/ticket.ts';
 import { FakeWorld, type FakeScript } from '../fakes/ticket-ports.ts';
 
@@ -38,6 +39,7 @@ function io(env: Record<string, string | undefined> = { NW_TARGET_DIR: '/fork' }
     env,
     now: () => new Date('2026-12-18T01:00:00.000Z'),
     cwd: root,
+    signal: new AbortController().signal,
     root,
   };
 }
@@ -123,6 +125,14 @@ describe('runTicketCli', () => {
     const code = await runTicketCli(ARGS, io(), fakes({ fixes: [false] }).overrides);
     expect(code).toBe(EXIT_NOT_VERIFIED);
     expect(out.join('')).toContain('REPAIR_FAILED');
+  });
+
+  it('stops cleanly when the signal fires, and says how to resume', async () => {
+    const stopped = { ...io(), signal: AbortSignal.abort(new StopRequested('SIGINT')) };
+    expect(await runTicketCli(ARGS, stopped, fakes().overrides)).toBe(EXIT_NOT_VERIFIED);
+    expect(out.join('')).toContain('Stopped cleanly on SIGINT. Run it again with --night n1 to resume ticket slack-upstream_hang.');
+    expect(await readFile(join(root, 'runs', 'n1', 'events.jsonl'), 'utf8')).toContain('"event":"run_stopped"');
+    await expect(readFile(join(root, 'state', 'n1', 'run.lock'))).rejects.toThrow(/ENOENT/);
   });
 
   it('says so, and runs nothing, for a ticket that already has its final status', async () => {

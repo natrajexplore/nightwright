@@ -33,6 +33,8 @@ export interface RealWorldOptions {
   redactor: Redactor;
   hostEnv: Readonly<Record<string, string | undefined>>;
   clock: ClockPort;
+  /** Ends every program, server and worker in flight when it fires. */
+  signal?: AbortSignal;
   /** Overrides, as tests do. */
   command?: CommandPort;
   examineDeps?: () => ExamineDeps;
@@ -59,7 +61,8 @@ export async function recordedTools(path: string): Promise<unknown[] | undefined
 
 export function realWorld(options: RealWorldOptions): ShiftWorld {
   const { config, nightDir, redactor, hostEnv } = options;
-  const command = options.command ?? createLocalCommandPort();
+  const { signal } = options;
+  const command = options.command ?? createLocalCommandPort(signal);
   const providers = (id: string) => modelProviders([id], { command, env: toolEnv(hostEnv), cwd: modelCwd() });
   const newcomer: NewcomerPort = {
     choose: (request) => {
@@ -71,7 +74,7 @@ export function realWorld(options: RealWorldOptions): ShiftWorld {
     examine: async (server) => {
       const target = patientTarget(server, config.targetDir);
       if (target === undefined) throw new Error(`no examination target for server ${server}`);
-      const exam = await examine(target, (options.examineDeps ?? realDeps)());
+      const exam = await examine(target, (options.examineDeps ?? (() => realDeps(signal)))());
       await saveExamination(join(nightDir, 'examine', server), exam);
       return exam;
     },
@@ -81,7 +84,7 @@ export function realWorld(options: RealWorldOptions): ShiftWorld {
     },
     newcomer,
     newcomerTasks: (server) => loadTaskFile(server),
-    ports: (ledger) => realPorts({ config, nightDir, redactor, hostEnv, clock: options.clock, command }, ledger),
+    ports: (ledger) => realPorts({ config, nightDir, redactor, hostEnv, clock: options.clock, command, ...(signal === undefined ? {} : { signal }) }, ledger),
     toolsAfter: (ticket: TicketSpec, attempt: number) => recordedTools(join(probesDir(nightDir, ticket.id, afterLabel(attempt)), 'handshake.json')),
     saveEvidence: (name, value) => writeFileAtomic(join(nightDir, name), `${redactor.text(JSON.stringify(value, null, 2))}\n`),
   };

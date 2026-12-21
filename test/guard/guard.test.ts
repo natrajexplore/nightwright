@@ -3,11 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  EXIT_DEADLINE,
   EXIT_PARENT_GONE,
   EXIT_SPAWN_FAILED,
   EXIT_USAGE,
   exitCodeOf,
   parentWatcher,
+  parseGuardArgs,
   runGuard,
   systemGuardDeps,
   type GuardDeps,
@@ -88,6 +90,44 @@ describe('nw-guard', () => {
     h.child.emit('exit', null, 'SIGTERM');
     expect(await done).toBe(143);
   });
+
+  it('kills the group of a child that ignores a passed-on signal, before the sandbox would kill the guard', async () => {
+    const h = harness();
+    const done = runGuard(['tirion'], { ...h.deps, signalGraceMs: 20 });
+    h.signals.get('SIGTERM')?.();
+    expect(await done).toBe(143);
+    expect(h.kills).toEqual([[4242, 'SIGTERM'], [4242, 'SIGKILL']]);
+    expect(h.warnings.join('')).toContain('tirion did not end on SIGTERM');
+  });
+
+  it('kills the group at the deadline, whatever the child is doing', async () => {
+    const h = harness();
+    expect(await runGuard(['--deadline-ms', '20', 'tirion'], h.deps)).toBe(EXIT_DEADLINE);
+    expect(h.kills).toEqual([[4242, 'SIGKILL']]);
+    expect(h.warnings.join('')).toContain('tirion was still running after 20 ms');
+  });
+
+  it('forgets the deadline once the child exits', async () => {
+    const h = harness();
+    const done = runGuard(['--deadline-ms', '30', 'tirion'], h.deps);
+    h.child.emit('exit', 0, null);
+    expect(await done).toBe(0);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(h.kills).toHaveLength(1);
+    expect(h.warnings).toEqual([]);
+  });
+
+  it('reads its own deadline and leaves the command its arguments', () => {
+    expect(parseGuardArgs(['--deadline-ms', '1500', 'tirion', '--timeout', '1'])).toEqual({ command: 'tirion', args: ['--timeout', '1'], deadlineMs: 1500 });
+    expect(parseGuardArgs(['tirion', '--deadline-ms', '5'])).toEqual({ command: 'tirion', args: ['--deadline-ms', '5'] });
+  });
+
+  it.each([[['--deadline-ms']], [['--deadline-ms', '5']], [['--deadline-ms', 'soon', 'tirion']], [['--deadline-ms', '0', 'tirion']], [['--deadline-ms', '9999999999', 'tirion']]])(
+    'refuses %j',
+    async (argv) => {
+      expect(await runGuard(argv, harness().deps)).toBe(EXIT_USAGE);
+    },
+  );
 
   it('says so when the child cannot start', async () => {
     const h = harness(null);

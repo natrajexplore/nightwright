@@ -8,7 +8,8 @@
  * request, and waits for SonarQube's gate on that exact commit (a red gate goes
  * back to the Surgeon); it stops at a green gate, before the Skeptic. It first
  * refuses a fork the signed-in GitHub user does not own. Running it again with
- * the same `--night` resumes an unfinished run from its last checkpoint.
+ * the same `--night` resumes an unfinished run from its last checkpoint. On
+ * SIGINT or SIGTERM it stops cleanly, as `npm run night` does.
  */
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -18,6 +19,7 @@ import { createRedactor, secretsFromEnv } from '../evidence/redact.ts';
 import { PROBE_NAMES } from '../examiner/types.ts';
 import { runNight, type NightOptions } from '../night/night.ts';
 import { realForge, realPorts } from '../night/real-ports.ts';
+import { stoppableClock } from '../night/stop.ts';
 import type { GitHubForge } from '../adapters/github-gh.ts';
 import type { Redactor } from '../evidence/redact.ts';
 import type { ProbeVerdicts, TicketSpec } from '../ports/ticket.ts';
@@ -30,6 +32,8 @@ export interface TicketCliIo {
   env: Record<string, string | undefined>;
   now: () => Date;
   cwd: string;
+  /** Fires on SIGINT or SIGTERM. */
+  signal: AbortSignal;
   /** The Nightwright checkout that holds state/, runs/ and prompts/. Default: this one. */
   root?: string;
 }
@@ -184,7 +188,8 @@ export async function runTicketCli(
     stateDir: join(config.stateDir, night),
     logPath: join(nightDir, 'events.jsonl'),
     workOrder: [args.ticket],
-    ports: (ledger) => realPorts({ config, nightDir, redactor, hostEnv: io.env }, ledger),
+    ports: (ledger) => realPorts({ config, nightDir, redactor, hostEnv: io.env, clock: stoppableClock(io.signal, io.now), signal: io.signal }, ledger),
+    signal: io.signal,
     processes: table,
     self: await selfIdentity(table),
     now: io.now,
@@ -200,6 +205,10 @@ export async function runTicketCli(
   if (result.status === 'locked') {
     io.err(`Another run holds the lock: PID ${String(result.holder.pid)}\n`);
     return EXIT_USAGE;
+  }
+  if (result.status === 'stopped') {
+    io.out(`Stopped cleanly on ${result.by}. Run it again with --night ${night} to resume ticket ${args.ticket.id}.\nEvidence: ${nightDir}\n`);
+    return EXIT_NOT_VERIFIED;
   }
   if (outcome === undefined) {
     io.out(`Ticket ${args.ticket.id} already has a final status: ${result.tickets[args.ticket.id] ?? 'unknown'}\n`);

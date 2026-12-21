@@ -24,6 +24,6 @@ describe('bin/nw-guard.ts', () => {
     process.argv = [process.execPath, 'nw-guard.ts'];
     await import('../../src/bin/nw-guard.ts');
     expect(exit).toHaveBeenCalledWith(EXIT_USAGE);
-    expect(written.join('')).toContain('Usage: nw-guard <command>');
+    expect(written.join('')).toContain('Usage: nw-guard [--deadline-ms <n>] <command>');
   });
 });

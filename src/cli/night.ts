@@ -3,7 +3,7 @@
  *
  * Starts a shift, or resumes the unfinished one (SPEC section 10). It first
  * runs the preflight and refuses to start when any check fails. It never reads
- * input. On SIGTERM it stops cleanly, and running it again resumes the shift.
+ * input. On SIGINT or SIGTERM it stops cleanly, and running it again resumes the shift.
  */
 import { mkdir, access, stat, statfs } from 'node:fs/promises';
 import { constants } from 'node:fs';
@@ -29,7 +29,7 @@ export interface NightCliIo {
   err: (text: string) => void;
   env: Record<string, string | undefined>;
   now: () => Date;
-  /** Fires on SIGTERM. */
+  /** Fires on SIGINT or SIGTERM. */
   signal: AbortSignal;
   /** The Nightwright checkout that holds state/, runs/ and prompts/. Default: this one. */
   root?: string;
@@ -160,7 +160,7 @@ export async function runNightCli(argv: readonly string[], io: NightCliIo, deps:
     hours: args.hours,
     ticketMs: args.ticketMinutes * 60_000,
     newcomerTrials: args.newcomerTrials,
-    world: (nightDir) => (deps.world ?? ((c, d, r, k) => realWorld({ config: c, nightDir: d, redactor: r, hostEnv: io.env, clock: k })))(config, nightDir, redactor, clock),
+    world: (nightDir) => (deps.world ?? ((c, d, r, k) => realWorld({ config: c, nightDir: d, redactor: r, hostEnv: io.env, clock: k, signal: io.signal })))(config, nightDir, redactor, clock),
     processes: table,
     self: await selfIdentity(table),
     now: io.now,

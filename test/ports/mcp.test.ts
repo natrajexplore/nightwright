@@ -37,7 +37,7 @@ function launchOf(fixture: ExamTarget, args: readonly string[] = fixture.args): 
 }
 
 async function startSession(name: string): Promise<McpSession> {
-  const result = await createStdioLauncher().start(launchOf(target(name)), () => 0);
+  const result = await createStdioLauncher(new AbortController().signal).start(launchOf(target(name)), () => 0);
   if (!result.ok) throw new Error(`fixture did not start: ${result.error}`);
   return result.session;
 }

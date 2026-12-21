@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { StopRequested, isStopRequested, stoppableClock, untilStopped } from '../../src/night/stop.ts';
+import { StopRequested, endedOnStop, isStopRequested, stoppableCalls, stoppableClock, throwIfStopped, untilStopped } from '../../src/night/stop.ts';
 
 describe('untilStopped', () => {
   it('resolves and rejects as the work does', async () => {
@@ -39,6 +39,80 @@ describe('untilStopped', () => {
     await expect(waiting).rejects.toBeInstanceOf(StopRequested);
     fail(new Error('late'));
     await Promise.resolve();
+  });
+});
+
+describe('throwIfStopped', () => {
+  it('throws the stop the signal fired with, and nothing before', () => {
+    const stop = new AbortController();
+    throwIfStopped(undefined);
+    throwIfStopped(stop.signal);
+    stop.abort(new StopRequested('SIGINT'));
+    expect(() => {
+      throwIfStopped(stop.signal);
+    }).toThrow('a stop was asked for (SIGINT)');
+  });
+});
+
+describe('endedOnStop', () => {
+  it('waits for the work to end before it reports the stop', async () => {
+    const stop = new AbortController();
+    const seen: string[] = [];
+    const work = new Promise<void>((resolve) => {
+      setTimeout(() => {
+        seen.push('work ended');
+        resolve();
+      }, 30);
+    });
+    const waiting = endedOnStop(work, stop.signal).catch((error: unknown) => {
+      seen.push(isStopRequested(error) ? 'stopped' : 'failed');
+    });
+    stop.abort();
+    await waiting;
+    expect(seen).toEqual(['work ended', 'stopped']);
+  });
+
+  it('does not wait longer than its limit, and passes other errors on', async () => {
+    const stop = new AbortController();
+    await expect(endedOnStop(Promise.reject(new Error('boom')), stop.signal)).rejects.toThrow('boom');
+    const waiting = endedOnStop(new Promise(() => undefined), stop.signal, 20);
+    stop.abort();
+    await expect(waiting).rejects.toBeInstanceOf(StopRequested);
+  });
+});
+
+describe('stoppableCalls', () => {
+  const port = {
+    name: 'port',
+    path: (file: string) => `/x/${file}`,
+    slow: (ms: number) => new Promise<string>((resolve) => setTimeout(resolve, ms, 'verdict')),
+    broken: () => Promise.reject(new Error('git was killed')),
+  };
+
+  it('changes nothing before a stop', async () => {
+    const wrapped = stoppableCalls(new AbortController().signal).wrap(port);
+    expect([wrapped.name, wrapped.path('a'), await wrapped.slow(1)]).toEqual(['port', '/x/a', 'verdict']);
+    await expect(wrapped.broken()).rejects.toThrow('git was killed');
+  });
+
+  it('throws away what a call in flight at the stop came to, and starts no other', async () => {
+    const stop = new AbortController();
+    const calls = stoppableCalls(stop.signal);
+    const wrapped = calls.wrap(port);
+    const results = [wrapped.slow(30), wrapped.broken()].map((call) => call.catch((error: unknown) => isStopRequested(error)));
+    stop.abort();
+    const started = performance.now();
+    await calls.ended();
+    expect(performance.now() - started).toBeGreaterThan(15);
+    expect(await Promise.all(results)).toEqual([true, true]);
+    expect(() => wrapped.path('a')).toThrow(StopRequested);
+    await calls.ended();
+  });
+
+  it('gives up on a call that never ends', async () => {
+    const calls = stoppableCalls(new AbortController().signal);
+    void calls.wrap({ never: () => new Promise(() => undefined) }).never();
+    await calls.ended(10);
   });
 });
 

@@ -47,6 +47,20 @@ describe('createLocalCommandPort', () => {
     expect(result.stderr).toContain('ENOENT');
   });
 
+  it('stops the program in flight when its signal fires, even one that ignores SIGTERM, and starts no other', async () => {
+    const stop = new AbortController();
+    const stoppable = createLocalCommandPort(stop.signal);
+    const request = (script: string) => ({ command: process.execPath, args: ['-e', script], cwd: process.cwd(), env: {}, timeoutMs: 30_000 });
+    expect(await stoppable.run(request('process.exit(3)'))).toMatchObject({ exitCode: 3 });
+    const polite = stoppable.run(request('process.on("SIGTERM", () => { process.stdout.write("tidied up"); process.exit(0); }); setInterval(() => undefined, 1000)'));
+    const stubborn = stoppable.run(request('process.on("SIGTERM", () => undefined); setInterval(() => undefined, 1000)'));
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    stop.abort();
+    expect(await polite).toMatchObject({ stdout: 'tidied up', timedOut: false });
+    expect(await stubborn).toMatchObject({ exitCode: null, timedOut: false });
+    expect(await stoppable.run(request('process.exit(3)'))).toMatchObject({ exitCode: null, stderr: 'not started: the run is stopping\n' });
+  }, 15_000);
+
   it('cuts very long output and says so', async () => {
     const result = await node(`process.stdout.write("x".repeat(${String(OUTPUT_LIMIT + 10)}))`);
     expect(result.stdout).toContain(`[output cut at ${String(OUTPUT_LIMIT)} characters]`);

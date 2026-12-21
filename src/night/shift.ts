@@ -13,9 +13,9 @@
  *    the time left covers it; otherwise say why not.
  *
  * A heartbeat says what runs and what it waits for, once a minute. A usage
- * limit is waited out and logged. SIGTERM stops the shift cleanly: no new work
- * starts, the stop is logged, and the next start resumes the shift. Nothing
- * here ever reads input.
+ * limit is waited out and logged. SIGINT or SIGTERM stops the shift cleanly: no
+ * new work starts, the step in flight ends, the stop is logged, and the next
+ * start resumes the shift. Nothing here ever reads input.
  */
 import { join } from 'node:path';
 import type { Symptom, TriageResult } from '../agents/triage.ts';
@@ -30,17 +30,16 @@ import type { ProcessIdentity, ProcessTable } from '../ports/process.ts';
 import type { ClockPort, TicketLedgerPort, TicketPorts, TicketSpec } from '../ports/ticket.ts';
 import { isFinalStatus, type TicketStatus } from '../ticket/status.ts';
 import type { TicketRunResult } from '../ticket/workflow.ts';
-import { ActivityBoard, startHeartbeat, stepWait, type Heartbeat, type HeartbeatOptions } from './heartbeat.ts';
-import { NIGHT_ACTOR, openNight, selfDetail, type NightSession } from './night.ts';
+import { ActivityBoard, boardMove, startHeartbeat, stepWait, type Heartbeat, type HeartbeatOptions } from './heartbeat.ts';
+import { NIGHT_ACTOR, logStopped, openNight, selfDetail, type NightSession } from './night.ts';
 import { quotaPatientNewcomer, waitOutUsageLimits, type PauseHooks } from './quota.ts';
 import { addSpecs, detailField, loadShift, loadSpecs, readEvents, saveShift, type ShiftRecord } from './shift-state.ts';
-import { isStopRequested, StopRequested, untilStopped } from './stop.ts';
+import { endedOnStop, isStopRequested, throwIfStopped, type StopRequested } from './stop.ts';
 import type { LockRecord } from './run-lock.ts';
 
 export const SHIFT_EVENTS = Object.freeze({
   started: 'run_started',
   resumed: 'run_resumed',
-  stopped: 'run_stopped',
   failed: 'run_failed',
   ended: 'shift_ended',
   examined: 'examined',
@@ -90,7 +89,7 @@ export interface ShiftOptions {
   clock: ClockPort;
   redactor?: Redactor;
   out: (text: string) => void;
-  /** SIGTERM. */
+  /** Fires on SIGINT or SIGTERM. */
   signal: AbortSignal;
   /** The preflight checks that passed, for the log. */
   preflight: readonly string[];
@@ -128,10 +127,6 @@ function remainingMs(shift: Shift): number {
   return Date.parse(shift.record.deadline) - shift.options.now().getTime();
 }
 
-function throwIfStopped(shift: Shift): void {
-  if (shift.options.signal.aborted) throw new StopRequested();
-}
-
 function newRecord(options: ShiftOptions): ShiftRecord {
   const start = options.now();
   const night = `night-${start.toISOString().replaceAll(':', '-')}`;
@@ -160,6 +155,7 @@ function pauseHooks(shift: Shift, agent: string): PauseHooks {
       await append(shift, null, SHIFT_EVENTS.quotaPaused, { agent, resetAt: limit.resetAt ?? null, waitMs });
     },
     resumed: async () => {
+      shift.board.waitOver();
       shift.options.out(`${agent}: usage limit wait over\n`);
       await append(shift, null, SHIFT_EVENTS.quotaResumed, { agent });
     },
@@ -174,7 +170,7 @@ function resultLine(ticket: TicketSpec, result: TicketRunResult | undefined, sta
 
 /** Runs one ticket, unless it is final or the time left cannot cover it. */
 async function takeTicket(shift: Shift, ticket: TicketSpec): Promise<void> {
-  throwIfStopped(shift);
+  throwIfStopped(shift.options.signal);
   if (shift.taken.has(ticket.id)) return;
   shift.taken.add(ticket.id);
   if (isFinalStatus(await shift.session.status(ticket.id))) return;
@@ -188,7 +184,7 @@ async function takeTicket(shift: Shift, ticket: TicketSpec): Promise<void> {
   shift.options.out(`Ticket ${ticket.id} (${ticket.server}: ${ticket.failure})\n`);
   shift.board.set(`ticket ${ticket.id}`, 'its first step');
   const started = shift.options.now().getTime();
-  const result = await untilStopped(shift.session.run(ticket), shift.options.signal);
+  const result = await endedOnStop(shift.session.run(ticket), shift.options.signal);
   if (result?.ok === true && ticket.refusal === undefined) shift.longestMs = Math.max(shift.longestMs, shift.options.now().getTime() - started);
   shift.options.out(resultLine(ticket, result, await shift.session.status(ticket.id)));
   shift.board.set('between tickets', 'nothing');
@@ -206,11 +202,11 @@ function handshakeTools(exam: Examination): unknown[] | undefined {
 }
 
 async function examineOne(shift: Shift, server: string): Promise<Examination | undefined> {
-  throwIfStopped(shift);
+  throwIfStopped(shift.options.signal);
   shift.board.set(`the Examiner on ${server}`, 'every probe, behind the fake upstream');
   shift.options.out(`Examining ${server}\n`);
   try {
-    const exam = await untilStopped(shift.world.examine(server), shift.options.signal);
+    const exam = await endedOnStop(shift.world.examine(server), shift.options.signal);
     const verdicts = Object.fromEntries(exam.verdicts.map((verdict) => [verdict.probe, verdict.status]));
     await append(shift, null, SHIFT_EVENTS.examined, { server, verdicts });
     const failing = exam.verdicts.filter((verdict) => verdict.status !== 'PASS').map((verdict) => `${verdict.probe} ${verdict.status}`);
@@ -227,7 +223,7 @@ async function examineOne(shift: Shift, server: string): Promise<Examination | u
 async function askTriage(shift: Shift, symptoms: readonly Symptom[]): Promise<TriageResult | undefined> {
   shift.board.set('Triage', `the Triage model to rank ${String(symptoms.length)} symptoms`);
   try {
-    return await untilStopped(waitOutUsageLimits(() => shift.world.triage(symptoms), pauseHooks(shift, 'Triage')), shift.options.signal);
+    return await endedOnStop(waitOutUsageLimits(() => shift.world.triage(symptoms), pauseHooks(shift, 'Triage')), shift.options.signal);
   } catch (error) {
     if (isStopRequested(error)) throw error;
     await append(shift, null, SHIFT_EVENTS.triageFailed, { error: message(error) });
@@ -317,7 +313,7 @@ async function scoreServer(shift: Shift, server: string, repaired: Repaired): Pr
   shift.board.set(`the Newcomer on ${server}`, 'the Newcomer model to pick a tool for each task');
   const newcomer = quotaPatientNewcomer(shift.world.newcomer, pauseHooks(shift, 'Newcomer'));
   const run = (tools: unknown[], label: string): Promise<NewcomerScore> =>
-    untilStopped(scoreNewcomer({ file, tools, label, trials: shift.options.newcomerTrials, newcomer }), shift.options.signal);
+    endedOnStop(scoreNewcomer({ file, tools, label, trials: shift.options.newcomerTrials, newcomer }), shift.options.signal);
   const scoreBefore = await run(before, 'before');
   const scoreAfter = await run(after, 'after');
   await shift.world.saveEvidence(`newcomer-${server}.json`, { before: scoreBefore, after: scoreAfter });
@@ -328,7 +324,7 @@ async function scoreServer(shift: Shift, server: string, repaired: Repaired): Pr
 
 async function scoreNewcomers(shift: Shift): Promise<void> {
   for (const [server, repaired] of await serversToScore(shift)) {
-    throwIfStopped(shift);
+    throwIfStopped(shift.options.signal);
     try {
       await scoreServer(shift, server, repaired);
     } catch (error) {
@@ -356,12 +352,12 @@ async function endShift(shift: Shift): Promise<ShiftResult> {
   return { status: 'ended', night: shift.record.night, tickets };
 }
 
-async function stopShift(shift: Shift, heartbeat: Heartbeat): Promise<ShiftResult> {
+async function stopShift(shift: Shift, heartbeat: Heartbeat, stop: StopRequested): Promise<ShiftResult> {
   await heartbeat.stop();
   const tickets = await shiftTickets(shift);
-  await append(shift, null, SHIFT_EVENTS.stopped, { reason: 'SIGTERM', running: shift.board.current().running, tickets });
+  await logStopped(shift.session.log, stop, shift.board.current().running, tickets);
   await shift.session.log.close();
-  shift.options.out(`Stopped cleanly on SIGTERM. Run \`npm run night\` again to resume night ${shift.record.night}.\n`);
+  shift.options.out(`Stopped cleanly on ${stop.by}. Run \`npm run night\` again to resume night ${shift.record.night}.\n`);
   return { status: 'stopped', night: shift.record.night, tickets };
 }
 
@@ -380,7 +376,7 @@ async function runShiftBody(shift: Shift, resumed: boolean): Promise<ShiftResult
   try {
     return await work(shift, resumed);
   } catch (error) {
-    if (isStopRequested(error)) return await stopShift(shift, heartbeat);
+    if (isStopRequested(error)) return await stopShift(shift, heartbeat, error);
     await heartbeat.stop();
     await append(shift, null, SHIFT_EVENTS.failed, { error: message(error), running: shift.board.current().running });
     throw error;
@@ -419,8 +415,8 @@ export async function runShift(options: ShiftOptions): Promise<ShiftResult> {
           options.out(`  ${ticketId}: ${key}\n`);
         },
       },
-      onMove: (_ticketId, _from, to, note) => {
-        if (to === 'QUOTA_PAUSED') board.waitFor(`the usage limit to reset${note?.resetAt === undefined ? '' : ` at ${note.resetAt}`}`);
+      onMove: (_ticketId, from, to, note) => {
+        boardMove(board, from, to, note);
       },
     },
     async (session) => {

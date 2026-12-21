@@ -3,6 +3,9 @@
  * It reads the prompt from stdin, and the prompt's first word picks what it
  * does: the worker's environment is stripped, so it cannot carry a setting.
  *
+ * The adapter's own usage-limit check sends its fixed prompt, so what that run
+ * says comes from an argument: `--limit-check=limited`, else no limit.
+ *
  * Every run first prints one JSON line with its arguments, environment,
  * working directory and PID, and writes its PID to `fake-tirion.pid`.
  */
@@ -27,6 +30,18 @@ function writeResult(body: Record<string, unknown>): void {
   if (file !== undefined) writeFileSync(file, JSON.stringify(body));
 }
 
+/** Waits until something kills it. */
+function waitForever(): void {
+  setInterval(() => undefined, 1000);
+}
+
+/** One line of Tirion's event stream, as the run of 20 December 2026 that met the limit wrote it. */
+function emit(type: string, data: Record<string, unknown>): void {
+  process.stdout.write(`${JSON.stringify({ type, data, ts_unix_ms: 1797782307263 })}\n`);
+}
+
+const QUOTA_REFUSED = { recovery: { service: 'provider', cause: { category: 'quota', http_status: 429 }, last_action: 'wait' } };
+
 function finish(code: number, stderr = ''): void {
   if (stderr !== '') process.stderr.write(`${stderr}\n`);
   process.exit(code);
@@ -48,7 +63,28 @@ switch (mode) {
     finish(1, 'error: the model gave up');
     break;
   case 'hang':
-    setInterval(() => undefined, 1000);
+    waitForever();
+    break;
+  case 'hang-stubborn':
+    process.on('SIGTERM', () => undefined);
+    waitForever();
+    break;
+  case 'limit-then-wait':
+    process.stderr.write('error: quota exhausted; resets in 1h 30m (10:30)\n');
+    waitForever();
+    break;
+  case 'limit-event-then-wait':
+    // Nothing on stderr: only the typed events tell.
+    emit('service_recovery', QUOTA_REFUSED);
+    emit('session_state', { claude_limit: { kind: 'five_hour', resets_at_ms: 1797787800000 } });
+    waitForever();
+    break;
+  case 'exit-without-result':
+    finish(Number(rest[0]));
+    break;
+  case 'Reply':
+    if (args.includes('--limit-check=limited')) finish(1, 'error: quota exhausted; resets in 2h');
+    else finish(0);
     break;
   case 'open-browser': {
     // As a patient's test would: a shell finds the opener on PATH, then BROWSER.

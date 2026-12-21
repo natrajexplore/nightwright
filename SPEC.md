@@ -87,7 +87,7 @@ open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_rep
   | `DEFERRED` | `RUNNING` |
   | `REPAIRED`, `REFUSED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED` | nothing: final |
 - A failed ticket never stops the night. A network or provider fault is retried with backoff, then marked `DEFERRED`.
-- **Usage limits.** If the model provider says the limit is reached, log `QUOTA_PAUSED` with the reset time if given, wait, and carry on. The log and the report show the pause honestly.
+- **Usage limits.** If the model provider says the limit is reached, log `QUOTA_PAUSED` with the reset time if given, wait, and carry on. The log and the report show the pause honestly, and while it lasts the heartbeat says it waits for the limit, not for Tirion. The step stays open through the pause, so a step can last hours while no worker runs.
 
 ## 6. Surviving a pulled plug
 Judges will test this themselves.
@@ -99,6 +99,8 @@ Judges will test this themselves.
 **The trap.** `kill -9` on the orchestrator does *not* kill the Tirion process it started. This was reproduced on Omega 1.4.2: the worker kept running as an orphan, so a restart would put two agents in one checkout. The same goes for MCP servers being probed. Two defences:
 1. `nw-guard`: a small wrapper that starts the child in its own process group, checks its parent PID twice a second, and kills the group when the parent is gone. Tested in a spike: no orphans two seconds after the kill.
 2. A lock file per run with PID **and process start time**, so a restart refuses to run beside a live orchestrator and isn't fooled by a reused PID.
+
+**A clean stop.** On SIGINT or SIGTERM, `npm run night` and `npm run ticket` start nothing new, end the step in flight with its worker, programs and servers, log `run_stopped` as the last event, and release the lock. What the ended step came to is thrown away, because a build or a worker the stop killed is no verdict on the repair. One Ctrl+C can arrive twice, from the terminal and from npm, so a repeat within a second is the same stop; a later one ends the process at once.
 
 **The step in flight runs again.** So each step is safe to repeat:
 
@@ -114,14 +116,15 @@ Judges will test this themselves.
 Started through Omega's `SubagentSupervisor` with a `FileSubagentSessionStore`, a `createShellSubagentProfile`, and a `LocalSandbox` with `inheritEnv: false`. So Tirion never sees the GitHub or SonarQube tokens. Only the Gatekeeper can push.
 
 ```
-node nw-guard.ts tirion --prompt - --in-process --mode build --access workspace \
+node nw-guard.ts --deadline-ms 1560000 tirion --prompt - --in-process --mode build --access workspace \
   --prompt-permission-mode fail-on-ask --shell-sandbox required \
   --timeout 1500 --format jsonl --result-file <run dir>/result.json
 ```
 
 - These flags were accepted by Tirion 0.5.0. A full run with a model has not been tested yet.
-- Exit codes: `0` done, `1` failed, `75` provider connection lost (retry), `143` timed out.
-- The supervisor's own timeout must be longer than Tirion's `--timeout`. Its default is only 120 seconds.
+- Exit codes: `0` done, `1` failed, `75` provider connection lost (retry), `143` timed out, and nw-guard's `124`: killed at its deadline.
+- **Three limits, each later than the one before.** Tirion's `--timeout` (1500 s). Then nw-guard's deadline, 60 s later: it kills the worker's process group from outside the orchestrator. Then the supervisor's timeout, 10 s after that, in case the guard is stuck. The supervisor alone is not enough: it signals the guard's process group, not the worker's.
+- **A usage limit is `QUOTA_PAUSED` however the run ended**, even killed at a limit after only waiting. Code reads it from Tirion's stderr, its result file, and the typed events of its stream (`service_recovery` with cause `quota`, `claude_limit.resets_at_ms`). When a run had to be stopped and no reset time is known, one short Tirion run (at most 75 s) asks whether the limit is reached. Otherwise a killed run is `HUNG`.
 - **Two layers of SonarQube.** If Vortex is available to your organisation, Tirion checks itself while editing. If not, the pull request's analysis is the check. A red gate's issues go back to the Surgeon as its next prompt. The log says which layer ran.
 
 ## 8. Evidence

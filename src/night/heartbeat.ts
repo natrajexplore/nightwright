@@ -7,6 +7,8 @@
 import type { EventLog } from '../evidence/event-log.ts';
 import { EVENTS } from '../evidence/record.ts';
 import { formatDuration } from '../evidence/verify-log.ts';
+import type { StatusNote } from '../ports/ticket.ts';
+import type { TicketStatus } from '../ticket/status.ts';
 import type { RecorderHooks } from './step-recorder.ts';
 
 /** The longest a night may go without a heartbeat. */
@@ -30,6 +32,8 @@ export interface Activity {
 /** What the night is doing now. Each phase of the night sets it. */
 export class ActivityBoard {
   private activity: Activity;
+  /** What the activity itself waits for, under any pause. */
+  private ownWait = 'nothing';
   private readonly now: () => Date;
 
   constructor(now: () => Date) {
@@ -39,11 +43,17 @@ export class ActivityBoard {
 
   set(running: string, waitingFor: string): void {
     this.activity = { running, waitingFor, since: this.now() };
+    this.ownWait = waitingFor;
   }
 
   /** Keeps what runs, and says what it now waits for, such as the reset of a usage limit. */
   waitFor(waitingFor: string): void {
     this.activity = { ...this.activity, waitingFor };
+  }
+
+  /** The wait `waitFor` named is over: back to what the activity itself waits for. */
+  waitOver(): void {
+    this.activity = { ...this.activity, waitingFor: this.ownWait };
   }
 
   current(): Activity {
@@ -110,6 +120,16 @@ export function boardHooks(board: ActivityBoard, hooks: RecorderHooks = {}): Rec
       await hooks.onStepStarted?.(ticketId, key);
     },
   };
+}
+
+/**
+ * The board follows a ticket into and out of a usage-limit pause. Without this,
+ * on 20 December 2026 the heartbeat said "waiting for: Tirion, the Prover" for
+ * 91 minutes while no Tirion ran, and the pause was taken for a hang.
+ */
+export function boardMove(board: ActivityBoard, from: TicketStatus, to: TicketStatus, note: StatusNote | undefined): void {
+  if (to === 'QUOTA_PAUSED') board.waitFor(`the usage limit to reset${note?.resetAt === undefined ? '' : ` at ${note.resetAt}`}`);
+  else if (from === 'QUOTA_PAUSED') board.waitOver();
 }
 
 /** Runs `body` with a heartbeat, stopped however `body` ends. */

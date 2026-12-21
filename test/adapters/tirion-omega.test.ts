@@ -7,11 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_TIRION_TIMEOUT_S,
   createTirionAdapter,
+  limitWatch,
   resultError,
   signInEnv,
   toResult,
   supervisorTimeoutMs,
   tirionArgs,
+  workerDeadlineMs,
   workerEnv,
   type TirionAdapterOptions,
 } from '../../src/adapters/tirion-omega.ts';
@@ -78,16 +80,38 @@ async function run(prompt: string, overrides: Partial<TirionAdapterOptions> = {}
   return createTirionAdapter({ ...options, ...overrides }).run({ prompt, worktree, runDir });
 }
 
-describe('supervisorTimeoutMs', () => {
-  it("is longer than Tirion's own --timeout, and longer than the runner's 120-second default", () => {
-    expect(supervisorTimeoutMs(DEFAULT_TIRION_TIMEOUT_S)).toBeGreaterThan(DEFAULT_TIRION_TIMEOUT_S * 1000);
-    expect(supervisorTimeoutMs(DEFAULT_TIRION_TIMEOUT_S)).toBeGreaterThan(120_000);
-    expect(supervisorTimeoutMs(2, 1000)).toBe(3000);
+describe('the limits of a run', () => {
+  it("come in order: Tirion's own --timeout, the guard's deadline, the supervisor's timeout", () => {
+    expect(workerDeadlineMs(DEFAULT_TIRION_TIMEOUT_S)).toBe(1_560_000);
+    expect(workerDeadlineMs(2, 1000)).toBe(3000);
+    expect(supervisorTimeoutMs(DEFAULT_TIRION_TIMEOUT_S)).toBeGreaterThan(workerDeadlineMs(DEFAULT_TIRION_TIMEOUT_S));
+    expect(supervisorTimeoutMs(2, 1000)).toBeGreaterThan(3000);
   });
 
   it('refuses a grace that would not leave Tirion its whole time', () => {
     expect(() => supervisorTimeoutMs(2, 0)).toThrow(/grace/);
     expect(() => supervisorTimeoutMs(0, 1000)).toThrow(/timeout/);
+  });
+});
+
+describe('limitWatch', () => {
+  it('notes when a usage limit was first told of, across chunks, and not later', () => {
+    let at = NOW.getTime();
+    const watch = limitWatch(() => new Date(at));
+    watch.onChunk('tirion: session s1\nerror: quota exh');
+    expect(watch.seenAt()).toBeUndefined();
+    at += 5_000;
+    watch.onChunk('austed; resets in 1h\n');
+    at += 1_500_000;
+    watch.onChunk('error: quota exhausted; resets in 35m\n');
+    expect(watch.seenAt()).toEqual(new Date(NOW.getTime() + 5_000));
+  });
+
+  it('keeps only the end of a long stderr', () => {
+    const watch = limitWatch(() => NOW);
+    watch.onChunk('x'.repeat(100_000));
+    watch.onChunk('Usage limit reached');
+    expect(watch.seenAt()).toEqual(NOW);
   });
 });
 
@@ -201,12 +225,59 @@ describe('createTirionAdapter, with a stand-in Tirion', () => {
     expect(await run('143')).toMatchObject({ outcome: 'TIMED_OUT', exitCode: 143 });
   });
 
-  it('stops a run that hangs past the supervisor timeout, reports HUNG and leaves no process behind', async () => {
-    const result = await run('hang');
-    expect(result.outcome).toBe('HUNG');
+  it.each(['hang', 'hang-stubborn'])('kills a worker that waits silently (%s) at its deadline, reports HUNG and leaves no process behind', async (mode) => {
+    const started = Date.now();
+    const result = await run(mode, { timeoutSeconds: 1, graceMs: 500 });
+    expect(result).toMatchObject({ outcome: 'HUNG', exitCode: 124 });
+    // The deadline is 1.5 s; well before the supervisor's own limit, 10 s later.
+    expect(result.durationMs).toBeGreaterThanOrEqual(1_400);
+    expect(Date.now() - started).toBeLessThan(9_000);
+    expect(result.stderr).toContain('was still running after 1500 ms; killed its process group');
+    expect(result.stderr).toContain('a short check run then ended DONE');
     const pid = Number(await readFile(join(worktree, 'fake-tirion.pid'), 'utf8'));
-    expect(await goneWithin(pid, 3000)).toBe(true);
-  }, 15_000);
+    expect(await goneWithin(pid, 500)).toBe(true);
+  }, 20_000);
+
+  it('reports QUOTA_PAUSED for a worker that waited silently, when a short check run then meets the usage limit', async () => {
+    const tirion = { command: process.execPath, args: [FAKE_TIRION, '--limit-check=limited'] };
+    const quick = { tirion, timeoutSeconds: 1, graceMs: 500 };
+    expect(await run('hang', quick)).toMatchObject({ outcome: 'QUOTA_PAUSED', exitCode: 124, resetAt: '2026-12-18T11:00:00.000Z' });
+    // The same when Tirion's own --timeout ended the wait first.
+    expect(await run('143', quick)).toMatchObject({ outcome: 'QUOTA_PAUSED', exitCode: 143, resetAt: '2026-12-18T11:00:00.000Z' });
+  }, 20_000);
+
+  it.each([
+    ['on stderr', 'limit-then-wait', '2026-12-18T10:30:00.000Z'],
+    ['only in its event stream', 'limit-event-then-wait', '2026-12-20T17:30:00.000Z'],
+  ])('kills a worker that tells of a usage limit %s and then waits, and reports QUOTA_PAUSED with the reset time', async (_where, mode, resetAt) => {
+    const result = await run(mode, { timeoutSeconds: 1, graceMs: 500 });
+    expect(result).toMatchObject({ outcome: 'QUOTA_PAUSED', exitCode: 124, resetAt });
+    expect(result.stderr).not.toContain('check run');
+    const pid = Number(await readFile(join(worktree, 'fake-tirion.pid'), 'utf8'));
+    expect(await goneWithin(pid, 500)).toBe(true);
+  }, 20_000);
+
+  it.each([
+    [1, 'FAILED'],
+    [0, 'DONE'],
+  ])('notices at once a worker that exits %i without writing a result file', async (code, outcome) => {
+    const started = Date.now();
+    const result = await run(`exit-without-result ${String(code)}`, { timeoutSeconds: 60 });
+    expect(result).toMatchObject({ outcome, exitCode: code });
+    expect(Date.now() - started).toBeLessThan(10_000);
+    await expect(stat(result.resultFile)).rejects.toThrow(/ENOENT/);
+  }, 20_000);
+
+  it('ends the worker when the stop signal fires, even one that ignores SIGTERM, and reports INTERRUPTED', async () => {
+    const stop = new AbortController();
+    const running = run('hang-stubborn', { timeoutSeconds: 60, signal: stop.signal });
+    const pidFile = join(worktree, 'fake-tirion.pid');
+    await vi.waitFor(() => stat(pidFile), { timeout: 10_000 });
+    const pid = Number(await readFile(pidFile, 'utf8'));
+    stop.abort();
+    expect(await running).toMatchObject({ outcome: 'INTERRUPTED' });
+    expect(await goneWithin(pid, 500)).toBe(true);
+  }, 20_000);
 
   it('pauses on a usage limit and reads the reset time from stderr', async () => {
     expect(await run('limit')).toMatchObject({ outcome: 'QUOTA_PAUSED', resetAt: '2026-12-18T10:30:00.000Z' });

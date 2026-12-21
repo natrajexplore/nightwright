@@ -47,6 +47,18 @@ describe('createStdioLauncher', () => {
     expect(result).toMatchObject({ ok: false, error: expect.stringContaining('ENOENT') as unknown });
   });
 
+  it('kills the server in flight when its signal fires, gives no recording of it, and starts no other', async () => {
+    const stop = new AbortController();
+    const launcher = createStdioLauncher(stop.signal);
+    const launch = { ...BASE, connectTimeoutMs: 20_000, command: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'] };
+    const started = launcher.start(launch, () => 0);
+    const ended = expect(started).rejects.toThrow('stop now');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    stop.abort(new Error('stop now'));
+    await ended;
+    await expect(launcher.start(launch, () => 0)).rejects.toThrow('stop now');
+  }, 10_000);
+
   it('gives up on a server that never answers the handshake, and stops it', async () => {
     const result = await createStdioLauncher().start(
       { ...BASE, connectTimeoutMs: 300, command: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'] },

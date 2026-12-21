@@ -1,10 +1,12 @@
 /**
  * Turns how a Tirion run ended into an outcome (SPEC section 7). The exit
- * codes are the ones `tirion --help` documents, plus nw-guard's own: 127
- * when the program would not start, 137 when the guard's parent was gone.
- * A usage limit is found in Tirion's diagnostics, never in the model's text.
+ * codes are the ones `tirion --help` documents, plus nw-guard's own: 124
+ * when it killed the run at its deadline, 127 when the program would not
+ * start, 137 when the guard's parent was gone. A usage limit is found in
+ * Tirion's diagnostics and typed events, never in the model's text.
  */
 import type { TirionOutcome } from '../ports/tirion.ts';
+import type { StreamLimit } from './stream-limit.ts';
 
 const OUTCOME_BY_EXIT: ReadonlyMap<number, TirionOutcome> = new Map<number, TirionOutcome>([
   [0, 'DONE'],
@@ -12,6 +14,7 @@ const OUTCOME_BY_EXIT: ReadonlyMap<number, TirionOutcome> = new Map<number, Tiri
   [2, 'USAGE_ERROR'],
   [3, 'NOT_FOUND'],
   [75, 'CONNECTION_LOST'],
+  [124, 'HUNG'],
   [127, 'NOT_FOUND'],
   [130, 'INTERRUPTED'],
   [137, 'INTERRUPTED'],
@@ -108,6 +111,8 @@ export interface TirionExit {
   cancelled: boolean;
   /** Tirion's stderr and the `error` of its result file. */
   diagnostics: string;
+  /** The usage limit Tirion's event stream ended on, if any. */
+  streamLimit?: StreamLimit | undefined;
 }
 
 export interface Classified {
@@ -115,12 +120,18 @@ export interface Classified {
   resetAt?: string;
 }
 
+/**
+ * A run that did not finish and met a usage limit is `QUOTA_PAUSED`, however
+ * it ended: by itself, at Tirion's own `--timeout`, or killed at its deadline
+ * because it only waited. `now` is when the diagnostics were printed, which a
+ * `resets in 1h` in them counts from.
+ */
 export function classifyRun(exit: TirionExit, now: Date): Classified {
   if (exit.cancelled) return { outcome: 'INTERRUPTED' };
-  if (exit.timedOut) return { outcome: 'HUNG' };
-  if (exit.exitCode !== 0 && isUsageLimit(exit.diagnostics)) {
-    const resetAt = findResetTime(exit.diagnostics, now);
-    return resetAt === undefined ? { outcome: 'QUOTA_PAUSED' } : { outcome: 'QUOTA_PAUSED', resetAt };
-  }
-  return { outcome: outcomeForExit(exit.exitCode) };
+  const outcome = exit.timedOut ? 'HUNG' : outcomeForExit(exit.exitCode);
+  const limited = exit.streamLimit !== undefined || isUsageLimit(exit.diagnostics);
+  if (outcome === 'DONE' || !limited) return { outcome };
+  // The stream's reset time is exact; the text's is rounded down to the minute.
+  const resetAt = exit.streamLimit?.resetAt ?? findResetTime(exit.diagnostics, now);
+  return resetAt === undefined ? { outcome: 'QUOTA_PAUSED' } : { outcome: 'QUOTA_PAUSED', resetAt };
 }

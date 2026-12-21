@@ -108,6 +108,37 @@ describe('night orchestrator', () => {
     expect(stops).toBe(1);
   });
 
+  it('says in its heartbeat that it waits for the usage limit, not for Tirion, while a pause lasts', async () => {
+    const limit = { outcome: 'QUOTA_PAUSED', exitCode: 1, resetAt: '2026-12-18T02:00:00.000Z' } as const;
+    const s = await setup({ proveFaults: [limit] });
+    let tick: (() => void) | undefined;
+    const every = (beat: () => void) => {
+      tick = beat;
+      return () => undefined;
+    };
+    const sleep = async (ms: number): Promise<void> => {
+      tick?.();
+      await s.world.clock.sleep(ms);
+    };
+    const prove = s.options.ports;
+    const ports: NightOptions['ports'] = (ledger) => {
+      const given = prove(ledger);
+      const worker = { ...given.worker, prove: (request: Parameters<typeof given.worker.prove>[0]) => {
+        if (s.world.count('worker.prove') === 1) tick?.();
+        return given.worker.prove(request);
+      } };
+      return { ...given, worker, clock: { ...given.clock, sleep } };
+    };
+    const moves: string[] = [];
+    await runNight({ ...s.options, ports, onMove: (_id, from, to) => moves.push(`${from}->${to}`), heartbeat: { out: () => undefined, every } });
+    const beats = readRecords(s.options.logPath).filter((record) => record.event === 'heartbeat');
+    expect(beats.map((record) => record.detail)).toEqual([
+      { running: 'ticket slack-hang, step prove#1', waitingFor: 'the usage limit to reset at 2026-12-18T02:00:00.000Z', forMs: 0 },
+      { running: 'ticket slack-hang, step prove#1', waitingFor: 'Tirion, the Prover, to write a failing regression test', forMs: 0 },
+    ]);
+    expect(moves).toEqual(['QUEUED->RUNNING', 'RUNNING->QUOTA_PAUSED', 'QUOTA_PAUSED->RUNNING', 'RUNNING->REPAIRED']);
+  });
+
   it('never reopens a final ticket, and logs its final status only once', async () => {
     const s = await setup();
     await runNight(s.options);
@@ -262,9 +293,35 @@ describe('night orchestrator', () => {
     const options = { ...s.options, signal: stop.signal, hooks: { onStepStarted: (_ticket: string, key: string) => {
       if (key === 'prove#1') stop.abort();
     } } };
-    expect(await runNight(options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'RUNNING' } });
+    expect(await runNight(options)).toEqual({ status: 'stopped', by: 'SIGTERM', tickets: { 'slack-hang': 'RUNNING' } });
     expect(events(s)).toContain('ticket_stopped');
+    const last = readRecords(s.options.logPath).at(-1);
+    expect([last?.event, last?.detail]).toEqual(['run_stopped', { reason: 'SIGTERM', running: 'ticket slack-hang, step prove#1', tickets: { 'slack-hang': 'RUNNING' } }]);
+    expect(existsSync(join(s.options.stateDir, 'run.lock'))).toBe(false);
     expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
+  });
+
+  it('never keeps a verdict from a worker the stop killed: the step runs again', async () => {
+    const s = await setup();
+    const stop = new AbortController();
+    const ports: NightOptions['ports'] = (ledger) => {
+      const given = s.options.ports(ledger);
+      return { ...given, worker: { ...given.worker, prove: () => {
+        stop.abort();
+        return Promise.resolve({ outcome: 'INTERRUPTED', exitCode: 130 } as const);
+      } } };
+    };
+    expect(await runNight({ ...s.options, ports, signal: stop.signal })).toMatchObject({ status: 'stopped', tickets: { 'slack-hang': 'RUNNING' } });
+    expect(logFacts(s.options.logPath).finished).toEqual(['open_ticket#1', 'prepare_worktree#1']);
+    expect(await runNight(s.options)).toEqual({ status: 'done', tickets: { 'slack-hang': 'REPAIRED' } });
+    expect(s.world.count('worker.prove')).toBe(1);
+  });
+
+  it('starts nothing when the stop came first', async () => {
+    const s = await setup();
+    expect(await runNight({ ...s.options, signal: AbortSignal.abort() })).toMatchObject({ status: 'stopped', tickets: { 'slack-hang': 'QUEUED' } });
+    expect(events(s)).toEqual(['run_started', 'run_stopped']);
+    expect(s.world.calls).toEqual([]);
   });
 
   it('closes a refused ticket', async () => {

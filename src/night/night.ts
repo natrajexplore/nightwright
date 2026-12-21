@@ -9,6 +9,9 @@
  *
  * A ticket that stops without a final status (a lost provider connection)
  * is logged and left for the next start; it never stops the night.
+ *
+ * A stop (SIGINT, SIGTERM) starts nothing new, ends the step in flight, logs
+ * `run_stopped` and releases the lock. The next start resumes the ticket.
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -24,15 +27,17 @@ import { fileLedgerPort } from '../ticket/ledger-port.ts';
 import { isFinalStatus, type TicketStatus } from '../ticket/status.ts';
 import { resumeTicket, runTicket, type TicketRunResult, type TicketWorkflowOptions } from '../ticket/workflow.ts';
 import { CheckpointStore } from './checkpoint-store.ts';
-import { ActivityBoard, boardHooks, withHeartbeat, type HeartbeatOptions } from './heartbeat.ts';
+import { ActivityBoard, boardHooks, boardMove, withHeartbeat, type HeartbeatOptions } from './heartbeat.ts';
 import { acquireRunLock, type LockRecord, type TakeOver } from './run-lock.ts';
 import { StepRecorder, type RecorderHooks } from './step-recorder.ts';
+import { endedOnStop, isStopRequested, stoppableCalls, stoppablePorts, throwIfStopped, type StopRequested, type StoppableCalls } from './stop.ts';
 
 export const NIGHT_ACTOR = 'orchestrator';
 
 export const NIGHT_EVENTS = Object.freeze({
   runStarted: 'run_started',
   runResumed: EVENTS.runResumed,
+  runStopped: 'run_stopped',
   lockTakenOver: 'lock_taken_over',
   ticketFinal: 'ticket_final',
   ticketStopped: 'ticket_stopped',
@@ -61,7 +66,7 @@ export interface NightBaseOptions {
   hooks?: RecorderHooks;
   /** How each ticket's workflow runs, such as stopping after `verify_repair`. */
   workflow?: TicketWorkflowOptions;
-  /** Stops the ticket in flight: its workflow ends at once, and a later start resumes it. */
+  /** Stops the ticket in flight: its workflow and the calls of its step end, and a later start resumes it. */
   signal?: AbortSignal;
   onMove?: MoveListener;
 }
@@ -77,6 +82,8 @@ export interface NightOptions extends NightBaseOptions {
 
 export type NightResult =
   | { status: 'locked'; holder: LockRecord }
+  /** `by` is what asked for the stop, such as `SIGINT`. */
+  | { status: 'stopped'; by: string; tickets: Record<string, TicketStatus> }
   | { status: 'done'; tickets: Record<string, TicketStatus> };
 
 interface Night {
@@ -85,6 +92,8 @@ interface Night {
   store: CheckpointStore;
   ledgerPath: string;
   ports: TicketPorts;
+  /** The port calls in flight, when the night can be stopped. */
+  calls: StoppableCalls | undefined;
 }
 
 /** An open night: the lock is held and the log is open. */
@@ -193,6 +202,11 @@ export function selfDetail(self: ProcessIdentity): JsonValue {
   return { pid: self.pid, startTime: self.startTime };
 }
 
+/** Logs a clean stop. Nothing may be logged after it, so the heartbeat must have ended. */
+export async function logStopped(log: EventLog, stop: StopRequested, running: string, tickets: Record<string, TicketStatus>): Promise<void> {
+  await append(log, null, NIGHT_EVENTS.runStopped, { reason: stop.by, running, tickets });
+}
+
 async function logTakeOver(log: EventLog, takenOver: TakeOver | undefined): Promise<void> {
   if (takenOver === undefined) return;
   const holder = takenOver.holder === undefined ? null : { pid: takenOver.holder.pid, startTime: takenOver.holder.startTime };
@@ -257,6 +271,8 @@ async function runOne(night: Night, ticket: TicketSpec): Promise<TicketRunResult
   // A ticket a fault or a usage limit stopped earlier carries on now.
   if (status === 'DEFERRED' || status === 'QUOTA_PAUSED') await night.ports.ledger.move(ticket.id, 'RUNNING', { reason: 'picked up again' });
   const result = await runWorkflow(night, ticket);
+  // An aborted workflow does not wait for its step; the worker or server the step started must be gone first.
+  if (night.options.signal?.aborted === true) await night.calls?.ended();
   if (!result.ok) await append(night.log, ticket.id, NIGHT_EVENTS.ticketStopped, { error: result.error });
   else if (result.status === 'VERIFIED') await append(night.log, ticket.id, NIGHT_EVENTS.ticketVerified, verifiedDetail(result.carry));
   else await logFinal(night, ticket.id, result.status, result.reason, result);
@@ -333,7 +349,8 @@ async function withNight<T>(options: NightBaseOptions, body: (night: Night) => P
     await logTakeOver(log, lock.takenOver);
     const ledgerPath = join(options.stateDir, 'ledger.json');
     const ports = { ...options.ports(loggedLedgerPort(ledgerPath, options.now, log, options.onMove)), faults: loggedFaultPort(log) };
-    const night: Night = { options, log, store: new CheckpointStore(options.stateDir), ledgerPath, ports };
+    const calls = options.signal === undefined ? undefined : stoppableCalls(options.signal);
+    const night: Night = { options, log, store: new CheckpointStore(options.stateDir), ledgerPath, ports: calls === undefined ? ports : stoppablePorts(ports, calls), calls };
     return { status: 'open', value: await body(night) };
   } finally {
     await lock.release();
@@ -342,24 +359,43 @@ async function withNight<T>(options: NightBaseOptions, body: (night: Night) => P
 
 /**
  * Runs a fixed work order: finishes every unfinished ticket of it, then takes
- * the rest in order. With `heartbeat`, it beats as a night does, never a minute apart.
+ * the rest in order. With `heartbeat`, it beats as a night does, never a minute
+ * apart. When `signal` fires it stops cleanly.
  */
 export async function runNight(options: NightOptions): Promise<NightResult> {
   const board = new ActivityBoard(options.now);
   const { heartbeat } = options;
-  const withBoard: NightOptions = heartbeat === undefined ? options : { ...options, hooks: boardHooks(board, options.hooks) };
-  const opened = await withNight(withBoard, async (night) => {
-    const work = async (): Promise<Record<string, TicketStatus>> => {
-      const ledger = await addTickets(night, options.workOrder, false);
-      await logStart(night, ledger, options.workOrder);
-      for (const ticket of options.workOrder) {
-        const result = await runOne(night, ticket);
-        if (result !== undefined) await options.onResult?.(ticket, result);
-      }
-      return ticketStatuses(night, options.workOrder);
-    };
-    if (heartbeat === undefined) return work();
-    return withHeartbeat({ ...heartbeat, board, log: night.log, now: options.now }, work);
+  const withBoard: NightOptions = {
+    ...options,
+    hooks: boardHooks(board, options.hooks),
+    onMove: (ticketId, from, to, note) => {
+      boardMove(board, from, to, note);
+      options.onMove?.(ticketId, from, to, note);
+    },
+  };
+  const opened = await withNight(withBoard, async (night): Promise<NightResult> => {
+    const work = (): Promise<void> => takeInOrder(night, options);
+    try {
+      await (heartbeat === undefined ? work() : withHeartbeat({ ...heartbeat, board, log: night.log, now: options.now }, work));
+      return { status: 'done', tickets: await ticketStatuses(night, options.workOrder) };
+    } catch (error) {
+      if (!isStopRequested(error)) throw error;
+      const tickets = await ticketStatuses(night, options.workOrder);
+      await logStopped(night.log, error, board.current().running, tickets);
+      return { status: 'stopped', by: error.by, tickets };
+    }
   });
-  return opened.status === 'locked' ? opened : { status: 'done', tickets: opened.value };
+  return opened.status === 'locked' ? opened : opened.value;
+}
+
+async function takeInOrder(night: Night, options: NightOptions): Promise<void> {
+  const { signal } = options;
+  const ledger = await addTickets(night, options.workOrder, false);
+  await logStart(night, ledger, options.workOrder);
+  for (const ticket of options.workOrder) {
+    throwIfStopped(signal);
+    const run = runOne(night, ticket);
+    const result = await (signal === undefined ? run : endedOnStop(run, signal));
+    if (result !== undefined) await options.onResult?.(ticket, result);
+  }
 }

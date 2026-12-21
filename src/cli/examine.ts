@@ -27,8 +27,9 @@ export const EXIT_USAGE = 2;
 
 const USAGE = 'Usage: npm run examine -- --server <name> [--out <dir>]\n';
 
-export const realDeps = (): ExamineDeps => ({
-  launcher: createStdioLauncher(),
+/** With `signal`, the server under examination is killed when it fires, and the examination ends with its reason. */
+export const realDeps = (signal?: AbortSignal): ExamineDeps => ({
+  launcher: createStdioLauncher(signal),
   startUpstream: (hosts, now) => startFakeUpstream({ hosts, now }),
 });
 

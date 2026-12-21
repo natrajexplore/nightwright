@@ -143,9 +143,45 @@ function createSession(client: Client, transport: RecordingTransport, stderr: ()
   };
 }
 
-export function createStdioLauncher(): McpLauncher {
+/** SIGKILL for a server that must go now. One that is already gone is fine. */
+function killNow(pid: number | null): void {
+  if (pid === null) return;
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch {
+    // Already gone.
+  }
+}
+
+/**
+ * `session`, whose server is killed when `signal` fires. Its close then throws
+ * the signal's reason: what a killed server said is no evidence.
+ */
+function stoppedBy(session: McpSession, signal: AbortSignal): McpSession {
+  const kill = (): void => {
+    killNow(session.pid);
+  };
+  signal.addEventListener('abort', kill, { once: true });
+  return {
+    get pid() {
+      return session.pid;
+    },
+    listTools: (timeoutMs) => session.listTools(timeoutMs),
+    callTool: (name, args, timeoutMs) => session.callTool(name, args, timeoutMs),
+    close: async () => {
+      const transcript = await session.close();
+      signal.removeEventListener('abort', kill);
+      signal.throwIfAborted();
+      return transcript;
+    },
+  };
+}
+
+/** With `signal`, no server starts after it fired, and one that runs is killed when it does. */
+export function createStdioLauncher(signal?: AbortSignal): McpLauncher {
   return {
     async start(launch: ServerLaunch, now: () => number): Promise<LaunchResult> {
+      signal?.throwIfAborted();
       const inner = new StdioClientTransport({
         command: launch.command,
         args: [...launch.args],
@@ -157,7 +193,8 @@ export function createStdioLauncher(): McpLauncher {
       inner.stderr?.on('data', (chunk: Buffer) => chunks.push(chunk.toString('utf8')));
       const transport = new RecordingTransport(inner, now);
       const client = new Client({ name: 'nightwright-examiner', version: '0.1.0' });
-      const session = createSession(client, transport, () => chunks.join(''));
+      const plain = createSession(client, transport, () => chunks.join(''));
+      const session = signal === undefined ? plain : stoppedBy(plain, signal);
       try {
         await client.connect(transport, { timeout: launch.connectTimeoutMs });
         return { ok: true, session };

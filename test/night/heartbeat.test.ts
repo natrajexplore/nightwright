@@ -7,6 +7,7 @@ import {
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_MAX_GAP_MS,
   boardHooks,
+  boardMove,
   heartbeatLine,
   startHeartbeat,
   stepWait,
@@ -43,6 +44,19 @@ describe('activity board', () => {
     clock.advance(5_000);
     board.waitFor('the usage limit to reset');
     expect(board.current()).toEqual({ running: 'ticket t, step prove#1', waitingFor: 'the usage limit to reset', since: new Date(T0 + 5_000) });
+  });
+
+  it('follows a ticket into a usage-limit pause and back to what its step waits for', () => {
+    const board = new ActivityBoard(() => new Date(T0));
+    board.set('ticket t, step prove#1', stepWait('prove#1'));
+    boardMove(board, 'QUEUED', 'RUNNING', undefined);
+    expect(board.current().waitingFor).toBe(stepWait('prove#1'));
+    boardMove(board, 'RUNNING', 'QUOTA_PAUSED', { resetAt: '2026-12-19T03:00:00.000Z' });
+    expect(board.current().waitingFor).toBe('the usage limit to reset at 2026-12-19T03:00:00.000Z');
+    boardMove(board, 'QUOTA_PAUSED', 'RUNNING', undefined);
+    expect(board.current()).toMatchObject({ running: 'ticket t, step prove#1', waitingFor: stepWait('prove#1') });
+    boardMove(board, 'RUNNING', 'QUOTA_PAUSED', undefined);
+    expect(board.current().waitingFor).toBe('the usage limit to reset');
   });
 
   it('names what each step waits for', () => {

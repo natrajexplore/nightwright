@@ -44,8 +44,10 @@ export interface RealPortsOptions {
   /** Overrides the command and HTTP ports, as tests do. */
   command?: CommandPort;
   http?: HttpPort;
-  /** Time and waits. Default the real clock; the night's stops its waits on SIGTERM. */
+  /** Time and waits. Default the real clock; a night's and a ticket's stop their waits on SIGINT or SIGTERM. */
   clock?: ClockPort;
+  /** Ends every program, server and worker in flight when it fires. */
+  signal?: AbortSignal;
 }
 
 export const realClock: ClockPort = {
@@ -129,13 +131,18 @@ export function toolEnv(host: Readonly<Record<string, string | undefined>>): Rec
 }
 
 export function realPorts(options: RealPortsOptions, ledger: TicketLedgerPort): TicketPorts {
-  const { config, nightDir, redactor } = options;
-  const command = options.command ?? createLocalCommandPort();
+  const { config, nightDir, redactor, signal } = options;
+  const command = options.command ?? createLocalCommandPort(signal);
   const env = toolEnv(options.hostEnv);
   const tirion =
     options.tirionPort ??
-    createTirionAdapter({ tirion: options.tirion ?? { command: 'tirion' }, sessionStorePath: config.sessionStorePath, hostEnv: options.hostEnv });
-  const deps = realDeps();
+    createTirionAdapter({
+      tirion: options.tirion ?? { command: 'tirion' },
+      sessionStorePath: config.sessionStorePath,
+      hostEnv: options.hostEnv,
+      ...(signal === undefined ? {} : { signal }),
+    });
+  const deps = realDeps(signal);
   const clock = options.clock ?? realClock;
   return {
     ledger,

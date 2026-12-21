@@ -14,8 +14,8 @@ import type { BlockedAttempt } from '../upstream/host-guard.ts';
  * - `CONNECTION_LOST`: exit 75, the provider was unreachable; safe to retry.
  * - `INTERRUPTED`: exit 130 or 137, or the run was cancelled.
  * - `TIMED_OUT`: exit 143, Tirion's own `--timeout` ended it.
- * - `HUNG`: the supervisor had to stop it, after Tirion's own timeout should have.
- * - `QUOTA_PAUSED`: the provider's usage limit is reached; wait for `resetAt` when known.
+ * - `HUNG`: nw-guard killed it at its deadline (exit 124), after Tirion's own timeout should have ended it.
+ * - `QUOTA_PAUSED`: the provider's usage limit is reached, even if the run only waited until it was killed; wait for `resetAt` when known.
  */
 export type TirionOutcome =
   | 'DONE'
