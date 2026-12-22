@@ -7,7 +7,7 @@
  * Quoted fields (`said`, `text`, ticket ids, clocks) are copied from the
  * facts, which copied them from the log. Only `prose` fields are sentences.
  */
-import { FAILED_STATUSES, type AgentSawFact, type FailureFact, type NightFacts, type PatientFact, type TicketFact, type TimelineFact } from './facts.ts';
+import { FAILED_STATUSES, type AgentSawFact, type DurationFact, type FailureFact, type NightFacts, type PatientFact, type TicketFact, type TimelineFact } from './facts.ts';
 import { assertProseNumbers } from './guard.ts';
 
 export interface ExchangeView {
@@ -17,7 +17,9 @@ export interface ExchangeView {
   status: string;
   before: AgentSawFact | null;
   after: AgentSawFact | null;
-  /** One sentence: what changed for the agent. */
+  /** False when the log has no call worth showing for this ticket; `prose` then says why, and no sides are drawn. */
+  pairShown: boolean;
+  /** One sentence: what changed for the agent, or why there is nothing to show. */
   prose: string;
 }
 
@@ -35,16 +37,22 @@ export interface LineView {
   prose: string;
   said: string | null;
   alarm: boolean;
+  /** For a usage-limit pause: the clock it resumed at, quoted from the log, which ends the sentence. */
+  resumed?: string;
 }
 
 export interface ReportModel {
   facts: NightFacts;
   title: string;
   verdict: string;
+  /** The planned length, the span, active and paused time. */
+  shiftLine: string;
   logLine: string;
   exchangesIntro: string;
   exchanges: ExchangeView[];
   patients: PatientView[];
+  newcomerIntro: string;
+  newcomer: LineView[];
   failuresIntro: string;
   failures: LineView[];
   refusalsIntro: string;
@@ -73,12 +81,28 @@ export function verdictLine(facts: NightFacts): string {
 function logLine(facts: NightFacts): string {
   const { log, window } = facts;
   const chain = log.intact ? 'The log is intact' : `The log is broken (${plural(log.problems.length, 'problem')})`;
-  const span = window.plannedHours === null ? `over ${plural(window.spanMinutes, 'minute')}` : `over ${plural(window.spanMinutes, 'minute')} of a planned ${String(window.plannedHours)} hours`;
-  const extras = [
-    window.restarts > 0 ? plural(window.restarts, 'restart') : 'no restarts',
-    window.quotaPausedMinutes > 0 ? `${plural(window.quotaPausedMinutes, 'minute')} paused for usage limits` : 'no usage-limit pauses',
-  ];
-  return `${chain}: ${plural(log.workEvents, 'event')} of work and ${plural(log.heartbeats, 'heartbeat')}, ${span}, with ${extras.join(' and ')}.`;
+  const restarts = window.restarts > 0 ? plural(window.restarts, 'restart') : 'no restarts';
+  return `${chain}: ${plural(log.workEvents, 'event')} of work and ${plural(log.heartbeats, 'heartbeat')}, with ${restarts}.`;
+}
+
+export function durationText(d: DurationFact): string {
+  if (d.hours === 0) return `${String(d.minutes)} min`;
+  return d.minutes === 0 ? `${String(d.hours)} h` : `${String(d.hours)} h ${String(d.minutes)} min`;
+}
+
+function againstPlanText(against: NightFacts['window']['shift']['againstPlan']): string {
+  if (against === null) return '';
+  if (against.by.totalMinutes === 0) return ' It ended at its planned end.';
+  return ` It ended ${durationText(against.by)} ${against.past ? 'after' : 'before'} its planned end.`;
+}
+
+/** The shift in durations that add up: active and paused make the span, and the plan with how far the end stood from it does too. */
+export function shiftLine(facts: NightFacts): string {
+  if (facts.window.firstTs === null) return 'The log has no events, so it shows no shift.';
+  const shift = facts.window.shift;
+  const planned = shift.planned === null ? 'The log gives no planned shift length.' : `Planned shift: ${durationText(shift.planned)}.`;
+  const split = shift.paused.totalMinutes === 0 ? 'all of it active' : `${durationText(shift.active)} active and ${durationText(shift.paused)} paused for usage limits`;
+  return `${planned} The log spans ${durationText(shift.span)}: ${split}.${againstPlanText(shift.againstPlan)}`;
 }
 
 function changeProse(ticket: TicketFact, before: AgentSawFact | null, after: AgentSawFact | null): string {
@@ -89,15 +113,48 @@ function changeProse(ticket: TicketFact, before: AgentSawFact | null, after: Age
   return 'After the attempted repair the agent still saw a bad answer.';
 }
 
+const NO_CHANGED_CALL = "The log quotes no call from this ticket's probe that failed before the repair and passed after it, so there is no before and after to show.";
+const SAME_CALL =
+  'The only call the log quotes from this probe reads the same before and after the repair, so it is not the call the repair changed. The log records no call from this probe that went from failing to passing.';
+
+function sameSaw(a: AgentSawFact, b: AgentSawFact): boolean {
+  return a.tool === b.tool && a.isError === b.isError && a.text === b.text;
+}
+
+/**
+ * Why a repaired ticket has no call to show, or null when it has one: the
+ * call must come from the ticket's own probe, that probe must have gone from
+ * FAIL before to PASS after, and what the agent saw must have changed.
+ */
+function noCallReason(t: TicketFact): string | null {
+  const evidence = t.evidence;
+  if (evidence === null) return NO_CHANGED_CALL;
+  const { probe, before, after } = evidence.saw;
+  const wentGreen = evidence.probesBefore[t.probe] === 'FAIL' && evidence.probesAfter[t.probe] === 'PASS';
+  if (!wentGreen || probe !== t.probe || before === null || after === null) return NO_CHANGED_CALL;
+  return sameSaw(before, after) ? SAME_CALL : null;
+}
+
+function exchangeOf(t: TicketFact): ExchangeView {
+  const head = { ticket: t.id, server: t.server, probe: t.probe, status: t.status };
+  const reason = t.status === 'REPAIRED' ? noCallReason(t) : null;
+  if (reason !== null) return { ...head, before: null, after: null, pairShown: false, prose: reason };
+  const { before, after } = t.evidence?.saw ?? { before: null, after: null };
+  return { ...head, before, after, pairShown: true, prose: changeProse(t, before, after) };
+}
+
+/** A repaired ticket with evidence always gets a card; another ticket gets one when the log quotes what the agent saw. */
+function hasCard(t: TicketFact): boolean {
+  if (t.evidence === null) return false;
+  return t.status === 'REPAIRED' || t.evidence.saw.before !== null || t.evidence.saw.after !== null;
+}
+
 function exchanges(facts: NightFacts): ExchangeView[] {
   const order = (t: TicketFact) => (t.status === 'REPAIRED' ? 0 : 1);
   return [...facts.tickets]
-    .filter((t) => t.evidence !== null && (t.evidence.saw.before !== null || t.evidence.saw.after !== null))
+    .filter((t) => hasCard(t))
     .sort((a, b) => order(a) - order(b))
-    .map((t) => {
-      const { before, after } = t.evidence?.saw ?? { before: null, after: null };
-      return { ticket: t.id, server: t.server, probe: t.probe, status: t.status, before, after, prose: changeProse(t, before, after) };
-    });
+    .map((t) => exchangeOf(t));
 }
 
 function exchangesIntro(facts: NightFacts, shown: number): string {
@@ -113,17 +170,53 @@ function probesText(p: PatientFact): string {
   return `${before}, then ${after}`;
 }
 
+/** The Newcomer section is always rendered, so a cell may point to it. */
 function newcomerText(p: PatientFact): string {
   const n = p.newcomer;
-  if (n === null) return p.newcomerNote === null ? 'not scored' : 'not scored (see below)';
+  if (n === null) return p.newcomerNote === null ? 'not scored' : 'not scored (see Newcomer below)';
   const trials = n.trialsBefore === n.trialsAfter ? `${plural(n.trialsBefore, 'trial')} each` : `${plural(n.trialsBefore, 'trial')}, then ${plural(n.trialsAfter, 'trial')}`;
   return `${String(n.before)} of ${String(n.total)}, then ${String(n.after)} of ${String(n.total)} (${trials})`;
 }
 
+function gateText(p: PatientFact): string {
+  const gates = p.prs.flatMap((x) => x.gates);
+  if (gates.length === 0) return 'not in the log';
+  return gates.every((g) => g.green) ? 'green' : 'red on at least one commit';
+}
+
 function patientView(p: PatientFact): PatientView {
-  const pr = p.prs.length === 0 ? 'none in the log' : p.prs.map((x) => `#${String(x.number)}`).join(', ');
-  const gate = p.gates.length === 0 ? 'not in the log' : p.gates.map((g) => (g.green ? 'green' : 'red')).join(', ');
-  return { fact: p, probes: probesText(p), newcomer: newcomerText(p), pr, gate };
+  const numbers = p.prs.flatMap((x) => (x.number === null ? [] : [`#${String(x.number)}`]));
+  return { fact: p, probes: probesText(p), newcomer: newcomerText(p), pr: numbers.length === 0 ? 'none in the log' : numbers.join(', '), gate: gateText(p) };
+}
+
+const NEWCOMER_SCORED_INTRO = 'The Newcomer, a model meeting the server for the first time, picks a tool for each fixed task: how many it got right before the repair, then after.';
+
+function newcomerIntro(facts: NightFacts, scored: number, missing: number): string {
+  if (scored > 0) return NEWCOMER_SCORED_INTRO;
+  if (missing > 0) return 'Newcomer did not run this night. The log says why:';
+  if (facts.counts.repaired === 0) return 'Newcomer did not run this night: it scores only servers that got a repair, and nothing was repaired.';
+  return 'Newcomer did not run this night. The log records no Newcomer event, so it gives no reason.';
+}
+
+/** Servers the Newcomer was not scored on, one line per reason the log gives. */
+function missingLines(missing: readonly PatientFact[]): LineView[] {
+  const groups = new Map<string, { failed: boolean; said: string; servers: string[] }>();
+  for (const p of missing) {
+    const failed = p.newcomerOutcome === 'failed';
+    const said = p.newcomerNote ?? '';
+    const key = `${String(failed)}\n${said}`;
+    const group = groups.get(key) ?? { failed, said, servers: [] };
+    group.servers.push(p.server);
+    groups.set(key, group);
+  }
+  return [...groups.values()].map((g) => ({ clock: '', ticket: g.servers.join(', '), prose: g.failed ? 'Could not be scored:' : 'Skipped:', said: g.said, alarm: g.failed }));
+}
+
+function newcomerSection(facts: NightFacts, patients: readonly PatientView[]): { intro: string; lines: LineView[] } {
+  const scored = patients.filter((p) => p.fact.newcomer !== null);
+  const missing = patients.filter((p) => p.fact.newcomer === null && p.fact.newcomerNote !== null);
+  const lines = [...scored.map((p) => ({ clock: '', ticket: p.fact.server, prose: p.newcomer, said: null, alarm: false })), ...missingLines(missing.map((p) => p.fact))];
+  return { intro: newcomerIntro(facts, scored.length, missing.length), lines };
 }
 
 const FAILURE_WORDS: Record<string, string> = {
@@ -177,9 +270,8 @@ const TIMELINE_WORDS: Record<string, string> = {
   triaged: 'Triage wrote the work order',
   triage_failed: 'Triage failed',
   ticket_final: 'Ticket closed',
-  status_QUOTA_PAUSED: 'Paused for a usage limit',
+  ticket_not_started: 'Not started',
   status_DEFERRED: 'Deferred to a later night',
-  quota_paused: 'Paused for a usage limit',
   quota_resumed: 'Usage limit lifted, carried on',
   ticket_stopped: 'Ticket stopped before a verdict',
   step_failed: 'A step failed',
@@ -190,9 +282,17 @@ const TIMELINE_WORDS: Record<string, string> = {
   merged: 'A pull request was merged',
 };
 
-const ALARMS = new Set(['run_resumed', 'lock_taken_over', 'log_recovered', 'examine_failed', 'triage_failed', 'ticket_stopped', 'step_failed', 'run_failed', 'merged', 'status_DEFERRED']);
+/** Failures, a merge the crew must never make among them, and tickets left unfinished. Nothing else is an alarm. */
+const ALARMS = new Set(['examine_failed', 'triage_failed', 'step_failed', 'run_failed', 'merged', 'ticket_stopped', 'status_DEFERRED', 'ticket_not_started']);
+
+function pauseLine(t: TimelineFact): LineView {
+  const base = { clock: t.clock, ticket: t.subject, said: t.said, alarm: false };
+  if (t.resumedClock === null) return { ...base, prose: 'Paused for a usage limit; the log shows no resume' };
+  return { ...base, prose: 'Paused for a usage limit, resumed at', resumed: t.resumedClock };
+}
 
 function timelineLine(t: TimelineFact): LineView {
+  if (t.kind === 'quota_paused') return pauseLine(t);
   const failed = (FAILED_STATUSES as readonly string[]).includes(t.status ?? '');
   const words = TIMELINE_WORDS[t.kind] ?? t.kind;
   return { clock: t.clock, ticket: t.subject, prose: t.status === null ? words : `${words}: ${t.status}`, said: t.said, alarm: ALARMS.has(t.kind) || failed };
@@ -203,10 +303,13 @@ export function proseOf(model: ReportModel): string[] {
   return [
     model.title,
     model.verdict,
+    model.shiftLine,
     model.logLine,
     model.exchangesIntro,
     ...model.exchanges.map((x) => x.prose),
     ...model.patients.flatMap((p) => [p.probes, p.newcomer, p.pr, p.gate]),
+    model.newcomerIntro,
+    ...model.newcomer.map((n) => n.prose),
     model.failuresIntro,
     ...model.failures.map((f) => f.prose),
     model.refusalsIntro,
@@ -217,14 +320,19 @@ export function proseOf(model: ReportModel): string[] {
 
 export function buildModel(facts: NightFacts, writer?: ProseWriter): ReportModel {
   const shown = exchanges(facts);
+  const patients = facts.patients.map((p) => patientView(p));
+  const newcomer = newcomerSection(facts, patients);
   const drafted: ReportModel = {
     facts,
     title: 'Morning report',
     verdict: verdictLine(facts),
+    shiftLine: shiftLine(facts),
     logLine: logLine(facts),
     exchangesIntro: exchangesIntro(facts, shown.length),
     exchanges: shown,
-    patients: facts.patients.map((p) => patientView(p)),
+    patients,
+    newcomerIntro: newcomer.intro,
+    newcomer: newcomer.lines,
     failuresIntro: failuresIntro(facts),
     failures: facts.failures.map((f) => ({ clock: f.clock, ticket: f.ticket, prose: failureWords(f, facts), said: failureSaid(f), alarm: true })),
     refusalsIntro: refusalsIntro(facts),

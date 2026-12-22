@@ -48,9 +48,9 @@ describe('the report of a night where everything failed', () => {
     expect(html).toContain('After the attempt</span>');
     expect(html).not.toContain('After the repair</span>');
     expect(html).toContain('<a href="https://github.com/night-owner/servers-archived/pull/7">#7</a>');
-    expect(html).toContain('<a href="https://sonarcloud.io/summary?id=x&amp;pullRequest=7">red</a><span class="how">on commit abc</span>');
-    expect(text).toContain('pull request    #7  https://github.com/night-owner/servers-archived/pull/7');
-    expect(text).toContain('gate            red\n      on commit abc');
+    expect(html).toContain('<li>gate <a href="https://sonarcloud.io/summary?id=x&amp;pullRequest=7">red</a> on commit abc<span class="how">slack-odd_data</span></li>');
+    expect(text).toContain('pull request    #7  https://github.com/night-owner/servers-archived/pull/7\n      gate red on commit abc  (slack-odd_data)');
+    expect(text).toContain('NEWCOMER\n  Newcomer did not run this night. The log says why:\n  slack  Could not be scored:\n      "the model gave no answer"');
     expect(html).toContain('<li class="alarm"><time>');
     expect(html).not.toContain('class="side ok"');
   });
@@ -71,12 +71,13 @@ describe('rendering', () => {
   });
 
   it('shows one side of an exchange the log has only half of, and a night with no name', async () => {
-    const log = await logText([ev('ticket_final', { status: 'REPAIRED', reason: 'ok', evidence: { probesBefore: {}, probesAfter: { a: 'PASS' }, saw: { probe: 'p', before: null, after: { tool: 't', isError: true, text: 'clear' } }, pr: null, gate: { green: true, url: null } } }, 'slack-p')]);
+    const log = await logText([ev('ticket_final', { status: 'SKEPTIC_REJECTED', reason: 'no', evidence: { probesBefore: {}, probesAfter: { a: 'PASS' }, saw: { probe: 'p', before: null, after: { tool: 't', isError: true, text: 'clear' } }, pr: null, gate: { green: true, url: null } } }, 'slack-p')]);
     const model = buildModel(computeFacts(log));
     const html = renderHtml(model);
     const text = renderText(model);
     expect(html).toContain('(not in the log)');
-    expect(html).toContain('class="side ok"');
+    expect(html).toContain('class="side bad"');
+    expect(html).toContain('<li>gate green<span class="how">slack-p</span></li>');
     expect(html).toContain('<title>Morning report: night</title>');
     expect(text).toContain('Before: (not in the log)');
     expect(text).toContain('After : t said it failed:');

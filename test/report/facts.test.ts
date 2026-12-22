@@ -19,7 +19,10 @@ describe('computeFacts on the night of 2026-12-19', () => {
     expect(facts.tickets.find((t) => t.id === 'slack-upstream_hang')).toMatchObject({ status: 'REPAIRED', final: true, attempts: 1, evidence: null });
     expect(facts.tickets.find((t) => t.id === 'slack-odd_data')?.notStarted).toEqual({ reason: 'not enough time left to finish it', remainingMinutes: 10, neededMinutes: 20 });
     expect(facts.failures.map((f) => f.kind)).toEqual(Array(4).fill('ticket_not_started'));
-    expect(facts.timeline.map((t) => t.kind)).toEqual(['run_started', 'examined', 'triaged', 'ticket_final', 'newcomer_scored', 'shift_ended']);
+    expect(facts.timeline.map((t) => t.kind)).toEqual(['run_started', 'examined', 'triaged', 'ticket_final', ...Array<string>(4).fill('ticket_not_started'), 'newcomer_scored', 'shift_ended']);
+    expect(facts.window.plannedEndClock).toBe('11:42');
+    expect(facts.window.shift).toMatchObject({ planned: { totalMinutes: 30 }, span: { totalMinutes: 21 }, active: { totalMinutes: 21 }, paused: { totalMinutes: 0 }, againstPlan: { past: false, by: { totalMinutes: 9 } } });
+    expect(facts.patients[0]).toMatchObject({ newcomerOutcome: 'scored', prs: [] });
   });
 });
 
@@ -42,10 +45,17 @@ describe('computeFacts on a night where everything failed', () => {
     expect(facts.failures.find((f) => f.kind === 'infra_deferred')?.said).toBe('github: HTTP 502 from api.github.com');
     const [gitlab, slack] = [facts.patients.find((p) => p.server === 'gitlab'), facts.patients.find((p) => p.server === 'slack')];
     expect(gitlab).toMatchObject({ before: null, after: null, newcomer: null });
-    expect(slack?.prs).toEqual([{ ticket: 'slack-odd_data', number: 7, url: 'https://github.com/night-owner/servers-archived/pull/7' }]);
-    expect(slack?.gates).toEqual([{ ticket: 'slack-odd_data', green: false, commit: 'abc', url: 'https://sonarcloud.io/summary?id=x&pullRequest=7' }]);
+    expect(slack?.prs).toEqual([
+      {
+        number: 7,
+        url: 'https://github.com/night-owner/servers-archived/pull/7',
+        tickets: ['slack-odd_data'],
+        gates: [{ ticket: 'slack-odd_data', green: false, commit: 'abc', url: 'https://sonarcloud.io/summary?id=x&pullRequest=7' }],
+      },
+    ]);
     expect(slack?.after).toMatchObject({ passing: 2, total: 2 });
     expect(slack?.newcomerNote).toBe('the model gave no answer');
+    expect(slack?.newcomerOutcome).toBe('failed');
     expect(facts.tickets.find((t) => t.id === 'slack-secret_echo')).toMatchObject({ status: 'DEFERRED', final: false });
     expect(facts.timeline.map((t) => t.kind)).toContain('status_DEFERRED');
     expect(facts.timeline.at(-1)?.kind).toBe('run_failed');
@@ -96,10 +106,14 @@ describe('computeFacts on odd logs', () => {
     ]);
     expect(facts.failures.map((f) => f.kind)).toEqual(['triage_invalid', 'ticket_stopped']);
     expect(facts.failures[0]?.said).toBe('not JSON');
-    expect(facts.patients.find((p) => p.server === 'slack')?.newcomerNote).toBe('nothing was repaired');
-    expect(facts.timeline.map((t) => t.kind)).toEqual(
-      expect.arrayContaining(['run_resumed', 'status_QUOTA_PAUSED', 'quota_paused', 'quota_resumed', 'lock_taken_over', 'log_recovered', 'run_stopped', 'merged']),
-    );
+    expect(facts.patients.find((p) => p.server === 'slack')).toMatchObject({ newcomerNote: 'nothing was repaired', newcomerOutcome: 'skipped' });
+    expect(facts.tickets.find((t) => t.id === 'slack-bad_args')).toMatchObject({ server: 'slack', probe: 'bad_args' });
+    const kinds = facts.timeline.map((t) => t.kind);
+    expect(kinds).toEqual(expect.arrayContaining(['run_resumed', 'quota_paused', 'lock_taken_over', 'log_recovered', 'run_stopped', 'merged']));
+    // The ticket's move into QUOTA_PAUSED and the resume are the one pause row, not rows of their own.
+    expect(kinds).not.toContain('status_QUOTA_PAUSED');
+    expect(kinds).not.toContain('quota_resumed');
+    expect(facts.timeline.find((t) => t.kind === 'quota_paused')).toMatchObject({ clock: '01:05', resumedClock: '01:06', said: null });
   });
 
   it('tallies verdicts and reads clocks', () => {

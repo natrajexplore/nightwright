@@ -245,8 +245,7 @@ describe('the night shift', () => {
     const { text, html } = buildReport(readFileSync(h.logPath(), 'utf8'));
     expect(text).toContain('1 repaired, 1 refused, 0 failed. Nothing was merged.');
     expect(text).toContain('probes passing  1 of 3, then 3 of 3');
-    expect(text).toContain('pull request    #1  https://github.com/me/servers-archived/pull/1');
-    expect(text).toContain('gate            green\n      on commit c2');
+    expect(text).toContain(`pull request    #1  https://github.com/me/servers-archived/pull/1\n      gate green on commit c2  (${HANG_ID})`);
     expect(text).toContain(`Before: slack_list_channels answered as if it worked:\n      ${FAKE_SAW_BEFORE.text}`);
     expect(text).toContain(`After : slack_list_channels said it failed:\n      ${FAKE_SAW_AFTER.text}`);
     expect(html).toContain('<p class="said">Slack did not answer in time. Safe to retry.</p>');

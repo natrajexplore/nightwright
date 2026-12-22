@@ -66,8 +66,9 @@ describe('npm run report', () => {
 
   it('fails, and writes nothing, when the prose has a number that is not a fact', async () => {
     const folder = await night(NIGHT);
-    expect(await runReport(['--night', NIGHT], io(), { prose: () => ({ verdict: '9 repaired.' }) })).toBe(EXIT_FAILED);
-    expect(err.join('')).toBe("Report not written: the report's prose has numbers that are not in the facts: 9\n");
+    // 9 is a fact of this night now (it ended 9 min before its planned end), so the stray number is one no fact holds.
+    expect(await runReport(['--night', NIGHT], io(), { prose: () => ({ verdict: '987 repaired.' }) })).toBe(EXIT_FAILED);
+    expect(err.join('')).toBe("Report not written: the report's prose has numbers that are not in the facts: 987\n");
     await expect(readFile(join(folder, 'report.html'), 'utf8')).rejects.toThrow('ENOENT');
   });
 

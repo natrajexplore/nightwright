@@ -12,6 +12,9 @@ import { verifyLog } from '../evidence/verify-log.ts';
 export const FAILED_STATUSES = ['NO_PROOF', 'REPAIR_FAILED', 'GATE_RED', 'SKEPTIC_REJECTED'] as const;
 const FINAL_STATUSES = ['REPAIRED', 'REFUSED', ...FAILED_STATUSES] as const;
 
+/** The patient of a ticket whose server no event in the log names. */
+export const UNNAMED_SERVER = '(no server named in the log)';
+
 export interface AgentSawFact {
   tool: string;
   isError: boolean;
@@ -29,6 +32,7 @@ export interface TicketEvidenceFact {
 
 export interface TicketFact {
   id: string;
+  /** The server an event names for it: an examined server its id starts with, or Triage's `server/probe`. */
   server: string;
   probe: string;
   /** The last status the log shows: a final one, or the last move, or QUEUED. */
@@ -55,6 +59,24 @@ export interface NewcomerFact {
   trialsAfter: number;
 }
 
+export interface GateFact {
+  ticket: string;
+  green: boolean;
+  /** The commit SonarQube analysed for this verdict. */
+  commit: string | null;
+  url: string | null;
+}
+
+export interface PullRequestFact {
+  /** Null groups the gates of tickets whose evidence names no pull request. */
+  number: number | null;
+  url: string | null;
+  /** The tickets that pushed to it, in the order they closed. */
+  tickets: string[];
+  /** One verdict per analysed commit, in the order the tickets closed. */
+  gates: GateFact[];
+}
+
 export interface PatientFact {
   server: string;
   before: ProbeTally | null;
@@ -64,8 +86,10 @@ export interface PatientFact {
   newcomer: NewcomerFact | null;
   /** Why there is no Newcomer score, in the log's words. */
   newcomerNote: string | null;
-  prs: { ticket: string; number: number; url: string | null }[];
-  gates: { ticket: string; green: boolean; commit: string | null; url: string | null }[];
+  /** What the log says of the Newcomer on this server: `none` when it says nothing. */
+  newcomerOutcome: 'scored' | 'skipped' | 'failed' | 'none';
+  /** Each pull request once. */
+  prs: PullRequestFact[];
 }
 
 export interface FailureFact {
@@ -92,6 +116,33 @@ export interface TimelineFact {
   /** For a closed ticket, its final status. */
   status: string | null;
   said: string | null;
+  /** For a usage-limit pause, when the log shows it resumed. */
+  resumedClock: string | null;
+}
+
+/** A length of time, in whole minutes and as hours and minutes. */
+export interface DurationFact {
+  totalMinutes: number;
+  hours: number;
+  minutes: number;
+}
+
+export function duration(totalMinutes: number): DurationFact {
+  const total = Math.max(0, Math.round(totalMinutes));
+  return { totalMinutes: total, hours: Math.floor(total / 60), minutes: total % 60 };
+}
+
+/**
+ * The shift in durations that add up: `active + paused = span`, and
+ * `planned ± againstPlan.by = span`.
+ */
+export interface ShiftFact {
+  planned: DurationFact | null;
+  span: DurationFact;
+  active: DurationFact;
+  paused: DurationFact;
+  /** How far past, or short of, the planned length the log runs. */
+  againstPlan: { past: boolean; by: DurationFact } | null;
 }
 
 export interface Counts {
@@ -118,7 +169,10 @@ export interface NightFacts {
     lastClock: string | null;
     spanMinutes: number;
     plannedHours: number | null;
+    /** `HH:MM`, UTC, from the shift's deadline in the log. */
+    plannedEndClock: string | null;
     quotaPausedMinutes: number;
+    shift: ShiftFact;
     restarts: number;
     humanInputs: number;
   };
@@ -199,28 +253,41 @@ function ticketIdOf(name: string): string {
   return name.replace('/', '-');
 }
 
-function splitId(id: string): { server: string; probe: string } {
-  const at = id.indexOf('-');
-  return at < 0 ? { server: id, probe: '' } : { server: id.slice(0, at), probe: id.slice(at + 1) };
+/** Triage names a ticket `server/probe`, so its server is spelled out, hyphens and all. */
+function triageName(name: string): { server: string; probe: string } | null {
+  const at = name.indexOf('/');
+  return at <= 0 ? null : { server: name.slice(0, at), probe: name.slice(at + 1) };
 }
+
+type NewcomerEntry = NewcomerFact | { outcome: 'skipped' | 'failed'; said: string };
 
 class Collector {
   readonly tickets = new Map<string, TicketFact>();
   readonly examined = new Map<string, Record<string, string>>();
   readonly unexamined = new Set<string>();
-  readonly newcomers = new Map<string, NewcomerFact | string>();
+  /** Every server an event's own `server` field names. */
+  readonly servers = new Set<string>();
+  /** Each ticket's server and probe as Triage named them. */
+  readonly named = new Map<string, { server: string; probe: string }>();
+  /** Ticket ids in the order their final event came. */
+  readonly closed: string[] = [];
+  readonly newcomers = new Map<string, NewcomerEntry>();
   readonly failures: FailureFact[] = [];
   readonly refusals = new Map<string, string | null>();
   readonly timeline: TimelineFact[] = [];
+  /** Pause rows not yet resumed. */
+  readonly openPauses: TimelineFact[] = [];
   night: string | null = null;
   targetRepo: string | null = null;
   plannedHours: number | null = null;
+  deadline: string | null = null;
   merged = 0;
 
   ticket(id: string): TicketFact {
     let found = this.tickets.get(id);
     if (found === undefined) {
-      found = { id, ...splitId(id), status: 'QUEUED', final: false, reason: null, attempts: null, evidence: null, notStarted: null };
+      // The server and the probe are settled once the whole log is read (`nameTickets`).
+      found = { id, server: UNNAMED_SERVER, probe: '', status: 'QUEUED', final: false, reason: null, attempts: null, evidence: null, notStarted: null };
       this.tickets.set(id, found);
     }
     return found;
@@ -230,9 +297,11 @@ class Collector {
     this.failures.push({ seq: record.seq, clock: clockOf(record.ts), ticket: record.ticket, kind, said });
   }
 
-  mark(record: EventRecord, kind: string, said: string | null = null, about: { subject?: string; status?: string } = {}): void {
+  mark(record: EventRecord, kind: string, said: string | null = null, about: { subject?: string | null; status?: string } = {}): TimelineFact {
     const subject = about.subject ?? record.ticket;
-    this.timeline.push({ seq: record.seq, clock: clockOf(record.ts), kind, subject, status: about.status ?? null, said });
+    const row: TimelineFact = { seq: record.seq, clock: clockOf(record.ts), kind, subject, status: about.status ?? null, said, resumedClock: null };
+    this.timeline.push(row);
+    return row;
   }
 }
 
@@ -242,10 +311,15 @@ function onStart(c: Collector, r: EventRecord, d: Detail): void {
   c.night = str(d['night']) ?? c.night;
   c.targetRepo = str(d['targetRepo']) ?? c.targetRepo;
   c.plannedHours = num(d['hours']) ?? c.plannedHours;
+  c.deadline = str(d['deadline']) ?? c.deadline;
   c.mark(r, r.event);
 }
 
 function onTriaged(c: Collector, r: EventRecord, d: Detail): void {
+  for (const name of [...strings(d['tickets']), ...strings(d['refusals'])]) {
+    const named = triageName(name);
+    if (named !== null) c.named.set(ticketIdOf(name), named);
+  }
   for (const name of strings(d['tickets'])) c.ticket(ticketIdOf(name));
   const reasons = record(d['refusalReasons']);
   for (const name of strings(d['refusals'])) c.refusals.set(ticketIdOf(name), str(reasons?.[name]));
@@ -261,6 +335,7 @@ function onFinal(c: Collector, r: EventRecord, d: Detail): void {
   ticket.reason = str(d['reason']);
   ticket.attempts = num(d['attempts']);
   ticket.evidence = evidenceOf(d['evidence']);
+  c.closed.push(ticket.id);
   if (ticket.status === 'REFUSED' && !c.refusals.has(ticket.id)) c.refusals.set(ticket.id, ticket.reason);
   if ((FAILED_STATUSES as readonly string[]).includes(ticket.status)) c.fail(r, ticket.status, ticket.reason);
   c.mark(r, 'ticket_final', ticket.reason, { status: ticket.status });
@@ -271,10 +346,18 @@ function onNotStarted(c: Collector, r: EventRecord, d: Detail): void {
   const reason = str(d['reason']) ?? 'not started';
   c.ticket(r.ticket).notStarted = { reason, remainingMinutes: minutes(num(d['remainingMs']) ?? 0), neededMinutes: minutes(num(d['neededMs']) ?? 0) };
   c.fail(r, 'ticket_not_started', reason);
+  c.mark(r, 'ticket_not_started', reason);
+}
+
+/** The `server` an event names, which also counts it as a known server. */
+function serverField(c: Collector, d: Detail): string | null {
+  const server = str(d['server']);
+  if (server !== null) c.servers.add(server);
+  return server;
 }
 
 function onNewcomer(c: Collector, r: EventRecord, d: Detail): void {
-  const server = str(d['server']);
+  const server = serverField(c, d);
   if (server === null) return;
   const before = record(d['before']);
   const after = record(d['after']);
@@ -289,10 +372,24 @@ function onNewcomer(c: Collector, r: EventRecord, d: Detail): void {
 }
 
 function onNewcomerMissing(c: Collector, r: EventRecord, d: Detail): void {
-  const server = str(d['server']);
+  const server = serverField(c, d);
   const said = str(d['reason']) ?? str(d['error']);
-  if (server !== null && !c.newcomers.has(server)) c.newcomers.set(server, said ?? r.event);
-  if (r.event === 'newcomer_failed') c.fail(r, r.event, said);
+  const outcome = r.event === 'newcomer_failed' ? 'failed' : 'skipped';
+  if (server !== null && !c.newcomers.has(server)) c.newcomers.set(server, { outcome, said: said ?? r.event });
+  if (outcome === 'failed') c.fail(r, r.event, said);
+}
+
+/** A pause is one row; its resume fills in that row instead of adding one. */
+function onQuotaPaused(c: Collector, r: EventRecord, d: Detail): void {
+  c.openPauses.push(c.mark(r, r.event, str(d['reason']), { subject: r.ticket ?? str(d['agent']) }));
+}
+
+function onQuotaResumed(c: Collector, r: EventRecord, d: Detail): void {
+  const subject = r.ticket ?? str(d['agent']);
+  const same = c.openPauses.findLastIndex((row) => row.subject === subject);
+  const [row] = c.openPauses.splice(same < 0 ? -1 : same, 1);
+  if (row === undefined) c.mark(r, r.event, null, { subject });
+  else row.resumedClock = clockOf(r.ts);
 }
 
 /** An event that is a failure, in its own words: the log's `error` field. */
@@ -306,7 +403,8 @@ function onStatus(c: Collector, r: EventRecord, d: Detail): void {
   const to = str(d['to']);
   const ticket = c.ticket(r.ticket);
   if (to !== null && !ticket.final) ticket.status = to;
-  if (to === 'QUOTA_PAUSED' || to === 'DEFERRED') c.mark(r, `status_${to}`, str(d['reason']));
+  // A move into QUOTA_PAUSED is also logged as `quota_paused`, which is its row.
+  if (to === 'DEFERRED') c.mark(r, `status_${to}`, str(d['reason']));
 }
 
 /** An event that only goes on the timeline, saying the first of `fields` the detail has. */
@@ -321,12 +419,12 @@ const HANDLERS: Record<string, Handler> = {
   run_started: onStart,
   run_resumed: onStart,
   examined: (c, r, d) => {
-    const server = str(d['server']);
+    const server = serverField(c, d);
     if (server !== null) c.examined.set(server, verdictMap(d['verdicts']));
     c.mark(r, 'examined', null, server === null ? {} : { subject: server });
   },
   examine_failed: (c, r, d) => {
-    const server = str(d['server']);
+    const server = serverField(c, d);
     if (server !== null) c.unexamined.add(server);
     failureWithError(c, r, d);
   },
@@ -344,8 +442,8 @@ const HANDLERS: Record<string, Handler> = {
   newcomer_scored: onNewcomer,
   newcomer_skipped: onNewcomerMissing,
   newcomer_failed: onNewcomerMissing,
-  quota_paused: marked('resetAt', 'reason'),
-  quota_resumed: marked(),
+  quota_paused: onQuotaPaused,
+  quota_resumed: onQuotaResumed,
   lock_taken_over: marked('reason'),
   log_recovered: marked(),
   run_stopped: marked(),
@@ -366,21 +464,82 @@ function readRecords(text: string): EventRecord[] {
   return records;
 }
 
+/** The longest server an event names, Triage's `server/probe` names included, that `id` starts with. */
+function serverOf(c: Collector, id: string): string {
+  const prefixes = [...c.servers].filter((server) => id.startsWith(`${server}-`));
+  const longest = prefixes.sort((a, b) => b.length - a.length)[0];
+  return longest ?? UNNAMED_SERVER;
+}
+
+function probeOf(c: Collector, ticket: TicketFact): string {
+  const named = c.named.get(ticket.id);
+  if (named?.server === ticket.server) return named.probe;
+  const saw = ticket.evidence?.saw.probe ?? '';
+  if (saw !== '' || ticket.server === UNNAMED_SERVER) return saw;
+  return ticket.id.slice(ticket.server.length + 1);
+}
+
+/** Settles each ticket's server and probe from the servers the whole log names, never by splitting its id at a hyphen. */
+function nameTickets(c: Collector): void {
+  for (const server of c.named.values()) c.servers.add(server.server);
+  for (const ticket of c.tickets.values()) {
+    ticket.server = serverOf(c, ticket.id);
+    ticket.probe = probeOf(c, ticket);
+  }
+}
+
+function prUrl(targetRepo: string | null, pr: number | null): string | null {
+  return targetRepo === null || pr === null ? null : `https://github.com/${targetRepo}/pull/${String(pr)}`;
+}
+
+/** Each pull request once, with one gate verdict per analysed commit under it. */
+export function pullRequestsOf(tickets: readonly TicketFact[], targetRepo: string | null): PullRequestFact[] {
+  const byNumber = new Map<number | null, PullRequestFact>();
+  for (const ticket of tickets) {
+    const evidence = ticket.evidence;
+    if (evidence === null || (evidence.pr === null && evidence.gate === null)) continue;
+    const pr = byNumber.get(evidence.pr) ?? { number: evidence.pr, url: prUrl(targetRepo, evidence.pr), tickets: [], gates: [] };
+    byNumber.set(evidence.pr, pr);
+    pr.tickets.push(ticket.id);
+    const { gate } = evidence;
+    if (gate !== null && !pr.gates.some((seen) => seen.commit !== null && seen.commit === gate.commit)) pr.gates.push({ ticket: ticket.id, ...gate });
+  }
+  return [...byNumber.values()];
+}
+
+function newcomerFacts(entry: NewcomerEntry | undefined): Pick<PatientFact, 'newcomer' | 'newcomerNote' | 'newcomerOutcome'> {
+  if (entry === undefined) return { newcomer: null, newcomerNote: null, newcomerOutcome: 'none' };
+  if ('outcome' in entry) return { newcomer: null, newcomerNote: entry.said, newcomerOutcome: entry.outcome };
+  return { newcomer: entry, newcomerNote: null, newcomerOutcome: 'scored' };
+}
+
 function patientOf(c: Collector, server: string): PatientFact {
   const tickets = [...c.tickets.values()].filter((ticket) => ticket.server === server);
   const withAfter = tickets.filter((ticket) => ticket.evidence !== null && Object.keys(ticket.evidence.probesAfter).length > 0).at(-1);
-  const newcomer = c.newcomers.get(server);
-  const prs = tickets.flatMap((t) => (t.evidence?.pr == null ? [] : [{ ticket: t.id, number: t.evidence.pr, url: c.targetRepo === null ? null : `https://github.com/${c.targetRepo}/pull/${String(t.evidence.pr)}` }]));
-  const gates = tickets.flatMap((t) => (t.evidence?.gate == null ? [] : [{ ticket: t.id, ...t.evidence.gate }]));
+  const closeOrder = (ticket: TicketFact): number => c.closed.indexOf(ticket.id);
+  const inClosingOrder = tickets.filter((ticket) => closeOrder(ticket) >= 0).sort((a, b) => closeOrder(a) - closeOrder(b));
   return {
     server,
     before: tally(c.examined.get(server) ?? {}),
     after: withAfter?.evidence ? tally(withAfter.evidence.probesAfter) : null,
     afterTicket: withAfter?.id ?? null,
-    newcomer: typeof newcomer === 'object' ? newcomer : null,
-    newcomerNote: typeof newcomer === 'string' ? newcomer : null,
-    prs,
-    gates,
+    ...newcomerFacts(c.newcomers.get(server)),
+    prs: pullRequestsOf(inClosingOrder, c.targetRepo),
+  };
+}
+
+/** The shift's durations, from whole minutes, so the sentence built from them adds up. */
+function shiftOf(spanMinutes: number, pausedMinutes: number, plannedHours: number | null): ShiftFact {
+  const span = duration(spanMinutes);
+  const paused = duration(Math.min(pausedMinutes, spanMinutes));
+  const planned = plannedHours === null ? null : duration(plannedHours * 60);
+  const gap = planned === null ? null : span.totalMinutes - planned.totalMinutes;
+  return {
+    planned,
+    span,
+    active: duration(span.totalMinutes - paused.totalMinutes),
+    paused,
+    againstPlan: gap === null ? null : { past: gap > 0, by: duration(Math.abs(gap)) },
   };
 }
 
@@ -404,7 +563,10 @@ export function computeFacts(text: string): NightFacts {
   const { stats } = verified;
   const c = new Collector();
   for (const r of readRecords(text)) HANDLERS[r.event]?.(c, r, detailOf(r));
+  nameTickets(c);
   const servers = [...new Set([...c.examined.keys(), ...c.unexamined, ...[...c.tickets.values()].map((t) => t.server), ...c.newcomers.keys()])];
+  const spanMinutes = minutes(stats.spanMs);
+  const quotaPausedMinutes = minutes(stats.quotaPausedMs);
   const tickets = [...c.tickets.values()].filter((t) => !c.refusals.has(t.id) || t.status !== 'QUEUED');
   return {
     night: c.night,
@@ -416,9 +578,11 @@ export function computeFacts(text: string): NightFacts {
       date: stats.firstTs?.slice(0, 10) ?? null,
       firstClock: stats.firstTs === null ? null : clockOf(stats.firstTs),
       lastClock: stats.lastTs === null ? null : clockOf(stats.lastTs),
-      spanMinutes: minutes(stats.spanMs),
+      spanMinutes,
       plannedHours: c.plannedHours,
-      quotaPausedMinutes: minutes(stats.quotaPausedMs),
+      plannedEndClock: c.deadline === null ? null : clockOf(c.deadline),
+      quotaPausedMinutes,
+      shift: shiftOf(spanMinutes, quotaPausedMinutes, c.plannedHours),
       restarts: stats.restarts,
       humanInputs: stats.humanInputs,
     },

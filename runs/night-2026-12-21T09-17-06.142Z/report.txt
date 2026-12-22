@@ -1,8 +1,9 @@
 Morning report: night-2026-12-21T09-17-06.142Z
-2026-12-21 09:17 to 18:34 UTC
+2026-12-21 09:17 to 18:34 UTC, planned to end at 17:17
 
 13 repaired, 0 refused, 9 failed, 8 not started. Nothing was merged.
-The log is intact: 683 events of work and 1113 heartbeats, over 557 minutes of a planned 8 hours, with no restarts and 397 minutes paused for usage limits.
+Planned shift: 8 h. The log spans 9 h 17 min: 2 h 40 min active and 6 h 37 min paused for usage limits. It ended 1 h 17 min after its planned end.
+The log is intact: 683 events of work and 1113 heartbeats, with no restarts.
 
 BEFORE AND AFTER, AS THE AI AGENT SAW IT
   What an AI agent got back from the server, word for word, before and after.
@@ -49,46 +50,16 @@ BEFORE AND AFTER, AS THE AI AGENT SAW IT
   Before, a failure looked like an answer. Now the agent is told it failed.
 
   github-odd_data (REPAIRED)
-  Before: create_or_update_file answered as if it worked:
-      {
-  "content": {
-    "name": "README.md",
-    "path": "README.md",
-    "sha": "3d21ec53a331a6f037a91c368710b99387d012c1",
-    "size": 16,
-    "url": "https://api.github.com/repos/octo-org/widgets/contents/README.md?ref=main",
-    "html_url" […]
-  After : create_or_update_file answered as if it worked:
-      {
-  "content": {
-    "name": "README.md",
-    "path": "README.md",
-    "sha": "3d21ec53a331a6f037a91c368710b99387d012c1",
-    "size": 16,
-    "url": "https://api.github.com/repos/octo-org/widgets/contents/README.md?ref=main",
-    "html_url" […]
-  The repair was accepted; the agent now sees this instead.
+  The only call the log quotes from this probe reads the same before and after the repair, so it is not the call the repair changed. The log records no call from this probe that went from failing to passing.
 
   slack-odd_data (REPAIRED)
-  Before: slack_list_channels answered as if it worked:
-      []
-  After : slack_list_channels answered as if it worked:
-      []
-  The repair was accepted; the agent now sees this instead.
+  The only call the log quotes from this probe reads the same before and after the repair, so it is not the call the repair changed. The log records no call from this probe that went from failing to passing.
 
   brave-search-odd_data (REPAIRED)
-  Before: brave_web_search answered as if it worked:
-      (empty result)
-  After : brave_web_search answered as if it worked:
-      (empty result)
-  The repair was accepted; the agent now sees this instead.
+  The only call the log quotes from this probe reads the same before and after the repair, so it is not the call the repair changed. The log records no call from this probe that went from failing to passing.
 
   gitlab-bad_args (REPAIRED)
-  Before: create_or_update_file said it failed:
-      MCP error -32603: MCP error -32603: Invalid arguments: project_id: Required
-  After : create_or_update_file said it failed:
-      MCP error -32603: MCP error -32603: Invalid arguments: project_id: Required
-  The repair was accepted; the agent now sees this instead.
+  The only call the log quotes from this probe reads the same before and after the repair, so it is not the call the repair changed. The log records no call from this probe that went from failing to passing.
 
   github-upstream_html (REPAIRED)
   Before: create_or_update_file said it failed:
@@ -176,57 +147,46 @@ BEFORE AND AFTER, AS THE AI AGENT SAW IT
 PATIENTS
   slack
     probes passing  2 of 7, then 7 of 7
-    Newcomer        not scored (see below)
-    pull request    #1, #1, #1  https://github.com/natrajexplore/servers-archived/pull/1  https://github.com/natrajexplore/servers-archived/pull/1  https://github.com/natrajexplore/servers-archived/pull/1
-    gate            green, green, green
-      on commit d4d03f5be64aa03ccd84fd94b1abe61da55fd5fd
-      on commit 4dff1157c92a654ddb2c44a82235bc9c1faf7596
-      on commit 96c08d8954f167a1b3f4aedf5c4f37952bf26c53
+    Newcomer        not scored (see Newcomer below)
+    pull request    #1  https://github.com/natrajexplore/servers-archived/pull/1
+      gate green on commit d4d03f5be64aa03ccd84fd94b1abe61da55fd5fd  (slack-upstream_error)
+      gate green on commit 4dff1157c92a654ddb2c44a82235bc9c1faf7596  (slack-bad_args)
+      gate green on commit 96c08d8954f167a1b3f4aedf5c4f37952bf26c53  (slack-odd_data)
   gitlab
     probes passing  2 of 7, then 6 of 7
-    Newcomer        not scored (see below)
-    pull request    #2, #2  https://github.com/natrajexplore/servers-archived/pull/2  https://github.com/natrajexplore/servers-archived/pull/2
-    gate            green, green
-      on commit 5508181fab56e5e3fd769889b02d31eaa1ea5125
-      on commit b545eba849838b6c743ade192e3e124ac81aa0d7
+    Newcomer        not scored (see Newcomer below)
+    pull request    #2  https://github.com/natrajexplore/servers-archived/pull/2
+      gate green on commit 5508181fab56e5e3fd769889b02d31eaa1ea5125  (gitlab-bad_args)
+      gate green on commit b545eba849838b6c743ade192e3e124ac81aa0d7  (gitlab-upstream_error)
   github
     probes passing  2 of 7, then 5 of 7
-    Newcomer        not scored (see below)
-    pull request    #7, #7, #7  https://github.com/natrajexplore/servers-archived/pull/7  https://github.com/natrajexplore/servers-archived/pull/7  https://github.com/natrajexplore/servers-archived/pull/7
-    gate            green, green, green
-      on commit c49d4690dee5f31d83640afc5f54b9425f63843f
-      on commit 2083889feb3c838636902c26ac9876b51bf7ffdb
-      on commit fdfa526305bd7ba3c961200341311bae81f50b50
+    Newcomer        not scored (see Newcomer below)
+    pull request    #7  https://github.com/natrajexplore/servers-archived/pull/7
+      gate green on commit c49d4690dee5f31d83640afc5f54b9425f63843f  (github-upstream_hang)
+      gate green on commit 2083889feb3c838636902c26ac9876b51bf7ffdb  (github-odd_data)
+      gate green on commit fdfa526305bd7ba3c961200341311bae81f50b50  (github-upstream_html)
   google-maps
-    probes passing  2 of 7, then not in the log
-    Newcomer        not scored (see below)
-    pull request    none in the log
-    gate            not in the log
+    probes passing  2 of 7, then 6 of 7
+    Newcomer        not scored (see Newcomer below)
+    pull request    #6  https://github.com/natrajexplore/servers-archived/pull/6
+      gate green on commit 1da6e5b970500ecc067bbfa4522ac9b5d8bbfd47  (google-maps-upstream_hang)
+      gate green on commit 0c7e4d87f16f7aa3cd4770640fdfa8814dfeef2e  (google-maps-bad_args)
+      gate green on commit cd34b48f326bdf198305aa709d1645be449df290  (google-maps-upstream_error)
   brave-search
-    probes passing  2 of 7, then not in the log
-    Newcomer        not scored (see below)
-    pull request    none in the log
-    gate            not in the log
+    probes passing  2 of 7, then 3 of 7
+    Newcomer        not scored (see Newcomer below)
+    pull request    #8  https://github.com/natrajexplore/servers-archived/pull/8
+      gate green on commit c0cc9ca67e7212436f6e9021332f09cfd53d8aa2  (brave-search-odd_data)
   everart
     probes passing  2 of 7, then 4 of 7
-    Newcomer        not scored (see below)
+    Newcomer        not scored (see Newcomer below)
     pull request    #9  https://github.com/natrajexplore/servers-archived/pull/9
-    gate            green
-      on commit 3528f078f8d8a18c60f4d7634344c98b2b2132f1
-  google
-    probes passing  not examined, then 6 of 7
-    Newcomer        not scored
-    pull request    #6, #6, #6  https://github.com/natrajexplore/servers-archived/pull/6  https://github.com/natrajexplore/servers-archived/pull/6  https://github.com/natrajexplore/servers-archived/pull/6
-    gate            green, green, green
-      on commit 1da6e5b970500ecc067bbfa4522ac9b5d8bbfd47
-      on commit 0c7e4d87f16f7aa3cd4770640fdfa8814dfeef2e
-      on commit cd34b48f326bdf198305aa709d1645be449df290
-  brave
-    probes passing  not examined, then 3 of 7
-    Newcomer        not scored
-    pull request    #8  https://github.com/natrajexplore/servers-archived/pull/8
-    gate            green
-      on commit c0cc9ca67e7212436f6e9021332f09cfd53d8aa2
+      gate green on commit 3528f078f8d8a18c60f4d7634344c98b2b2132f1  (everart-upstream_error)
+
+NEWCOMER
+  Newcomer did not run this night. The log says why:
+  slack, gitlab, github, google-maps, brave-search, everart  Skipped:
+      "not enough time left (0s left, 5m 00s needed)"
 
 WHAT WENT WRONG
   Every failure the log records, in the order it happened. None is left out.
@@ -293,11 +253,8 @@ TIMELINE (UTC)
       "Prover ended FAILED (exit 1)"
   10:35  google-maps-odd_data  Ticket closed: REPAIR_FAILED
       "probe odd_data still fails"
-  10:47  github-odd_data  Paused for a usage limit
+  10:47  github-odd_data  Paused for a usage limit, resumed at 13:30
       "Surgeon hit the provider's usage limit"
-  10:47  github-odd_data  Paused for a usage limit
-      "2026-12-21T13:30:00.000Z"
-  13:30  github-odd_data  Usage limit lifted, carried on
   13:38  github-odd_data  Ticket closed: REPAIRED
       "Skeptic accepted: I could not refute the repair. Every schema parse of a GitHub reply shown in the diff now goes through parseReply, which gives an isError result naming the upstream fields at fault, while bad caller input is still reported as invalid input. limitOutput cuts every tool result at 40,000 characters with an explicit label, inside the unchanged deadline. The regression test exercises both symptoms with real assertions, no tool or argument is removed, nothing detects the fake upstream, no token is exposed, and the only extra change, the added 'reply' field in update_pull_request_branch, keeps success: true."
   13:40  gitlab-odd_data  Ticket closed: NO_PROOF
@@ -316,12 +273,25 @@ TIMELINE (UTC)
       "Skeptic accepted: The shared fetch wrapper now throws GitLabApiError for every non-ok response, which replaces the identical per-function checks, and the handler returns it with isError: true, the real status and retry advice that depends on that status. The 10 s timeout, the tools and their arguments are unchanged, and the message contains only the status and fixed text, so no token can leak. The regression test runs the real server on all 9 tools with 401, 404, 429 and 500 and can fail, and I found no special-casing of the fake upstream in the repair."
   14:33  google-maps-upstream_error  Ticket closed: REPAIRED
       "Skeptic accepted: I could not refute it: `fetchJson` now throws on any non-2xx status with the HTTP code, status-specific retry advice and the API's own reason, and the probes show this as `isError` results for all 28 upstream errors. The 20 s abort still covers reading the error body, because `signal.aborted` is still checked in the catch. The regression test asserts the status, the retry advice and `isError` for all 7 tools, and the diff has no test special-casing, removed behaviour or new key exposure."
-  14:35  everart-upstream_error  Paused for a usage limit
+  14:35  everart-upstream_error  Paused for a usage limit, resumed at 18:30
       "Prover hit the provider's usage limit"
-  14:35  everart-upstream_error  Paused for a usage limit
-      "2026-12-21T18:30:00.000Z"
-  18:30  everart-upstream_error  Usage limit lifted, carried on
   18:34  everart-upstream_error  Ticket closed: REPAIRED
       "Skeptic accepted: The interceptor on the SDK's own axios instance throws for every status >= 400, so failures still surface as isError results, now naming the HTTP status and giving sensible retry advice (probe upstream_error went from FAIL to PASS, and upstream_html also passes). The regression test asserts isError, the status code, retry wording and that the fake API was really called; the repair has no test or probe special-casing, leaves the tool and its arguments unchanged, and adds no new secret exposure, since the upstream body was already echoed before. The remaining upstream_hang, odd_data and bad_args failures existed before the repair and are outside this ticket."
+  18:34  google-maps-upstream_html  Not started
+      "not enough time left to finish it"
+  18:34  everart-upstream_html  Not started
+      "not enough time left to finish it"
+  18:34  brave-search-upstream_html  Not started
+      "not enough time left to finish it"
+  18:34  everart-odd_data  Not started
+      "not enough time left to finish it"
+  18:34  github-bad_args  Not started
+      "not enough time left to finish it"
+  18:34  brave-search-bad_args  Not started
+      "not enough time left to finish it"
+  18:34  gitlab-upstream_html  Not started
+      "not enough time left to finish it"
+  18:34  brave-search-upstream_error  Not started
+      "not enough time left to finish it"
   18:34  Shift ended
       "the hours are up"

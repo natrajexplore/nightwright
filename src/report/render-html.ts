@@ -4,7 +4,7 @@
  * a bed: paper, ruled lines, small-caps labels, plain type, and colour only
  * where something needs attention. Light and dark follow the reader's setting.
  */
-import type { AgentSawFact } from './facts.ts';
+import type { AgentSawFact, GateFact, PullRequestFact } from './facts.ts';
 import type { ExchangeView, LineView, PatientView, ReportModel } from './model.ts';
 
 export function escapeHtml(text: string): string {
@@ -56,6 +56,10 @@ ul.verdicts{list-style:none;margin:.3rem 0 0;padding:0;display:flex;flex-wrap:wr
 ul.verdicts li{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75rem;padding:.05rem .4rem;border:1px solid var(--rule)}
 ul.verdicts li.PASS{color:var(--ok)}
 ul.verdicts li.FAIL,ul.verdicts li.INVALID{color:var(--bad)}
+ul.prs,ul.gates{list-style:none;margin:0;padding:0}
+ul.prs>li+li{margin-top:.4rem}
+ul.gates{margin:.15rem 0 0 .8rem}
+ul.gates li{font-size:.82rem}
 ol.log{list-style:none;margin:0;padding:0}
 ol.log li{display:grid;grid-template-columns:3.4rem 1fr;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--line)}
 ol.log time{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;color:var(--soft)}
@@ -77,26 +81,39 @@ function side(label: string, value: AgentSawFact | null, good: boolean): string 
 
 function exchange(x: ExchangeView): string {
   const fixed = x.status === 'REPAIRED';
-  return `<article class="exchange"><header><span>${e(x.ticket)}</span><span>${e(x.status)}</span></header><div class="pair">${side('Before', x.before, false)}${side(fixed ? 'After the repair' : 'After the attempt', x.after, fixed)}</div><p class="change">${e(x.prose)}</p></article>`;
+  const pair = x.pairShown ? `<div class="pair">${side('Before', x.before, false)}${side(fixed ? 'After the repair' : 'After the attempt', x.after, fixed)}</div>` : '';
+  return `<article class="exchange"><header><span>${e(x.ticket)}</span><span>${e(x.status)}</span></header>${pair}<p class="change">${e(x.prose)}</p></article>`;
 }
 
 function verdictList(verdicts: Record<string, string>): string {
   return `<ul class="verdicts">${Object.entries(verdicts).map(([probe, status]) => `<li class="${e(status)}">${e(probe)} ${e(status)}</li>`).join('')}</ul>`;
 }
 
+function gateItem(g: GateFact): string {
+  const commit = g.commit === null ? '' : ` on commit ${e(g.commit)}`;
+  return `<li>gate ${link(g.url, g.green ? 'green' : 'red')}${commit}<span class="how">${e(g.ticket)}</span></li>`;
+}
+
+/** Each pull request once, its gate verdicts, one per commit, under it. */
+function prItem(pr: PullRequestFact): string {
+  const label = pr.number === null ? e('none in the log') : link(pr.url, `#${String(pr.number)}`);
+  const gates = pr.gates.length === 0 ? `<li>${e('gate not in the log')}</li>` : pr.gates.map((g) => gateItem(g)).join('');
+  return `<li>${label}<ul class="gates">${gates}</ul></li>`;
+}
+
 function patientRow(p: PatientView): string {
   const before = p.fact.before === null ? '' : `<span class="label">before</span>${verdictList(p.fact.before.verdicts)}`;
   const after = p.fact.after === null ? '' : `<span class="label">after</span>${verdictList(p.fact.after.verdicts)}`;
   const verdicts = before + after;
-  const prs = p.fact.prs.length === 0 ? e(p.pr) : p.fact.prs.map((x) => link(x.url, `#${String(x.number)}`)).join(', ');
-  const gates = p.fact.gates.length === 0 ? e(p.gate) : p.fact.gates.map((g) => `${link(g.url, g.green ? 'green' : 'red')}${g.commit === null ? '' : `<span class="how">on commit ${e(g.commit)}</span>`}`).join(', ');
-  return `<tr><td data-label="Patient" class="mono">${e(p.fact.server)}</td><td data-label="Probes passing" class="mono">${e(p.probes)}${verdicts}</td><td data-label="Newcomer" class="mono">${e(p.newcomer)}</td><td data-label="Pull request" class="mono">${prs}</td><td data-label="Gate" class="mono">${gates}</td></tr>`;
+  const prs = p.fact.prs.length === 0 ? e(p.pr) : `<ul class="prs">${p.fact.prs.map((x) => prItem(x)).join('')}</ul>`;
+  return `<tr><td data-label="Patient" class="mono">${e(p.fact.server)}</td><td data-label="Probes passing" class="mono">${e(p.probes)}${verdicts}</td><td data-label="Newcomer" class="mono">${e(p.newcomer)}</td><td data-label="Pull request and gate" class="mono">${prs}</td></tr>`;
 }
 
 function logItem(view: LineView): string {
   const ticket = view.ticket === null ? '' : `<span class="ticket">${e(view.ticket)}</span>`;
   const said = view.said === null ? '' : `<q>${e(view.said)}</q>`;
-  return `<li class="${view.alarm ? 'alarm' : ''}"><time>${e(view.clock)}</time><div>${ticket}<span class="what">${e(view.prose)}</span>${said}</div></li>`;
+  const resumed = view.resumed === undefined ? '' : ` ${e(view.resumed)}`;
+  return `<li class="${view.alarm ? 'alarm' : ''}"><time>${e(view.clock)}</time><div>${ticket}<span class="what">${e(view.prose)}${resumed}</span>${said}</div></li>`;
 }
 
 function list(items: readonly LineView[]): string {
@@ -110,7 +127,7 @@ function field(label: string, value: string): string {
 function head(model: ReportModel): string {
   const { facts } = model;
   const w = facts.window;
-  return `<section class="chart-head"><h1>Nightwright · ${e(model.title)}</h1><p class="verdict">${e(model.verdict)}</p><p class="logline">${e(model.logLine)}</p><dl class="fields">${field('Night', facts.night ?? 'unnamed')}${field('Date', w.date ?? 'unknown')}${field('Window, UTC', `${w.firstClock ?? '?'} to ${w.lastClock ?? '?'}`)}${field('Fork', facts.targetRepo ?? 'not in the log')}</dl></section>`;
+  return `<section class="chart-head"><h1>Nightwright · ${e(model.title)}</h1><p class="verdict">${e(model.verdict)}</p><p class="logline">${e(model.shiftLine)}</p><p class="logline">${e(model.logLine)}</p><dl class="fields">${field('Night', facts.night ?? 'unnamed')}${field('Date', w.date ?? 'unknown')}${field('Window, UTC', `${w.firstClock ?? '?'} to ${w.lastClock ?? '?'}`)}${field('Planned end, UTC', w.plannedEndClock ?? 'not in the log')}${field('Fork', facts.targetRepo ?? 'not in the log')}</dl></section>`;
 }
 
 /** The text a reader sees on a page this module wrote: no style sheet, no tags, entities decoded. */
@@ -135,7 +152,8 @@ export function renderHtml(model: ReportModel): string {
   const body = [
     head(model),
     `<section><h2>Before and after, as the AI agent saw it</h2>${exchanges}</section>`,
-    `<section><h2>Patients</h2><table class="chart"><thead><tr><th>Patient</th><th>Probes passing</th><th>Newcomer</th><th>Pull request</th><th>Gate</th></tr></thead><tbody>${model.patients.map((p) => patientRow(p)).join('')}</tbody></table></section>`,
+    `<section><h2>Patients</h2><table class="chart"><thead><tr><th>Patient</th><th>Probes passing</th><th>Newcomer</th><th>Pull request and gate</th></tr></thead><tbody>${model.patients.map((p) => patientRow(p)).join('')}</tbody></table></section>`,
+    `<section><h2>Newcomer</h2><p>${e(model.newcomerIntro)}</p>${list(model.newcomer)}</section>`,
     `<section><h2>What went wrong</h2><p>${e(model.failuresIntro)}</p>${failures}</section>`,
     `<section><h2>What I refused, and why</h2><p>${e(model.refusalsIntro)}</p>${list(model.refusals)}</section>`,
     `<section><h2>Timeline, UTC</h2>${list(model.timeline)}</section>`,
