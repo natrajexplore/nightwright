@@ -14,7 +14,9 @@
  * 5. Score the Newcomer before and after on each server that got a repair,
  *    even past the planned end, each within a hard cap. Every server it takes
  *    up gets `newcomer_started`, then `newcomer_scored`, `newcomer_skipped` with
- *    the reason, or `newcomer_failed`. Once this phase begins a restart takes no
+ *    the reason, or `newcomer_failed`. An answer still out at the cap, or when
+ *    the shift stops, has its `claude` process group killed, and the reason
+ *    says so; a stop is logged as `newcomer_stopped`, which settles nothing. Once this phase begins a restart takes no
  *    more tickets and scores only the servers the log has not settled.
  *
  * A heartbeat says what runs and what it waits for, once a minute. A usage
@@ -30,7 +32,7 @@ import type { Redactor } from '../evidence/redact.ts';
 import { formatDuration } from '../evidence/verify-log.ts';
 import type { Examination } from '../examiner/examine.ts';
 import { scoreLine, scoreNewcomer, type NewcomerScore, type NewcomerTaskFile } from '../newcomer/score.ts';
-import type { NewcomerPort } from '../ports/agents.ts';
+import type { NewcomerAnswer, NewcomerPort, NewcomerRequest } from '../ports/agents.ts';
 import type { ProcessIdentity, ProcessTable } from '../ports/process.ts';
 import type { ClockPort, TicketLedgerPort, TicketPorts, TicketSpec } from '../ports/ticket.ts';
 import { isFinalStatus, type TicketStatus } from '../ticket/status.ts';
@@ -54,6 +56,7 @@ export const SHIFT_EVENTS = Object.freeze({
   triageFailed: 'triage_failed',
   notStarted: 'ticket_not_started',
   newcomerStarted: 'newcomer_started',
+  newcomerStopped: 'newcomer_stopped',
   newcomerScored: 'newcomer_scored',
   newcomerSkipped: 'newcomer_skipped',
   newcomerFailed: 'newcomer_failed',
@@ -67,6 +70,11 @@ export const SHIFT_EVENTS = Object.freeze({
  * and after: 20 answers, about 15 s each.
  */
 export const NEWCOMER_SERVER_MS = 5 * 60_000;
+/**
+ * How long a stopped Newcomer answer has to end: the command port's grace
+ * before its SIGKILL, nw-guard's own second inside it, and some more.
+ */
+export const NEWCOMER_STOP_SETTLE_MS = 3_000;
 
 /** The night's real or fake world, for one night's folder. */
 export interface ShiftWorld {
@@ -95,6 +103,8 @@ export interface ShiftOptions {
   newcomerTrials: number;
   /** The Newcomer's time per repaired server, kept back and capped. Default {@link NEWCOMER_SERVER_MS}. */
   newcomerMs?: number;
+  /** How long a stopped Newcomer answer has to end. Default {@link NEWCOMER_STOP_SETTLE_MS}. */
+  newcomerStopSettleMs?: number;
   world: (nightDir: string) => ShiftWorld;
   processes: ProcessTable;
   self: ProcessIdentity;
@@ -374,16 +384,41 @@ async function within<T>(work: Promise<T>, ms: number, limit: () => Error): Prom
   }
 }
 
+/** The last answer asked for: its stop, whether its call has ended, and whether it ended after its signal fired. */
+interface InFlight {
+  stop: AbortController;
+  settled: boolean;
+  endedOnStop: boolean;
+  done: Promise<void>;
+}
+
+/** A Newcomer held to a cap, and a way to end the answer it has in flight. */
+interface CappedNewcomer {
+  port: NewcomerPort;
+  /**
+   * Stops the answer in flight, if there is one, waits for its call to end, and
+   * says how that went, for the log: an empty string when none was in flight.
+   */
+  stopInFlight(): Promise<string>;
+}
+
+function stopSettleMs(shift: Shift): number {
+  return shift.options.newcomerStopSettleMs ?? NEWCOMER_STOP_SETTLE_MS;
+}
+
 /**
  * The Newcomer, held to `capMs` on one server: no answer is asked for once the
- * cap is spent, an answer still out at the cap is given up on, and a usage
- * limit that resets past the cap is not waited for. `total` is how many
- * answers the score takes, for the reason.
+ * cap is spent, an answer still out at the cap is stopped, and a usage limit
+ * that resets past the cap is not waited for. Each answer gets a signal of its
+ * own, which also fires when the shift stops; the real Newcomer kills that
+ * call's whole process group when it fires (`guardedNewcomer`). `total` is how
+ * many answers the score takes, for the reason.
  */
-function cappedNewcomer(shift: Shift, capMs: number, total: number): NewcomerPort {
+function cappedNewcomer(shift: Shift, capMs: number, total: number): CappedNewcomer {
   const endMs = shift.options.now().getTime() + capMs;
   const leftMs = (): number => endMs - shift.options.now().getTime();
   let answers = 0;
+  let current: InFlight | undefined;
   const reached = (what: string): NewcomerCapReached => new NewcomerCapReached(`${what} its ${formatDuration(capMs)} cap, after ${String(answers)} of ${String(total)} answers`);
   const hooks = pauseHooks(shift, 'Newcomer');
   const capped: PauseHooks = {
@@ -394,14 +429,59 @@ function cappedNewcomer(shift: Shift, capMs: number, total: number): NewcomerPor
     },
   };
   const patient = quotaPatientNewcomer(shift.world.newcomer, capped);
-  return {
-    choose: async (request) => {
-      if (leftMs() <= 0) throw reached('stopped at');
-      const answer = await within(patient.choose(request), leftMs(), () => reached('stopped at'));
-      answers += 1;
-      return answer;
-    },
+  const begin = (request: NewcomerRequest): Promise<NewcomerAnswer> => {
+    const stop = new AbortController();
+    const signal = AbortSignal.any([stop.signal, shift.options.signal]);
+    const call = patient.choose({ ...request, signal });
+    const entry: InFlight = { stop, settled: false, endedOnStop: false, done: Promise.resolve() };
+    // An answer that came is no answer killed, even if the stop fired as it came.
+    const settle = (endedOnStop: boolean): void => {
+      entry.settled = true;
+      entry.endedOnStop = endedOnStop;
+    };
+    entry.done = call.then(
+      () => {
+        settle(false);
+      },
+      () => {
+        settle(signal.aborted);
+      },
+    );
+    current = entry;
+    return call;
   };
+  const stopInFlight = async (): Promise<string> => {
+    const entry = current;
+    // An answer that ended by itself is not in flight; one the shift's stop ended was, and was killed.
+    if (entry === undefined || (entry.settled && !entry.endedOnStop)) return '';
+    entry.stop.abort();
+    const settleMs = stopSettleMs(shift);
+    await within(entry.done, settleMs, () => new Error('the answer did not end')).catch(() => undefined);
+    return entry.settled ? '; the answer in flight was stopped and its process group killed' : `; the answer in flight was stopped but had not ended ${formatDuration(settleMs)} later`;
+  };
+  return {
+    port: {
+      choose: async (request) => {
+        throwIfStopped(shift.options.signal);
+        if (leftMs() <= 0) throw reached('stopped at');
+        const answer = await within(begin(request), leftMs(), () => reached('stopped at'));
+        answers += 1;
+        return answer;
+      },
+    },
+    stopInFlight,
+  };
+}
+
+/**
+ * The shift stopped while the Newcomer scored `server`. Logged as
+ * `newcomer_stopped`, not `newcomer_skipped`, so the server stays unsettled
+ * and a restart scores it again.
+ */
+async function stoppedNewcomer(shift: Shift, server: string, inFlight: string): Promise<void> {
+  const reason = `the shift was stopped${inFlight}; a restart scores ${server} again`;
+  await append(shift, null, SHIFT_EVENTS.newcomerStopped, { server, reason });
+  shift.options.out(`Newcomer on ${server}: stopped, ${reason}\n`);
 }
 
 async function startNewcomer(shift: Shift, server: string, repaired: Repaired, capMs: number): Promise<void> {
@@ -420,14 +500,15 @@ async function scoreServer(shift: Shift, server: string, repaired: Repaired): Pr
   if (after === undefined) return skipNewcomer(shift, server, 'no recording of the repaired tool list in this night');
   const file = await shift.world.newcomerTasks(server);
   shift.board.set(`the Newcomer on ${server}`, 'the Newcomer model to pick a tool for each task');
-  const newcomer = cappedNewcomer(shift, capMs, file.tasks.length * shift.options.newcomerTrials * 2);
+  const capped = cappedNewcomer(shift, capMs, file.tasks.length * shift.options.newcomerTrials * 2);
   const run = (tools: unknown[], label: string): Promise<NewcomerScore> =>
-    endedOnStop(scoreNewcomer({ file, tools, label, trials: shift.options.newcomerTrials, newcomer }), shift.options.signal);
+    endedOnStop(scoreNewcomer({ file, tools, label, trials: shift.options.newcomerTrials, newcomer: capped.port }), shift.options.signal);
   let scores: { before: NewcomerScore; after: NewcomerScore };
   try {
     scores = { before: await run(before, 'before'), after: await run(after, 'after') };
   } catch (error) {
-    if (error instanceof NewcomerCapReached) return skipNewcomer(shift, server, error.message);
+    if (error instanceof NewcomerCapReached) return skipNewcomer(shift, server, `${error.message}${await capped.stopInFlight()}`);
+    if (isStopRequested(error)) await stoppedNewcomer(shift, server, await capped.stopInFlight());
     throw error;
   }
   await shift.world.saveEvidence(`newcomer-${server}.json`, scores);

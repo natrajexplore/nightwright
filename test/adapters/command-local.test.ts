@@ -61,6 +61,19 @@ describe('createLocalCommandPort', () => {
     expect(await stoppable.run(request('process.exit(3)'))).toMatchObject({ exitCode: null, stderr: 'not started: the run is stopping\n' });
   }, 15_000);
 
+  it("stops only the program whose request's signal fires, and starts none whose signal already fired", async () => {
+    const stop = new AbortController();
+    const own = createLocalCommandPort(new AbortController().signal);
+    const request = (script: string, signal?: AbortSignal) => ({ command: process.execPath, args: ['-e', script], cwd: process.cwd(), env: {}, timeoutMs: 30_000, ...(signal === undefined ? {} : { signal }) });
+    const stopped = own.run(request('setInterval(() => undefined, 1000)', stop.signal));
+    const other = own.run(request('setTimeout(() => process.exit(4), 800)'));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    stop.abort();
+    expect(await stopped).toMatchObject({ exitCode: null, timedOut: false });
+    expect(await other).toMatchObject({ exitCode: 4 });
+    expect(await port.run(request('process.exit(3)', stop.signal))).toMatchObject({ exitCode: null, stderr: 'not started: the run is stopping\n' });
+  }, 15_000);
+
   it('cuts very long output and says so', async () => {
     const result = await node(`process.stdout.write("x".repeat(${String(OUTPUT_LIMIT + 10)}))`);
     expect(result.stdout).toContain(`[output cut at ${String(OUTPUT_LIMIT)} characters]`);

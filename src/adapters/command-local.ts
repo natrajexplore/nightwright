@@ -2,16 +2,20 @@
  * The command port on `child_process.spawn`. Each program starts in its own
  * process group with exactly the environment it is given, and the whole group
  * is killed when the time is up, so a test runner's children go with it. When
- * the port's signal fires, the group gets SIGTERM, so git can remove its lock
- * files, then SIGKILL, and no further program starts.
+ * the port's signal or the request's own fires, the group gets SIGTERM, so git
+ * can remove its lock files, then SIGKILL, and no further program starts.
  */
 import { spawn } from 'node:child_process';
 import type { CommandPort, CommandRequest, CommandResult } from '../ports/command.ts';
 
 /** Output kept per stream; the rest is cut, with a note. */
 export const OUTPUT_LIMIT = 2_000_000;
-/** How long a program has to end after a stop's SIGTERM. */
-export const STOP_GRACE_MS = 1_000;
+/**
+ * How long a program has to end after a stop's SIGTERM. Longer than nw-guard's
+ * own second, so a guard that passes the SIGTERM on kills its group itself
+ * before it is killed.
+ */
+export const STOP_GRACE_MS = 1_500;
 
 const NOT_STARTED: CommandResult = { exitCode: null, stdout: '', stderr: 'not started: the run is stopping\n', timedOut: false, durationMs: 0 };
 
@@ -46,10 +50,17 @@ function stopWith(signal: AbortSignal | undefined, pid: number | undefined): () 
   };
 }
 
+/** What stops a program: the port's signal, the request's, or either. */
+function stopSignal(port: AbortSignal | undefined, request: AbortSignal | undefined): AbortSignal | undefined {
+  if (port === undefined) return request;
+  return request === undefined ? port : AbortSignal.any([port, request]);
+}
+
 export function createLocalCommandPort(signal?: AbortSignal): CommandPort {
   return {
     run(request: CommandRequest): Promise<CommandResult> {
-      if (signal?.aborted === true) return Promise.resolve(NOT_STARTED);
+      const stop = stopSignal(signal, request.signal);
+      if (stop?.aborted === true) return Promise.resolve(NOT_STARTED);
       const started = performance.now();
       const stdout = { text: '' };
       const stderr = { text: '' };
@@ -65,7 +76,7 @@ export function createLocalCommandPort(signal?: AbortSignal): CommandPort {
           timedOut = true;
           killGroup(child.pid);
         }, request.timeoutMs);
-        const callOff = stopWith(signal, child.pid);
+        const callOff = stopWith(stop, child.pid);
         const done = (exitCode: number | null, error?: Error): void => {
           clearTimeout(timer);
           callOff();

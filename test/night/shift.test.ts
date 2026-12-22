@@ -8,6 +8,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UsageLimitError } from '../../src/adapters/claude-cli-model.ts';
+import { createLocalCommandPort } from '../../src/adapters/command-local.ts';
+import { guardedNewcomer } from '../../src/agents/newcomer.ts';
 import { buildReport } from '../../src/cli/report.ts';
 import type { Symptom, TriageResult } from '../../src/agents/triage.ts';
 import { createRedactor } from '../../src/evidence/redact.ts';
@@ -21,6 +23,7 @@ import type { NewcomerPort } from '../../src/ports/agents.ts';
 import type { ProcessIdentity, ProcessTable } from '../../src/ports/process.ts';
 import type { ClockPort, TicketPorts } from '../../src/ports/ticket.ts';
 import { scratchDir } from '../evidence/helpers.ts';
+import { fakeClaudeBin, waitGone } from '../fixtures/fake-claude-bin.ts';
 import { FAKE_SAW_AFTER, FAKE_SAW_BEFORE, FakeWorld, type FakeScript } from '../fakes/ticket-ports.ts';
 
 const ME: ProcessIdentity = { pid: 100, startTime: 'boot+100' };
@@ -459,11 +462,78 @@ describe('the night shift', () => {
       expect(h.out.join('')).toContain('Newcomer on slack: skipped, stopped at its 5m 00s cap, after 3 of 4 answers');
     });
 
-    it('ends an answer that does not come within the cap', async () => {
-      const h = await harness({ newcomer: { choose: () => new Promise(() => undefined) } }, { newcomerMs: 50 });
-      await runShift(h.options);
-      expect(await detailOf(h, 'newcomer_skipped')).toEqual({ server: 'slack', reason: 'stopped at its 0s cap, after 0 of 4 answers' });
+    /** A Newcomer whose answers never come, and end only when their signal fires. */
+    const untilStopped = (stops: string[]): NewcomerPort => ({
+      choose: (request) =>
+        new Promise((_resolve, reject) => {
+          request.signal?.addEventListener('abort', () => {
+            stops.push(request.taskId);
+            reject(new Error('killed'));
+          });
+        }),
     });
+
+    it('stops an answer that does not come within the cap, and logs that it was ended', async () => {
+      const stops: string[] = [];
+      const h = await harness({ newcomer: untilStopped(stops) }, { newcomerMs: 50 });
+      await runShift(h.options);
+      expect(await detailOf(h, 'newcomer_skipped')).toEqual({ server: 'slack', reason: 'stopped at its 0s cap, after 0 of 4 answers; the answer in flight was stopped and its process group killed' });
+      expect(stops).toEqual(['t1']);
+    });
+
+    it('says so when a stopped answer does not end', async () => {
+      const h = await harness({ newcomer: { choose: () => new Promise(() => undefined) } }, { newcomerMs: 50, newcomerStopSettleMs: 20 });
+      await runShift(h.options);
+      expect(await detailOf(h, 'newcomer_skipped')).toEqual({ server: 'slack', reason: 'stopped at its 0s cap, after 0 of 4 answers; the answer in flight was stopped but had not ended 0s later' });
+    });
+
+    it('ends the answer in flight when the shift stops, and logs newcomer_stopped, which a restart does not count as settled', async () => {
+      const stops: string[] = [];
+      const inner = untilStopped(stops);
+      const h = await harness({
+        newcomer: {
+          choose: (request) => {
+            setTimeout(() => {
+              h.stop.abort();
+            }, 10);
+            return inner.choose(request);
+          },
+        },
+      });
+      expect(await runShift(h.options)).toMatchObject({ status: 'stopped' });
+      expect(await detailOf(h, 'newcomer_stopped')).toEqual({ server: 'slack', reason: 'the shift was stopped; the answer in flight was stopped and its process group killed; a restart scores slack again' });
+      expect((await events(h)).slice(-2)).toEqual(['newcomer_stopped', 'run_stopped']);
+      expect(stops).toEqual(['t1']);
+      const resumed = await runShift({ ...h.options, signal: new AbortController().signal, world: (dir) => ({ ...h.options.world(dir), newcomer: NEWCOMER }) });
+      expect(resumed).toMatchObject({ status: 'ended' });
+      expect(await detailOf(h, 'newcomer_scored')).toMatchObject({ server: 'slack' });
+    });
+
+    it('leaves no claude process behind after the cap: the whole process group of the answer in flight is killed', async () => {
+      const scratch = await scratchDir();
+      const guardLog = join(scratch.dir, 'guard.log');
+      const pidsFile = join(scratch.dir, 'claude.pids');
+      const env = { PATH: `${await fakeClaudeBin(scratch.dir)}:${process.env['PATH'] ?? ''}`, NW_GUARD_LOG: guardLog, NW_FAKE_CLAUDE_HANG: '1', NW_FAKE_CLAUDE_PIDS: pidsFile };
+      const newcomer = guardedNewcomer({ model: 'claude-cli:fixture', command: createLocalCommandPort(), env, cwd: scratch.dir });
+      try {
+        const h = await harness({ newcomer }, { newcomerMs: 4_000 });
+        await runShift(h.options);
+        expect(await detailOf(h, 'newcomer_skipped')).toEqual({ server: 'slack', reason: 'stopped at its 4s cap, after 0 of 4 answers; the answer in flight was stopped and its process group killed' });
+        const read = (path: string) =>
+          readFileSync(path, 'utf8')
+            .split('\n')
+            .filter((line) => line !== '')
+            .map((line) => JSON.parse(line) as Record<string, number>);
+        const guards = read(guardLog);
+        const claudes = read(pidsFile);
+        expect(guards).toHaveLength(1);
+        expect(claudes).toHaveLength(1);
+        const pids = [...guards.flatMap((g) => [g['guard'] ?? 0, -(g['child'] ?? 0)]), ...claudes.flatMap((c) => [c['claude'] ?? 0, c['child'] ?? 0])];
+        expect(await waitGone(pids)).toEqual([]);
+      } finally {
+        await scratch.cleanup();
+      }
+    }, 20_000);
 
     it('does not wait for a usage limit that resets after its cap, and waits for one that resets within it', async () => {
       const late = await harness({ newcomer: { choose: () => Promise.reject(new UsageLimitError('x', '2026-12-19T02:00:00.000Z')) } });
@@ -508,6 +578,7 @@ describe('the night shift', () => {
       );
       expect(await runShift(h.options)).toMatchObject({ status: 'stopped', tickets: { [HANG_ID]: 'REPAIRED', 'github-upstream_hang': 'REPAIRED' } });
       expect(await loadShift(h.options.stateDir)).toMatchObject({ newcomerPhase: true });
+      expect(await detailOf(h, 'newcomer_stopped')).toEqual({ server: 'github', reason: 'the shift was stopped; a restart scores github again' });
       const before = (await events(h)).length;
       asked.length = 0;
       const resumed = await runShift({ ...h.options, signal: new AbortController().signal });

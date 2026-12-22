@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { NW_GUARD } from '../../src/adapters/guarded-command.ts';
 import type { NightConfig } from '../../src/config/config.ts';
 import { REDACTED, createRedactor } from '../../src/evidence/redact.ts';
 import { realWorld, recordedTools } from '../../src/night/real-shift.ts';
@@ -77,6 +78,13 @@ describe('realWorld', () => {
     const choosing = realWorld({ config: config(dir), nightDir: join(dir, 'runs', 'n'), redactor: createRedactor(), hostEnv: {}, clock: CLOCK, command: answers.port });
     expect(await choosing.newcomer.choose({ server: 'slack', tools: [], taskId: 't1', task: 'do it', trial: 1 })).toEqual({ valid: true, choice: { tool: null, reason: 'none fits' } });
     expect(answers.requests[0]?.args).toContain('haiku');
+    // Each Newcomer call runs under nw-guard, ended with its process group when its signal fires.
+    expect(answers.requests[0]?.command).toBe(process.execPath);
+    expect(answers.requests[0]?.args.slice(0, 5)).toEqual([NW_GUARD, '--deadline-ms', '300000', 'claude', '-p']);
+    const stop = new AbortController();
+    await choosing.newcomer.choose({ server: 'slack', tools: [], taskId: 't1', task: 'do it', trial: 1, signal: stop.signal });
+    stop.abort();
+    expect(answers.requests.at(-1)?.signal?.aborted).toBe(true);
   });
 
   it('fails loudly when a model is not set', async () => {

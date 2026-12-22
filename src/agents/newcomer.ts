@@ -5,7 +5,10 @@
  * (one retry), and code, not the model, scores it (`src/newcomer/score.ts`).
  */
 import type { ProviderRegistry } from '@future-agi/omega-core';
+import { guardedCommands } from '../adapters/guarded-command.ts';
 import type { NewcomerAnswer, NewcomerChoice, NewcomerPort, NewcomerRequest } from '../ports/agents.ts';
+import type { CommandPort } from '../ports/command.ts';
+import { modelProviders } from './models.ts';
 import { dataBlock, limitText, newBoundary } from '../worker/prompt.ts';
 import { askChecked, boundedText, extraKeys, isObject, parseJsonObject, type AgentDefinition, type Checked } from './ask.ts';
 
@@ -75,6 +78,34 @@ export function createNewcomer(options: NewcomerOptions): NewcomerPort {
         check: checkChoice,
       });
       return answer.ok ? { valid: true, choice: answer.value } : { valid: false, problems: answer.problems };
+    },
+  };
+}
+
+export interface GuardedNewcomerOptions {
+  /** The model string from configuration (`NW_NEWCOMER_MODEL`). */
+  model: string;
+  command: CommandPort;
+  /** The model process's whole environment: PATH and HOME, no token. */
+  env: Readonly<Record<string, string>>;
+  cwd: string;
+  /** The guard program. Default: nw-guard. */
+  guard?: string;
+}
+
+/**
+ * The Newcomer on the `claude` CLI, every call under nw-guard in a process
+ * group of its own. When a request's signal fires (its cap is spent, or the
+ * shift stops) that call's whole group is killed; when the orchestrator dies,
+ * the guard kills it.
+ */
+export function guardedNewcomer(options: GuardedNewcomerOptions): NewcomerPort {
+  return {
+    choose: (request) => {
+      const guard = options.guard === undefined ? {} : { guard: options.guard };
+      const command = guardedCommands(options.command, { ...guard, ...(request.signal === undefined ? {} : { signal: request.signal }) });
+      const providers = modelProviders([options.model], { command, env: options.env, cwd: options.cwd });
+      return createNewcomer({ model: options.model, providers }).choose(request);
     },
   };
 }

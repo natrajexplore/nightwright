@@ -252,6 +252,18 @@ async function scenario(target: string, reference: Reference, lockCheck: boolean
   return `killed in ${kill.where}\n      ${reaped}; resumed from superstep ${JSON.stringify(facts.resumedFrom[0])}; reran ${facts.startedAgain.join()}; final ${facts.finalStatuses.join()}`;
 }
 
+/** The PIDs of the hanging stand-in `claude` and of its child, as it noted them. */
+function claudeProcesses(paths: PlugPaths): number[] {
+  if (!existsSync(paths.claudePids)) return [];
+  return readFileSync(paths.claudePids, 'utf8')
+    .split('\n')
+    .filter((line) => line !== '')
+    .flatMap((line) => {
+      const noted = JSON.parse(line) as { claude?: number; child?: number };
+      return [noted.claude ?? 0, noted.child ?? 0];
+    });
+}
+
 /** The shift's log: its night folder is named by the time it started. */
 function shiftLog(dir: string): string {
   const runs = join(dir, 'runs');
@@ -298,10 +310,14 @@ async function newcomerScenario(reference: ShiftReference): Promise<string> {
   const first = startNight(dir, NEWCOMER_TARGET, SHIFT_FIXTURE);
   const where = await waitForPause(paths, first);
   const aliveAtKill = survivors(paths);
+  const claude = claudeProcesses(paths);
+  if (claude.length !== 2 || claude.some((pid) => !exists(pid))) problems.push(`the Newcomer's claude and its child were not both alive at the kill: ${claude.join(', ') || 'none noted'}`);
   process.kill(first.pid, 'SIGKILL');
   await first.exit;
   const orphans = await waitForNoSurvivors(paths, ORPHAN_LIMIT_MS);
   if (orphans.left.length > 0) problems.push(`alive ${String(ORPHAN_LIMIT_MS)} ms after kill -9: ${orphans.left.join(', ')}`);
+  const claudeLeft = claude.filter((pid) => exists(pid));
+  if (claudeLeft.length > 0) problems.push(`the Newcomer's claude processes outlived the kill: ${claudeLeft.join(', ')}`);
   reusePid(paths);
   await runToEnd(startNight(dir, undefined, SHIFT_FIXTURE), 'shift restart');
   const facts = logFacts(shiftLog(dir));
@@ -311,7 +327,7 @@ async function newcomerScenario(reference: ShiftReference): Promise<string> {
   if (existsSync(join(paths.stateDir, 'run.lock'))) problems.push('the run lock was not released');
   if (problems.length > 0) throw new Error(`${problems.join('\n  ')}\n  (kept ${dir})`);
   await rm(dir, { recursive: true, force: true });
-  return `killed in ${where}\n      alive at kill: ${aliveAtKill.join(', ')}; all gone ${String(orphans.ms)} ms later; rescored github only; ${facts.newcomerScored.join('; ')}`;
+  return `killed in ${where}\n      alive at kill: ${aliveAtKill.join(', ')}, claude ${claude.join(' and its child ')}; all gone ${String(orphans.ms)} ms later; rescored github only; ${facts.newcomerScored.join('; ')}`;
 }
 
 async function pool<T>(items: readonly T[], jobs: number, work: (item: T, index: number) => Promise<void>): Promise<void> {

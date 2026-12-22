@@ -15,6 +15,8 @@ export interface NewcomerRequest {
   task: string;
   /** 1 for the first trial. */
   trial: number;
+  /** When it fires, the answer is given up and the process asking for it is killed with its whole process group. */
+  signal?: AbortSignal;
 }
 
 export type NewcomerAnswer = { valid: true; choice: NewcomerChoice } | { valid: false; problems: string[] };

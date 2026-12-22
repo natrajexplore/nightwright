@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { createLocalCommandPort } from '../adapters/command-local.ts';
 import { probesDir } from '../adapters/target-checks.ts';
 import { modelProviders } from '../agents/models.ts';
-import { createNewcomer } from '../agents/newcomer.ts';
+import { guardedNewcomer } from '../agents/newcomer.ts';
 import { triage } from '../agents/triage.ts';
 import { realDeps } from '../cli/examine.ts';
 import { MODEL_ENV, type NightConfig } from '../config/config.ts';
@@ -67,7 +67,7 @@ export function realWorld(options: RealWorldOptions): ShiftWorld {
   const newcomer: NewcomerPort = {
     choose: (request) => {
       const id = model(config, 'newcomerModel');
-      return createNewcomer({ model: id, providers: providers(id) }).choose(request);
+      return guardedNewcomer({ model: id, command, env: toolEnv(hostEnv), cwd: modelCwd() }).choose(request);
     },
   };
   return {

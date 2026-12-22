@@ -12,6 +12,8 @@ export interface CommandRequest {
   /** The program is killed, with its process group, after this long. */
   timeoutMs: number;
   input?: string;
+  /** When it fires, the program's process group gets SIGTERM, then SIGKILL; a program not started yet never starts. */
+  signal?: AbortSignal;
 }
 
 export interface CommandResult {
