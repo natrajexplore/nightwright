@@ -217,6 +217,7 @@ describe('the night shift', () => {
       after: { median: 2, total: 2, trials: [2] },
       line: '0 of 2, then 2 of 2 (1 trial each)',
     });
+    expect(await detailOf(h, 'newcomer_started')).toEqual({ server: 'slack', ticket: HANG_ID, capMs: 300_000, remainingMs: 3_600_000, pastPlannedEnd: false });
     expect(logOk(h)).toBe(true);
     expect(await loadShift(h.options.stateDir)).toMatchObject({ closed: true, order: [HANG_ID, BAD_ARGS_ID], toolsBefore: { slack: [{ name: 'slack_list_channels' }] } });
     expect([...h.evidence.keys()]).toEqual(['triage.json', 'newcomer-slack.json']);
@@ -256,7 +257,7 @@ describe('the night shift', () => {
     const result = await runShift(h.options);
     expect(result).toMatchObject({ status: 'ended', tickets: { [HANG_ID]: 'QUEUED', [BAD_ARGS_ID]: 'REFUSED' } });
     expect(h.fake.calls).toEqual([]);
-    expect(await detailOf(h, 'ticket_not_started')).toEqual({ reason: 'not enough time left to finish it', remainingMs: 900_000, neededMs: 1_500_000 });
+    expect(await detailOf(h, 'ticket_not_started')).toEqual({ reason: 'not enough time left to finish it', remainingMs: 900_000, neededMs: 1_500_000, newcomerReserveMs: 0 });
     expect(await detailOf(h, 'shift_ended')).toMatchObject({ reason: 'no ticket is left that can start and finish in time' });
     expect(await events(h)).not.toContain('newcomer_scored');
   });
@@ -383,18 +384,141 @@ describe('the night shift', () => {
     expect(h.symptoms).toEqual([[]]);
   });
 
-  it('skips the Newcomer without a repaired tool list, or without the time, and logs a failed one', async () => {
+  it('skips the Newcomer without a repaired tool list, and logs a failed one', async () => {
     const noTools = await harness({ toolsAfter: undefined });
     await runShift(noTools.options);
     expect(await detailOf(noTools, 'newcomer_skipped')).toEqual({ server: 'slack', reason: 'no recording of the repaired tool list in this night' });
-    await cleanup?.();
-    const noTime = await harness({}, { hours: 0.1, ticketMs: 60_000, newcomerTrials: 10 });
-    await runShift(noTime.options);
-    expect(await detailOf(noTime, 'newcomer_skipped')).toEqual({ server: 'slack', reason: 'not enough time left (6m 00s left, 10m 00s needed)' });
+    expect((await events(noTools)).filter((name) => name.startsWith('newcomer_'))).toEqual(['newcomer_started', 'newcomer_skipped']);
     await cleanup?.();
     const broken = await harness({ newcomer: { choose: () => Promise.reject(new Error('no answer')) } });
     await runShift(broken.options);
     expect(await detailOf(broken, 'newcomer_failed')).toEqual({ server: 'slack', error: 'no answer' });
+  });
+
+  describe("the Newcomer's time", () => {
+    /** slack's probes take 1 minute and github's 6, so 53 minutes are left after the examinations. */
+    const examineTimed = (at: { ms: number }) => (server: string): Promise<Examination> => {
+      at.ms += server === 'github' ? 360_000 : 60_000;
+      return Promise.resolve(exam(server));
+    };
+
+    it('keeps 5 minutes per repaired server, so a ticket that fits only without them does not start', async () => {
+      const at = { ms: 0 };
+      const h = await timedShift({ examine: examineTimed(at) }, at, { hours: 1 });
+      expect(await runShift(h.options)).toMatchObject({ tickets: { [HANG_ID]: 'REPAIRED', 'github-upstream_hang': 'QUEUED' } });
+      // github needs 25 + 4 × 6 = 49 minutes: 53 are left, but 5 of them are slack's Newcomer's.
+      expect(await detailOf(h, 'ticket_not_started')).toEqual({ reason: "not enough time left to finish it and keep the Newcomer's time", remainingMs: 53 * 60_000, neededMs: 49 * 60_000, newcomerReserveMs: 300_000 });
+      expect(h.out.join('')).toContain('a ticket on github needs 49m 00s, plus 5m 00s kept for the Newcomer on 1 repaired server');
+      expect(await detailOf(h, 'newcomer_scored')).toMatchObject({ server: 'slack' });
+    });
+
+    it('keeps nothing back for a repair that has not happened yet', async () => {
+      const at = { ms: 0 };
+      const examine = (server: string): Promise<Examination> => {
+        at.ms += 420_000;
+        return Promise.resolve(exam(server));
+      };
+      // 53 minutes left and github needs 25 + 4 × 7 = 53: it starts, though its own repair's Newcomer would not fit too.
+      const h = await timedShift({ examine, triage: () => Promise.resolve({ ...ORDER, order: { tickets: [{ server: 'github', probe: 'upstream_hang', failure: 'hangs' }], refusals: [] } }) }, at, { hours: 1, servers: ['github'] });
+      expect(await runShift(h.options)).toMatchObject({ tickets: { 'github-upstream_hang': 'REPAIRED' } });
+      expect(await events(h)).not.toContain('ticket_not_started');
+    });
+
+    it('still scores a repaired server after a usage-limit wait ran the ticket past the planned end', async () => {
+      const at = { ms: 0 };
+      const waiting = (ports: TicketPorts): TicketPorts => ({
+        ...ports,
+        clock: {
+          now: () => new Date(T0 + at.ms),
+          sleep: (ms) => {
+            at.ms += ms;
+            return Promise.resolve();
+          },
+        },
+      });
+      const resetAt = new Date(T0 + 90 * 60_000).toISOString();
+      const h = await harness({ fake: { proveFaults: [{ outcome: 'QUOTA_PAUSED', exitCode: 1, resetAt }] }, ports: waiting }, { hours: 1, now: () => new Date(T0 + at.ms) });
+      expect(await runShift(h.options)).toMatchObject({ tickets: { [HANG_ID]: 'REPAIRED' } });
+      expect(await detailOf(h, 'newcomer_started')).toEqual({ server: 'slack', ticket: HANG_ID, capMs: 300_000, remainingMs: 0, pastPlannedEnd: true });
+      expect(await detailOf(h, 'newcomer_scored')).toMatchObject({ server: 'slack', line: '0 of 2, then 2 of 2 (1 trial each)' });
+      expect(h.out.join('')).toContain('Newcomer on slack: started past the planned end, capped at 5m 00s');
+    });
+
+    it('stops at its cap and logs how far it got', async () => {
+      const at = { ms: 0 };
+      const slow: NewcomerPort = {
+        choose: (request) => {
+          at.ms += 120_000;
+          return NEWCOMER.choose(request);
+        },
+      };
+      const h = await harness({ newcomer: slow }, { now: () => new Date(T0 + at.ms) });
+      await runShift(h.options);
+      expect(await detailOf(h, 'newcomer_skipped')).toEqual({ server: 'slack', reason: 'stopped at its 5m 00s cap, after 3 of 4 answers' });
+      expect(await events(h)).not.toContain('newcomer_scored');
+      expect(h.out.join('')).toContain('Newcomer on slack: skipped, stopped at its 5m 00s cap, after 3 of 4 answers');
+    });
+
+    it('ends an answer that does not come within the cap', async () => {
+      const h = await harness({ newcomer: { choose: () => new Promise(() => undefined) } }, { newcomerMs: 50 });
+      await runShift(h.options);
+      expect(await detailOf(h, 'newcomer_skipped')).toEqual({ server: 'slack', reason: 'stopped at its 0s cap, after 0 of 4 answers' });
+    });
+
+    it('does not wait for a usage limit that resets after its cap, and waits for one that resets within it', async () => {
+      const late = await harness({ newcomer: { choose: () => Promise.reject(new UsageLimitError('x', '2026-12-19T02:00:00.000Z')) } });
+      await runShift(late.options);
+      expect(await detailOf(late, 'newcomer_skipped')).toEqual({ server: 'slack', reason: 'the usage limit resets at 2026-12-19T02:00:00.000Z, past its 5m 00s cap, after 0 of 4 answers' });
+      expect(await events(late)).not.toContain('quota_paused');
+      expect(late.sleeps).toEqual([]);
+      await cleanup?.();
+      let calls = 0;
+      const soon = await harness({
+        newcomer: {
+          choose: (request) => {
+            calls += 1;
+            return calls === 1 ? Promise.reject(new UsageLimitError('x', '2026-12-19T01:01:00.000Z')) : NEWCOMER.choose(request);
+          },
+        },
+      });
+      await runShift(soon.options);
+      expect(await detailOf(soon, 'quota_paused')).toEqual({ agent: 'Newcomer', resetAt: '2026-12-19T01:01:00.000Z', waitMs: 60_000 });
+      expect(await detailOf(soon, 'newcomer_scored')).toMatchObject({ server: 'slack' });
+    });
+
+    it('resumes after a stop during the Newcomer, scoring only the servers not yet scored and taking no ticket', async () => {
+      const asked: string[] = [];
+      let stopped = false;
+      const h = await timedShift(
+        {
+          newcomer: {
+            choose: (request) => {
+              asked.push(request.server);
+              if (request.server === 'github' && !stopped) {
+                stopped = true;
+                h.stop.abort();
+              }
+              return NEWCOMER.choose(request);
+            },
+          },
+          world: { newcomerTasks: (server) => Promise.resolve({ ...TASKS, server }) },
+        },
+        { ms: 0 },
+        { hours: 2 },
+      );
+      expect(await runShift(h.options)).toMatchObject({ status: 'stopped', tickets: { [HANG_ID]: 'REPAIRED', 'github-upstream_hang': 'REPAIRED' } });
+      expect(await loadShift(h.options.stateDir)).toMatchObject({ newcomerPhase: true });
+      const before = (await events(h)).length;
+      asked.length = 0;
+      const resumed = await runShift({ ...h.options, signal: new AbortController().signal });
+      expect(resumed).toMatchObject({ status: 'ended' });
+      expect((await events(h)).slice(before)).toEqual(['run_resumed', 'newcomer_started', 'newcomer_scored', 'shift_ended']);
+      expect(new Set(asked)).toEqual(new Set(['github']));
+      const scored = (await readEvents(h.logPath())).filter((record) => record.event === 'newcomer_scored').map((record) => (record.detail as { server: string }).server);
+      expect(scored).toEqual(['slack', 'github']);
+      expect(h.fake.count('worker.prove')).toBe(2);
+      expect(logOk(h)).toBe(true);
+    });
   });
 
   it('skips the Newcomer when the Examiner saw no tool list', async () => {

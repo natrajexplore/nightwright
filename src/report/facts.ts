@@ -42,7 +42,8 @@ export interface TicketFact {
   attempts: number | null;
   /** Null when the log's `ticket_final` carries no evidence, as in logs written before it did. */
   evidence: TicketEvidenceFact | null;
-  notStarted: { reason: string; remainingMinutes: number; neededMinutes: number } | null;
+  /** `reserveMinutes`: the Newcomer's time on repaired servers, kept back from the time left. */
+  notStarted: { reason: string; remainingMinutes: number; neededMinutes: number; reserveMinutes: number } | null;
 }
 
 export interface ProbeTally {
@@ -344,7 +345,12 @@ function onFinal(c: Collector, r: EventRecord, d: Detail): void {
 function onNotStarted(c: Collector, r: EventRecord, d: Detail): void {
   if (r.ticket === null) return;
   const reason = str(d['reason']) ?? 'not started';
-  c.ticket(r.ticket).notStarted = { reason, remainingMinutes: minutes(num(d['remainingMs']) ?? 0), neededMinutes: minutes(num(d['neededMs']) ?? 0) };
+  c.ticket(r.ticket).notStarted = {
+    reason,
+    remainingMinutes: minutes(num(d['remainingMs']) ?? 0),
+    neededMinutes: minutes(num(d['neededMs']) ?? 0),
+    reserveMinutes: minutes(num(d['newcomerReserveMs']) ?? 0),
+  };
   c.fail(r, 'ticket_not_started', reason);
   c.mark(r, 'ticket_not_started', reason);
 }

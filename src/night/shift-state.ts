@@ -29,6 +29,8 @@ export interface ShiftRecord {
   toolsBefore?: Record<string, unknown[]>;
   /** How long the Examiner took on each server, in milliseconds: one set of probes, for the ticket budget. */
   probesMs?: Record<string, number>;
+  /** Set when the Newcomer began scoring: a restart then takes no more tickets and scores only the servers not yet settled. */
+  newcomerPhase?: boolean;
   closed?: boolean;
 }
 

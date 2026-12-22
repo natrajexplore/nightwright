@@ -33,6 +33,11 @@ export const SERVER_FILE = 'src/slack/index.ts';
 export const PROOF_FILE = 'src/slack/test/hang.test.mjs';
 /** The test file the Surgeon adds in a coverage round. */
 export const OWN_TEST_FILE = 'src/slack/test/own.test.mjs';
+
+/** The fake's files on `server`; on slack they are the three above. */
+export function serverFiles(server: string): { server: string; proof: string; ownTest: string } {
+  return { server: `src/${server}/index.ts`, proof: `src/${server}/test/hang.test.mjs`, ownTest: `src/${server}/test/own.test.mjs` };
+}
 export const FAKE_NOW = new Date('2026-12-18T09:00:00.000Z');
 /** What the agent saw on the hang probe, on the broken server and on the repaired one. */
 export const FAKE_SAW_BEFORE = { tool: 'slack_list_channels', isError: false, text: '(no answer at all)' };
@@ -120,9 +125,12 @@ export class FakeWorld implements TicketPorts {
   private readonly startCommits = new Map<string, string>();
 
   private readonly script: FakeScript;
+  /** The server of the ticket being worked, whose files the steps change. */
+  private server: string;
 
   constructor(ticket: TicketSpec, script: FakeScript = {}) {
     this.script = script;
+    this.server = ticket.server;
     this.ledgerState = addTicket(emptyLedger(), ticket, 'T0');
     this.commits.set('c0', { ...this.files });
     this.head = 'c0';
@@ -226,6 +234,7 @@ export class FakeWorld implements TicketPorts {
   git: GitPort = {
     prepareWorktree: async (ticket): Promise<Worktree> => {
       this.record('git.prepareWorktree');
+      this.server = ticket.server;
       const start = this.startCommits.get(ticket.id) ?? this.accepted.get(ticket.server) ?? 'c0';
       this.startCommits.set(ticket.id, start);
       this.checkout(start);
@@ -305,11 +314,12 @@ export class FakeWorld implements TicketPorts {
   };
 
   worker: CodingWorkerPort = {
-    prove: async () => {
+    prove: async (request) => {
       this.record('worker.prove');
+      this.server = request.ticket.server;
       const fault = this.script.proveFaults?.shift();
       if (fault !== undefined) return fault;
-      for (const file of this.script.proofFiles ?? [PROOF_FILE]) this.files[file] = 'expect(call).toFinishWithin(30_000)';
+      for (const file of this.script.proofFiles ?? [this.paths().proof]) this.files[file] = 'expect(call).toFinishWithin(30_000)';
       return Promise.resolve(exitRun(this.script.proverExit ?? 0));
     },
     repair: async (request) => {
@@ -318,12 +328,12 @@ export class FakeWorld implements TicketPorts {
       const fault = this.script.repairFaults?.shift();
       if (fault !== undefined) return fault;
       if (request.coverageRound === true) {
-        this.files[OWN_TEST_FILE] = `covers attempt ${String(request.attempt)}`;
+        this.files[this.paths().ownTest] = `covers attempt ${String(request.attempt)}`;
         return Promise.resolve(exitRun(this.script.roundExit ?? 0));
       }
       const exitCode = this.pick(this.script.surgeonExits, 0);
-      this.files[SERVER_FILE] = this.pick(this.script.fixes, true) ? `fixed ${String(request.attempt)}` : 'still broken';
-      if (this.script.surgeonEditsProof === true) this.files[PROOF_FILE] = 'expect(true).toBe(true)';
+      this.files[this.paths().server] = this.pick(this.script.fixes, true) ? `fixed ${String(request.attempt)}` : 'still broken';
+      if (this.script.surgeonEditsProof === true) this.files[this.paths().proof] = 'expect(true).toBe(true)';
       return Promise.resolve(exitRun(exitCode));
     },
   };
@@ -356,7 +366,7 @@ export class FakeWorld implements TicketPorts {
       this.coverageLabels.push(label);
       const covered = this.script.coverage?.shift() ?? true;
       if (covered === 'error') return Promise.resolve({ ok: false as const, error: 'the tests with coverage exited 1' });
-      return Promise.resolve({ ok: true as const, report: { [SERVER_FILE]: { lines: { '1': covered ? 1 : 0 }, branches: [] } } });
+      return Promise.resolve({ ok: true as const, report: { [this.paths().server]: { lines: { '1': covered ? 1 : 0 }, branches: [] } } });
     },
     sha256: async (_worktree, file) => {
       this.record('checks.sha256');
@@ -373,8 +383,12 @@ export class FakeWorld implements TicketPorts {
     },
   };
 
+  private paths(): ReturnType<typeof serverFiles> {
+    return serverFiles(this.server);
+  }
+
   private fixed(): boolean {
-    return this.files[SERVER_FILE]?.startsWith('fixed') === true;
+    return this.files[this.paths().server]?.startsWith('fixed') === true;
   }
 
   private checkout(commit: string): void {

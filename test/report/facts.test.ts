@@ -17,7 +17,7 @@ describe('computeFacts on the night of 2026-12-19', () => {
     expect(slack?.after).toBeNull();
     expect(slack?.newcomer).toEqual({ before: 10, after: 10, total: 10, trialsBefore: 1, trialsAfter: 1 });
     expect(facts.tickets.find((t) => t.id === 'slack-upstream_hang')).toMatchObject({ status: 'REPAIRED', final: true, attempts: 1, evidence: null });
-    expect(facts.tickets.find((t) => t.id === 'slack-odd_data')?.notStarted).toEqual({ reason: 'not enough time left to finish it', remainingMinutes: 10, neededMinutes: 20 });
+    expect(facts.tickets.find((t) => t.id === 'slack-odd_data')?.notStarted).toEqual({ reason: 'not enough time left to finish it', remainingMinutes: 10, neededMinutes: 20, reserveMinutes: 0 });
     expect(facts.failures.map((f) => f.kind)).toEqual(Array(4).fill('ticket_not_started'));
     expect(facts.timeline.map((t) => t.kind)).toEqual(['run_started', 'examined', 'triaged', 'ticket_final', ...Array<string>(4).fill('ticket_not_started'), 'newcomer_scored', 'shift_ended']);
     expect(facts.window.plannedEndClock).toBe('11:42');

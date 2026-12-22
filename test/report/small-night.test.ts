@@ -203,6 +203,18 @@ describe('the timeline', () => {
   });
 });
 
+describe('a ticket held back for the Newcomer', () => {
+  it("says how much of the time left was kept for the Newcomer", async () => {
+    const facts = computeFacts(
+      await logText([
+        ev('ticket_not_started', { reason: "not enough time left to finish it and keep the Newcomer's time", remainingMs: 53 * 60_000, neededMs: 49 * 60_000, newcomerReserveMs: 300_000 }, 'slack-bad_args'),
+      ]),
+    );
+    expect(facts.tickets[0]?.notStarted).toMatchObject({ remainingMinutes: 53, neededMinutes: 49, reserveMinutes: 5 });
+    expect(buildModel(facts).failures[0]?.prose).toBe('Not attempted: the shift did not have enough time left to finish it. It needs about 49 minutes; 53 minutes were left. 5 minutes of that were kept for the Newcomer.');
+  });
+});
+
 describe('the headline', () => {
   it('states the planned length, the span, active and paused time, and how the end stood against the plan', async () => {
     const facts = await smallFacts();

@@ -20,6 +20,13 @@ export interface LogFacts {
   /** The superstep each restart resumed from, per ticket. */
   resumedFrom: JsonValue[];
   lockTakeOvers: string[];
+  /** `<ticket> <step>` of each step started after the first restart. */
+  stepsAfterRestart: string[];
+  /** The server of each `newcomer_started`. */
+  newcomerStarted: string[];
+  /** `<server>: <line>` of each `newcomer_scored`. */
+  newcomerScored: string[];
+  shiftsEnded: number;
   chainOk: boolean;
   chainProblems: string[];
 }
@@ -55,6 +62,10 @@ function emptyFacts(text: string): LogFacts {
     restarts: 0,
     resumedFrom: [],
     lockTakeOvers: [],
+    stepsAfterRestart: [],
+    newcomerStarted: [],
+    newcomerScored: [],
+    shiftsEnded: 0,
     chainOk: report.ok,
     chainProblems: report.problems,
   };
@@ -71,6 +82,7 @@ function addRecord(facts: LogFacts, started: Set<string>, record: EventRecord): 
   switch (record.event) {
     case 'step_started':
       addStart(facts, started, text(detail, 'key'));
+      if (facts.restarts > 0) facts.stepsAfterRestart.push(`${record.ticket ?? '-'} ${text(detail, 'key')}`);
       break;
     case 'checkpoint_saved':
       for (const key of texts(field(detail, 'steps'))) {
@@ -87,6 +99,15 @@ function addRecord(facts: LogFacts, started: Set<string>, record: EventRecord): 
       break;
     case 'lock_taken_over':
       facts.lockTakeOvers.push(text(detail, 'reason'));
+      break;
+    case 'newcomer_started':
+      facts.newcomerStarted.push(text(detail, 'server'));
+      break;
+    case 'newcomer_scored':
+      facts.newcomerScored.push(`${text(detail, 'server')}: ${text(detail, 'line')}`);
+      break;
+    case 'shift_ended':
+      facts.shiftsEnded += 1;
       break;
     default:
       break;

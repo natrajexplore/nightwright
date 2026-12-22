@@ -240,8 +240,9 @@ function failureWords(f: FailureFact, facts: NightFacts): string {
   const words = FAILURE_WORDS[f.kind] ?? `Logged as ${f.kind}.`;
   const ticket = facts.tickets.find((t) => t.id === f.ticket);
   if (f.kind === 'ticket_not_started' && ticket?.notStarted) {
-    const { remainingMinutes, neededMinutes } = ticket.notStarted;
-    return `${words} It needs about ${plural(neededMinutes, 'minute')}; ${plural(remainingMinutes, 'minute was', 'minutes were')} left.`;
+    const { remainingMinutes, neededMinutes, reserveMinutes } = ticket.notStarted;
+    const kept = reserveMinutes === 0 ? '' : ` ${plural(reserveMinutes, 'minute of that was', 'minutes of that were')} kept for the Newcomer.`;
+    return `${words} It needs about ${plural(neededMinutes, 'minute')}; ${plural(remainingMinutes, 'minute was', 'minutes were')} left.${kept}`;
   }
   return words;
 }

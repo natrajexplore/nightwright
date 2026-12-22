@@ -10,6 +10,8 @@
  *   port) once it started, every other step after its first port call.
  * - `rename:<step>#<pass>`: between writing the temp file of the checkpoint
  *   that covers that step and renaming it.
+ * - `newcomer:<server>`: in the worker process of the Newcomer's first answer
+ *   on that server (shift fixture only).
  * The pause writes a marker file, which the plug test waits for.
  */
 import { spawn } from 'node:child_process';
@@ -20,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { createStdioLauncher } from '../../src/adapters/mcp-stdio.ts';
 import { isNotFound, writeFileAtomic } from '../../src/evidence/atomic-write.ts';
 import type { RecorderHooks } from '../../src/night/step-recorder.ts';
+import type { NewcomerPort } from '../../src/ports/agents.ts';
 import type { TicketLedgerPort, TicketPorts, TicketSpec } from '../../src/ports/ticket.ts';
 import { FakeWorld, type FakeScript, type FakeWorldState } from '../fakes/ticket-ports.ts';
 
@@ -117,6 +120,22 @@ export class FixtureWorld {
           return world.checks.runProbes(worktree, ticket, label);
         },
       } satisfies TicketPorts['checks']),
+    };
+  }
+
+  /**
+   * A Newcomer whose every answer runs a guarded stand-in process, as the real
+   * one runs the `claude` CLI. It picks the tool the task's server lists first.
+   */
+  newcomer(): NewcomerPort {
+    return {
+      choose: async (request) => {
+        this.current = `newcomer:${request.server}`;
+        await this.runWorker();
+        const first = request.tools[0] as { name?: unknown } | undefined;
+        const tool = typeof first?.name === 'string' ? first.name : null;
+        return { valid: true, choice: tool === null ? { tool: null, reason: 'no tool listed' } : { tool, arguments: {} } };
+      },
     };
   }
 

@@ -164,7 +164,7 @@ export NW_TRIAGE_MODEL=claude-cli:opus NW_SKEPTIC_MODEL=claude-cli:opus NW_NEWCO
 | `npm run examine -- --server <name> [--out runs/<dir>]` | Probe one server and print its chart. No model. Servers: `fixture-healthy`, `fixture-hang`, `fixture-leaky`, and the patients `slack`, `gitlab`, `github`, `google-maps`, `brave-search`, `everart` | `NW_TARGET_DIR` for a patient |
 | `npm run plug-test` | Kill the orchestrator mid-step, restart it, check the log and the process table. See below | nothing |
 | `npm run ticket -- --server <name> --probe <probe> --failure "<text>" [--night <name>] [--until verify_repair\|gate]` | One real ticket. By default it stops once the repair is verified and pushes nothing. `--until gate` pushes to the fork, opens or updates the draft PR and waits for the gate. The same `--night` resumes. `Ctrl+C` or `SIGTERM` stops it cleanly | Tirion; for `gate`, `gh`, `NW_TARGET_REPO`, `NW_SONAR_PROJECT` |
-| `npm run night -- --hours <n> [--servers slack,gitlab,...] [--ticket-minutes <n>] [--newcomer-trials <n>]` | Preflight, then the shift: examine, triage, tickets until the hours run out, Newcomer scores. Resumes an unfinished shift. `Ctrl+C` or `SIGTERM` stops it cleanly | everything in the set-up |
+| `npm run night -- --hours <n> [--servers slack,gitlab,...] [--ticket-minutes <n>] [--newcomer-trials <n>]` | Preflight, then the shift: examine, triage, tickets until the hours run out, Newcomer scores. A ticket starts only if it fits with 5 minutes kept back per repaired server; the Newcomer then runs on each repaired server, even past the planned end, capped at 5 minutes per server. Resumes an unfinished shift; a restart during the Newcomer scores only the servers not yet scored. `Ctrl+C` or `SIGTERM` stops it cleanly | everything in the set-up |
 | `npm run verify-log -- [--night <name> \| <path>]` | Check a night's hash chain. Reports span, longest gap, quota pauses, restarts and human inputs | a log under `runs/` |
 | `npm run report -- [--night <name>]` | Rebuild `report.html` and `report.txt` from the night's `events.jsonl`, and print the text | a log under `runs/` |
 | `npm run skeptic-eval -- [--runs <n>]` | Run the Skeptic on the five cases in `test/skeptic/cases.ts`, `--runs` times (default 3) | `NW_SKEPTIC_MODEL`, `claude` |
@@ -196,6 +196,8 @@ It makes one clean run as the reference. Then for each step of that run (both re
 - no finished step ran again, and only the step in flight was repeated;
 - the ticket reached the same final status, and the hash chain holds;
 - no worker or MCP server outlived the kill by more than two seconds, and none is left at the end.
+
+One more scenario runs a whole shift (`test/plug/shift-fixture.ts`) that repairs `slack` and `github`, and kills it during the Newcomer's first answer on `github`, while that answer's process is alive. The restart must take no ticket, keep `slack`'s score, start `github` again and score it once, end the shift once, and give the same scores as a clean shift.
 
 It exits 0 only when every scenario passes. CI runs it on every push to `main` and every pull request, right after `npm run check`, so a broken crash scenario fails the build.
 

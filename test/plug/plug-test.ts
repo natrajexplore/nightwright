@@ -12,9 +12,14 @@
  * or MCP server outlived the kill by more than two seconds, and that none is
  * left at the end. Before each restart the lock file is made to name a live,
  * unrelated process (a reused PID), which the restart must see through.
+ *
+ * One more scenario runs a whole shift (shift-fixture.ts) with two repaired
+ * servers and kills it during the Newcomer's first answer on the second one.
+ * The restart must take no ticket, leave the first server's score alone, score
+ * the second once, and end the shift with the same scores as a clean shift.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,6 +29,9 @@ import { logFacts, type LogFacts } from './log-checks.ts';
 import { plugPaths, type PlugPaths } from './fixture-world.ts';
 
 const FIXTURE = fileURLToPath(new URL('./night-fixture.ts', import.meta.url));
+const SHIFT_FIXTURE = fileURLToPath(new URL('./shift-fixture.ts', import.meta.url));
+/** Where the shift scenario stops: the Newcomer's first answer on the second repaired server. */
+const NEWCOMER_TARGET = 'newcomer:github';
 const EXIT_LOCKED = 3;
 const ORPHAN_LIMIT_MS = 2_000;
 const PAUSE_LIMIT_MS = 60_000;
@@ -43,10 +51,10 @@ interface Night {
   stderr: () => string;
 }
 
-function startNight(dir: string, pauseAt?: string): Night {
+function startNight(dir: string, pauseAt?: string, fixture = FIXTURE): Night {
   const env: Record<string, string> = { PATH: process.env['PATH'] ?? '' };
   if (pauseAt !== undefined) env['NW_PLUG_PAUSE_AT'] = pauseAt;
-  const child = spawn(process.execPath, [FIXTURE, dir], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+  const child = spawn(process.execPath, [fixture, dir], { env, stdio: ['ignore', 'ignore', 'pipe'] });
   const chunks: string[] = [];
   child.stderr.on('data', (chunk: Buffer) => {
     chunks.push(chunk.toString('utf8'));
@@ -244,6 +252,68 @@ async function scenario(target: string, reference: Reference, lockCheck: boolean
   return `killed in ${kill.where}\n      ${reaped}; resumed from superstep ${JSON.stringify(facts.resumedFrom[0])}; reran ${facts.startedAgain.join()}; final ${facts.finalStatuses.join()}`;
 }
 
+/** The shift's log: its night folder is named by the time it started. */
+function shiftLog(dir: string): string {
+  const runs = join(dir, 'runs');
+  const night = readdirSync(runs).find((name) => name.startsWith('night-'));
+  if (night === undefined) throw new Error(`no night folder in ${runs}`);
+  return join(runs, night, 'events.jsonl');
+}
+
+interface ShiftReference {
+  scored: string[];
+  status: string;
+}
+
+async function shiftBaseline(): Promise<ShiftReference> {
+  const dir = await mkdtemp(join(tmpdir(), 'nw-plug-shift-'));
+  await runToEnd(startNight(dir, undefined, SHIFT_FIXTURE), 'clean shift');
+  const facts = logFacts(shiftLog(dir));
+  const reference = { scored: facts.newcomerScored, status: facts.finalStatuses.join() };
+  if (!facts.chainOk || facts.newcomerScored.length !== 2 || facts.newcomerStarted.length !== 2) {
+    throw new Error(`clean shift: expected two Newcomer scores on an intact log, saw ${facts.newcomerScored.join('; ') || 'none'} (kept ${dir})`);
+  }
+  await rm(dir, { recursive: true, force: true });
+  return reference;
+}
+
+function checkNewcomerRestart(facts: LogFacts, reference: ShiftReference, aliveAtKill: string[], problems: string[]): void {
+  if (!facts.chainOk) problems.push(`hash chain broken: ${facts.chainProblems.join('; ')}`);
+  if (aliveAtKill.length === 0) problems.push('no Newcomer process was alive at the kill');
+  if (facts.restarts !== 1) problems.push(`expected one run_resumed event, saw ${String(facts.restarts)}`);
+  // Two tickets share step keys, so the check is that no ticket step started after the restart at all.
+  if (facts.stepsAfterRestart.length > 0) problems.push(`ticket steps ran after the restart: ${facts.stepsAfterRestart.join(', ')}`);
+  if (facts.finalStatuses.join() !== reference.status) problems.push(`final statuses ${facts.finalStatuses.join()}, expected ${reference.status}`);
+  if (facts.newcomerStarted.join() !== 'slack,github,github') problems.push(`Newcomer started on ${facts.newcomerStarted.join(', ')}, expected slack, github, then github again`);
+  if (facts.newcomerScored.join('; ') !== reference.scored.join('; ')) problems.push(`Newcomer scores ${facts.newcomerScored.join('; ')}, expected ${reference.scored.join('; ')}`);
+  if (facts.shiftsEnded !== 1) problems.push(`expected one shift_ended, saw ${String(facts.shiftsEnded)}`);
+  if (!facts.lockTakeOvers.includes('PID reused by another process')) problems.push('the restart did not see through the reused PID');
+}
+
+/** Kills a shift during the Newcomer on its second repaired server, and restarts it. */
+async function newcomerScenario(reference: ShiftReference): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'nw-plug-shift-'));
+  const paths = plugPaths(dir);
+  const problems: string[] = [];
+  const first = startNight(dir, NEWCOMER_TARGET, SHIFT_FIXTURE);
+  const where = await waitForPause(paths, first);
+  const aliveAtKill = survivors(paths);
+  process.kill(first.pid, 'SIGKILL');
+  await first.exit;
+  const orphans = await waitForNoSurvivors(paths, ORPHAN_LIMIT_MS);
+  if (orphans.left.length > 0) problems.push(`alive ${String(ORPHAN_LIMIT_MS)} ms after kill -9: ${orphans.left.join(', ')}`);
+  reusePid(paths);
+  await runToEnd(startNight(dir, undefined, SHIFT_FIXTURE), 'shift restart');
+  const facts = logFacts(shiftLog(dir));
+  checkNewcomerRestart(facts, reference, aliveAtKill, problems);
+  const left = survivors(paths);
+  if (left.length > 0) problems.push(`left alive at the end: ${left.join(', ')}`);
+  if (existsSync(join(paths.stateDir, 'run.lock'))) problems.push('the run lock was not released');
+  if (problems.length > 0) throw new Error(`${problems.join('\n  ')}\n  (kept ${dir})`);
+  await rm(dir, { recursive: true, force: true });
+  return `killed in ${where}\n      alive at kill: ${aliveAtKill.join(', ')}; all gone ${String(orphans.ms)} ms later; rescored github only; ${facts.newcomerScored.join('; ')}`;
+}
+
 async function pool<T>(items: readonly T[], jobs: number, work: (item: T, index: number) => Promise<void>): Promise<void> {
   let next = 0;
   const worker = async () => {
@@ -272,8 +342,16 @@ async function main(): Promise<number> {
       say(`FAIL ${target.padEnd(18)} ${(error as Error).message}`);
     }
   });
+  // The shift scenario runs after the others: it is not a step of the reference run.
+  try {
+    say(`PASS ${NEWCOMER_TARGET.padEnd(18)} ${await newcomerScenario(await shiftBaseline())}`);
+  } catch (error) {
+    failed += 1;
+    say(`FAIL ${NEWCOMER_TARGET.padEnd(18)} ${(error as Error).message}`);
+  }
+  const total = targets.length + 1;
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  say(`${String(targets.length - failed)} of ${String(targets.length)} crash scenarios passed in ${seconds} s (${String(jobs)} at a time).`);
+  say(`${String(total - failed)} of ${String(total)} crash scenarios passed in ${seconds} s (${String(jobs)} at a time).`);
   return failed === 0 ? 0 : 1;
 }
 

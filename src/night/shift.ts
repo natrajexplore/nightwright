@@ -9,9 +9,13 @@
  * 4. Take tickets in order until the hours are up. A ticket starts only when
  *    the time left covers what a ticket on its server needs (budget.ts), or the
  *    longest ticket of this run on that server if that took longer, usage-limit
- *    waits aside. A refused ticket needs none.
- * 5. Score the Newcomer before and after on each server that got a repair, if
- *    the time left covers it; otherwise say why not.
+ *    waits aside, plus the Newcomer's time on every server already repaired. A
+ *    refused ticket needs none.
+ * 5. Score the Newcomer before and after on each server that got a repair,
+ *    even past the planned end, each within a hard cap. Every server it takes
+ *    up gets `newcomer_started`, then `newcomer_scored`, `newcomer_skipped` with
+ *    the reason, or `newcomer_failed`. Once this phase begins a restart takes no
+ *    more tickets and scores only the servers the log has not settled.
  *
  * A heartbeat says what runs and what it waits for, once a minute. A usage
  * limit is waited out and logged. SIGINT or SIGTERM stops the shift cleanly: no
@@ -49,6 +53,7 @@ export const SHIFT_EVENTS = Object.freeze({
   triaged: 'triaged',
   triageFailed: 'triage_failed',
   notStarted: 'ticket_not_started',
+  newcomerStarted: 'newcomer_started',
   newcomerScored: 'newcomer_scored',
   newcomerSkipped: 'newcomer_skipped',
   newcomerFailed: 'newcomer_failed',
@@ -56,8 +61,12 @@ export const SHIFT_EVENTS = Object.freeze({
   quotaResumed: 'quota_resumed',
 });
 
-/** What one Newcomer answer is expected to take, for the time check. */
-export const NEWCOMER_CALL_MS = 15_000;
+/**
+ * The Newcomer's time on one repaired server: kept back from the plan while
+ * tickets start, and its hard cap when it runs. Ten tasks, one trial, before
+ * and after: 20 answers, about 15 s each.
+ */
+export const NEWCOMER_SERVER_MS = 5 * 60_000;
 
 /** The night's real or fake world, for one night's folder. */
 export interface ShiftWorld {
@@ -84,6 +93,8 @@ export interface ShiftOptions {
   /** What one ticket is expected to need besides its probes, whose time the Examiner measures per server. */
   ticketMs: number;
   newcomerTrials: number;
+  /** The Newcomer's time per repaired server, kept back and capped. Default {@link NEWCOMER_SERVER_MS}. */
+  newcomerMs?: number;
   world: (nightDir: string) => ShiftWorld;
   processes: ProcessTable;
   self: ProcessIdentity;
@@ -177,6 +188,22 @@ function neededFor(shift: Shift, ticket: TicketSpec): number {
   return Math.max(budget, shift.longestMs.get(ticket.server) ?? 0);
 }
 
+function newcomerMs(shift: Shift): number {
+  return shift.options.newcomerMs ?? NEWCOMER_SERVER_MS;
+}
+
+function plural(n: number, one: string): string {
+  return `${String(n)} ${one}${n === 1 ? '' : 's'}`;
+}
+
+/** Logs why `ticket` does not start: the ticket itself, or the Newcomer's time kept back, does not fit. */
+async function notStarted(shift: Shift, ticket: TicketSpec, leftMs: number, neededMs: number, reserve: { ms: number; servers: number }): Promise<void> {
+  const reason = leftMs >= neededMs ? "not enough time left to finish it and keep the Newcomer's time" : 'not enough time left to finish it';
+  await append(shift, ticket.id, SHIFT_EVENTS.notStarted, { reason, remainingMs: Math.max(0, leftMs), neededMs, newcomerReserveMs: reserve.ms });
+  const kept = reserve.ms === 0 ? '' : `, plus ${formatDuration(reserve.ms)} kept for the Newcomer on ${plural(reserve.servers, 'repaired server')}`;
+  shift.options.out(`  ${ticket.id}: not started, ${formatDuration(Math.max(0, leftMs))} left and a ticket on ${ticket.server} needs ${formatDuration(neededMs)}${kept}\n`);
+}
+
 /** Runs `ticket`, and keeps how long it took if it is the server's longest. */
 async function runTimed(shift: Shift, ticket: TicketSpec): Promise<TicketRunResult | undefined> {
   const started = shift.options.now().getTime();
@@ -194,10 +221,12 @@ async function takeTicket(shift: Shift, ticket: TicketSpec): Promise<void> {
   shift.taken.add(ticket.id);
   if (isFinalStatus(await shift.session.status(ticket.id))) return;
   const neededMs = neededFor(shift, ticket);
+  // A refused ticket takes no time, so it is closed whatever is kept back.
+  const servers = neededMs === 0 ? 0 : (await serversToScore(shift)).size;
+  const reserve = { ms: servers * newcomerMs(shift), servers };
   const leftMs = remainingMs(shift);
-  if (leftMs < neededMs) {
-    await append(shift, ticket.id, SHIFT_EVENTS.notStarted, { reason: 'not enough time left to finish it', remainingMs: Math.max(0, leftMs), neededMs });
-    shift.options.out(`  ${ticket.id}: not started, ${formatDuration(Math.max(0, leftMs))} left and a ticket on ${ticket.server} needs ${formatDuration(neededMs)}\n`);
+  if (leftMs < neededMs + reserve.ms) {
+    await notStarted(shift, ticket, leftMs, neededMs, reserve);
     return;
   }
   shift.options.out(`Ticket ${ticket.id} (${ticket.server}: ${ticket.failure})\n`);
@@ -322,28 +351,102 @@ function scoreDetail(score: NewcomerScore): JsonValue {
   return { median: score.median, total: score.total, trials: score.trials.map((trial) => trial.correct) };
 }
 
+/** The Newcomer reached its cap on one server; the message is the reason the log gives. */
+export class NewcomerCapReached extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = 'NewcomerCapReached';
+  }
+}
+
+/** Resolves or rejects as `work` does, or rejects with `limit()` after `ms`. A call left behind is ignored. */
+async function within<T>(work: Promise<T>, ms: number, limit: () => Error): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const cut = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(limit());
+    }, Math.max(0, ms));
+  });
+  try {
+    return await Promise.race([work, cut]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * The Newcomer, held to `capMs` on one server: no answer is asked for once the
+ * cap is spent, an answer still out at the cap is given up on, and a usage
+ * limit that resets past the cap is not waited for. `total` is how many
+ * answers the score takes, for the reason.
+ */
+function cappedNewcomer(shift: Shift, capMs: number, total: number): NewcomerPort {
+  const endMs = shift.options.now().getTime() + capMs;
+  const leftMs = (): number => endMs - shift.options.now().getTime();
+  let answers = 0;
+  const reached = (what: string): NewcomerCapReached => new NewcomerCapReached(`${what} its ${formatDuration(capMs)} cap, after ${String(answers)} of ${String(total)} answers`);
+  const hooks = pauseHooks(shift, 'Newcomer');
+  const capped: PauseHooks = {
+    ...hooks,
+    paused: (limit, waitMs) => {
+      if (waitMs <= leftMs()) return hooks.paused(limit, waitMs);
+      return Promise.reject(reached(`the usage limit resets ${limit.resetAt === undefined ? `in ${formatDuration(waitMs)}` : `at ${limit.resetAt}`}, past`));
+    },
+  };
+  const patient = quotaPatientNewcomer(shift.world.newcomer, capped);
+  return {
+    choose: async (request) => {
+      if (leftMs() <= 0) throw reached('stopped at');
+      const answer = await within(patient.choose(request), leftMs(), () => reached('stopped at'));
+      answers += 1;
+      return answer;
+    },
+  };
+}
+
+async function startNewcomer(shift: Shift, server: string, repaired: Repaired, capMs: number): Promise<void> {
+  const leftMs = remainingMs(shift);
+  await append(shift, null, SHIFT_EVENTS.newcomerStarted, { server, ticket: repaired.ticket.id, capMs, remainingMs: Math.max(0, leftMs), pastPlannedEnd: leftMs <= 0 });
+  const when = leftMs > 0 ? `${formatDuration(leftMs)} before the planned end` : 'past the planned end';
+  shift.options.out(`Newcomer on ${server}: started ${when}, capped at ${formatDuration(capMs)}\n`);
+}
+
 async function scoreServer(shift: Shift, server: string, repaired: Repaired): Promise<void> {
+  const capMs = newcomerMs(shift);
+  await startNewcomer(shift, server, repaired, capMs);
   const before = shift.record.toolsBefore?.[server];
   if (before === undefined) return skipNewcomer(shift, server, 'the Examiner recorded no tool list before the repair');
   const after = await shift.world.toolsAfter(repaired.ticket, repaired.attempt);
   if (after === undefined) return skipNewcomer(shift, server, 'no recording of the repaired tool list in this night');
   const file = await shift.world.newcomerTasks(server);
-  const neededMs = file.tasks.length * shift.options.newcomerTrials * 2 * NEWCOMER_CALL_MS;
-  if (remainingMs(shift) < neededMs) return skipNewcomer(shift, server, `not enough time left (${formatDuration(Math.max(0, remainingMs(shift)))} left, ${formatDuration(neededMs)} needed)`);
   shift.board.set(`the Newcomer on ${server}`, 'the Newcomer model to pick a tool for each task');
-  const newcomer = quotaPatientNewcomer(shift.world.newcomer, pauseHooks(shift, 'Newcomer'));
+  const newcomer = cappedNewcomer(shift, capMs, file.tasks.length * shift.options.newcomerTrials * 2);
   const run = (tools: unknown[], label: string): Promise<NewcomerScore> =>
     endedOnStop(scoreNewcomer({ file, tools, label, trials: shift.options.newcomerTrials, newcomer }), shift.options.signal);
-  const scoreBefore = await run(before, 'before');
-  const scoreAfter = await run(after, 'after');
-  await shift.world.saveEvidence(`newcomer-${server}.json`, { before: scoreBefore, after: scoreAfter });
-  const line = scoreLine(scoreBefore, scoreAfter);
-  await append(shift, null, SHIFT_EVENTS.newcomerScored, { server, ticket: repaired.ticket.id, before: scoreDetail(scoreBefore), after: scoreDetail(scoreAfter), line });
+  let scores: { before: NewcomerScore; after: NewcomerScore };
+  try {
+    scores = { before: await run(before, 'before'), after: await run(after, 'after') };
+  } catch (error) {
+    if (error instanceof NewcomerCapReached) return skipNewcomer(shift, server, error.message);
+    throw error;
+  }
+  await shift.world.saveEvidence(`newcomer-${server}.json`, scores);
+  const line = scoreLine(scores.before, scores.after);
+  await append(shift, null, SHIFT_EVENTS.newcomerScored, { server, ticket: repaired.ticket.id, before: scoreDetail(scores.before), after: scoreDetail(scores.after), line });
   shift.options.out(`Newcomer on ${server}: ${line}\n`);
 }
 
+/** Marks the shift as in its Newcomer phase, so a restart takes no more tickets. Safe to run twice. */
+async function enterNewcomerPhase(shift: Shift): Promise<void> {
+  if (shift.record.newcomerPhase === true) return;
+  shift.record = { ...shift.record, newcomerPhase: true };
+  await saveShift(shift.options.stateDir, shift.record);
+}
+
 async function scoreNewcomers(shift: Shift): Promise<void> {
-  for (const [server, repaired] of await serversToScore(shift)) {
+  const servers = await serversToScore(shift);
+  if (servers.size > 0) await enterNewcomerPhase(shift);
+  for (const [server, repaired] of servers) {
     throwIfStopped(shift.options.signal);
     try {
       await scoreServer(shift, server, repaired);
@@ -384,9 +487,12 @@ async function stopShift(shift: Shift, heartbeat: Heartbeat, stop: StopRequested
 async function work(shift: Shift, resumed: boolean): Promise<ShiftResult> {
   if (!resumed) await saveShift(shift.options.stateDir, shift.record);
   await logStart(shift, resumed);
-  await resumeUnfinished(shift);
-  await ensureWorkOrder(shift);
-  await takeOrder(shift);
+  // Once the Newcomer has begun, the ticket loop is over: a restart only finishes the scoring.
+  if (shift.record.newcomerPhase !== true) {
+    await resumeUnfinished(shift);
+    await ensureWorkOrder(shift);
+    await takeOrder(shift);
+  }
   await scoreNewcomers(shift);
   return endShift(shift);
 }
