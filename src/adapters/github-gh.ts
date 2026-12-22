@@ -12,11 +12,14 @@
  *   fault: the step retries it with backoff, then defers the ticket.
  * - `preflight` refuses a fork the signed-in user does not own, or one under
  *   `modelcontextprotocol`, before anything is sent.
- * - `push` sends a known commit to `nw/<server>` with a lease on the commit the
- *   crew last pushed there (in `state/forge.json`): a branch someone else moved
- *   is never overwritten. Pushing a commit the branch already has does nothing.
- * - `ensurePullRequest` looks for the open pull request of `nw/<server>` from
- *   the fork itself before it creates one, as a draft. One per server.
+ * - `push` sends a known commit to `<prefix>/<server>` with a lease on the
+ *   commit the crew last pushed there (in `state/forge.json`): a branch someone
+ *   else moved is never overwritten. Pushing a commit the branch already has
+ *   does nothing. The prefix is `nw`, or a demo night's `NW_BRANCH_PREFIX`,
+ *   whose leases are kept apart, by branch name, from the official ones.
+ * - `ensurePullRequest` looks for the open pull request of `<prefix>/<server>`
+ *   from the fork itself before it creates one, as a draft. One per server. A
+ *   demo night's is titled `[demo] ...` and says so in its body.
  * - `publishEvidence` replaces only this ticket's section of the body.
  *
  * git authenticates through `gh auth git-credential`, so no token is written
@@ -29,8 +32,8 @@ import type { Redactor } from '../evidence/redact.ts';
 import type { CommandPort } from '../ports/command.ts';
 import { InfrastructureError, type InfrastructureErrorOptions } from '../ports/fault.ts';
 import type { ForgePort } from '../ports/ticket.ts';
+import { DEFAULT_BRANCH_PREFIX, branchFor, isDemoPrefix } from '../ticket/branch.ts';
 import { upsertSection } from '../ticket/evidence.ts';
-import { branchFor } from './git-clone.ts';
 
 export const GH_TIMEOUT_MS = 60_000;
 export const PUSH_TIMEOUT_MS = 120_000;
@@ -54,6 +57,8 @@ export interface GitHubForgeOptions {
   redactor: Redactor;
   /** Where `push` sends commits. Default the fork on GitHub; tests use a local bare repository. */
   remoteUrl?: string;
+  /** The branch prefix (`NW_BRANCH_PREFIX`). Default `nw`. */
+  branchPrefix?: string;
 }
 
 export interface GitHubForge extends ForgePort {
@@ -62,6 +67,8 @@ export interface GitHubForge extends ForgePort {
   /** The web address of pull request `pr`. */
   pullRequestUrl(pr: number): string;
 }
+
+export const DEMO_TITLE_PREFIX = '[demo] ';
 
 export class GitHubError extends InfrastructureError {
   constructor(message: string, options: InfrastructureErrorOptions = {}) {
@@ -99,8 +106,19 @@ export function ownerOf(repo: string): string {
   return repo.split('/')[0] ?? '';
 }
 
-export function pullRequestBody(server: string): string {
+export function pullRequestTitle(server: string, prefix: string = DEFAULT_BRANCH_PREFIX): string {
+  return `${isDemoPrefix(prefix) ? DEMO_TITLE_PREFIX : ''}Nightwright: repairs for ${server}`;
+}
+
+export function pullRequestBody(server: string, prefix: string = DEFAULT_BRANCH_PREFIX): string {
+  const demo = isDemoPrefix(prefix)
+    ? [
+        `**This pull request comes from a demo night, not the official night.** Its branch is \`${branchFor(server, prefix)}\`; the official night's repairs are on \`${branchFor(server)}\` and this pull request does not touch them.`,
+        '',
+      ]
+    : [];
   return [
+    ...demo,
     `Repairs of the \`${server}\` MCP server by [Nightwright](https://github.com/natrajexplore/nightwright).`,
     '',
     'Each ticket adds two commits, never squashed: a proof commit, where a regression test fails, then a repair commit, where it passes.',
@@ -140,6 +158,10 @@ async function loadState(file: string): Promise<ForgeState> {
 export function createGitHubForge(options: GitHubForgeOptions): GitHubForge {
   const { command, repo, env, redactor } = options;
   const owner = ownerOf(repo);
+  const prefix = options.branchPrefix ?? DEFAULT_BRANCH_PREFIX;
+  const branchOf = (server: string): string => branchFor(server, prefix);
+  // The official leases stay keyed by server, as forge.json has always kept them; a demo's by its own branch.
+  const leaseKey = (server: string): string => (isDemoPrefix(prefix) ? branchOf(server) : server);
 
   const run = async (program: 'gh' | 'git', label: string, args: readonly string[], cwd: string, input?: string): Promise<string> => {
     const timeoutMs = program === 'gh' ? GH_TIMEOUT_MS : PUSH_TIMEOUT_MS;
@@ -166,8 +188,9 @@ export function createGitHubForge(options: GitHubForgeOptions): GitHubForge {
 
   const record = async (server: string, commit: string): Promise<void> => {
     const state = await loadState(options.stateFile);
-    if (state.pushed[server] === commit) return;
-    state.pushed[server] = commit;
+    const key = leaseKey(server);
+    if (state.pushed[key] === commit) return;
+    state.pushed[key] = commit;
     await writeFileAtomic(options.stateFile, `${JSON.stringify(state, null, 2)}\n`);
   };
 
@@ -188,13 +211,15 @@ export function createGitHubForge(options: GitHubForgeOptions): GitHubForge {
       return `https://github.com/${repo}/pull/${String(pr)}`;
     },
 
+    branch: branchOf,
+
     async push(server: string, commit: string): Promise<void> {
-      const branch = branchFor(server);
+      const branch = branchOf(server);
       const ref = `refs/heads/${branch}`;
       const worktree = options.worktreeFor(server);
       const remote = await remoteHead(worktree, ref);
       if (remote !== commit) {
-        const expected = (await loadState(options.stateFile)).pushed[server] ?? '';
+        const expected = (await loadState(options.stateFile)).pushed[leaseKey(server)] ?? '';
         if (remote !== expected) {
           throw new GitHubError(`${branch} on ${repo} is at ${remote || 'nothing'}, not at ${expected || 'nothing'} where the crew left it; refusing to overwrite it`, {
             retryable: false,
@@ -206,7 +231,7 @@ export function createGitHubForge(options: GitHubForgeOptions): GitHubForge {
     },
 
     async ensurePullRequest(server: string): Promise<number> {
-      const branch = branchFor(server);
+      const branch = branchOf(server);
       const query = new URLSearchParams({ state: 'open', head: `${owner}:${branch}`, base: BASE_BRANCH, per_page: '100' });
       const listed = await api('GET', `${pulls}?${query.toString()}`);
       if (!Array.isArray(listed)) throw new GitHubError(`gh api GET ${pulls} did not return a list`);
@@ -219,10 +244,10 @@ export function createGitHubForge(options: GitHubForgeOptions): GitHubForge {
         .sort((a, b) => a - b);
       if (own[0] !== undefined) return own[0];
       const created = await api('POST', pulls, {
-        title: `Nightwright: repairs for ${server}`,
+        title: pullRequestTitle(server, prefix),
         head: branch,
         base: BASE_BRANCH,
-        body: pullRequestBody(server),
+        body: pullRequestBody(server, prefix),
         draft: true,
       });
       return numberOf(created as RestPull, `gh api POST ${pulls}`);

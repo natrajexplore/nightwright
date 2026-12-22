@@ -24,8 +24,21 @@ describe('loadConfig', () => {
         worktreesDir: '/repo/worktrees',
         runsDir: '/repo/runs',
         promptsDir: '/repo/prompts',
+        branchPrefix: 'nw',
       },
     });
+  });
+
+  it('pushes to nw/<server> unless NW_BRANCH_PREFIX names a demo prefix', () => {
+    const prefix = (value: string | undefined) => {
+      const loaded = loadConfig({ NW_TARGET_DIR: '/fork', NW_BRANCH_PREFIX: value }, '/repo');
+      return loaded.ok ? loaded.config.branchPrefix : loaded.error;
+    };
+    expect(prefix(undefined)).toBe('nw');
+    expect(prefix(' ')).toBe('nw');
+    expect(prefix('nw')).toBe('nw');
+    expect(prefix(' demo ')).toBe('demo');
+    expect(prefix('demo-2')).toBe('demo-2');
   });
 
   it('leaves the fork on GitHub unset when NW_TARGET_REPO is', () => {
@@ -47,6 +60,9 @@ describe('loadConfig', () => {
     ['a malformed NW_SONAR_PROJECT', { NW_TARGET_DIR: '/fork', NW_SONAR_PROJECT: 'a key&x=1' }, 'not a SonarQube project key'],
     ['an unknown model route', { NW_TARGET_DIR: '/fork', NW_SKEPTIC_MODEL: 'openai:gpt-5' }, 'NW_SKEPTIC_MODEL: model openai:gpt-5 names route openai'],
     ['a model with no route', { NW_TARGET_DIR: '/fork', NW_TRIAGE_MODEL: 'opus' }, 'NW_TRIAGE_MODEL'],
+    ['an upper-case branch prefix', { NW_TARGET_DIR: '/fork', NW_BRANCH_PREFIX: 'Demo' }, 'NW_BRANCH_PREFIX must match ^[a-z][a-z0-9-]{0,15}$ (a lower-case word, such as demo), not "Demo"'],
+    ['a branch prefix with a slash', { NW_TARGET_DIR: '/fork', NW_BRANCH_PREFIX: 'nw/demo' }, 'NW_BRANCH_PREFIX must match'],
+    ['a branch prefix too long', { NW_TARGET_DIR: '/fork', NW_BRANCH_PREFIX: 'a'.repeat(17) }, 'NW_BRANCH_PREFIX must match'],
   ])('refuses %s', (_name, env, error) => {
     const loaded = loadConfig(env, '/repo');
     expect(loaded.ok).toBe(false);

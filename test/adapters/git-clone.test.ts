@@ -90,6 +90,14 @@ describe('createGitClonePort', () => {
     await expect(copyPackages(from, join(base, 'file', 'below'))).rejects.toThrow(/ENOTDIR/);
   });
 
+  it('checks a demo prefix out on <prefix>/<server>, never on nw/<server>', async () => {
+    const demo = createGitClonePort({ command: createLocalCommandPort(), targetDir: fork, worktreesDir: join(base, 'worktrees'), stateFile, env: ENV, branchPrefix: 'demo' });
+    const { path } = await demo.prepareWorktree(TICKET);
+    expect(await git(path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('demo/slack');
+    expect(await git(path, 'branch', '--list', 'nw/*')).toBe('');
+    expect(branchFor('slack', 'demo')).toBe('demo/slack');
+  });
+
   it('commits, lists changed files, diffs and resets', async () => {
     const git1 = port();
     const { path, startCommit } = await git1.prepareWorktree(TICKET);

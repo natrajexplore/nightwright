@@ -9,6 +9,11 @@
  * - `NW_SONAR_PROJECT`: the fork's SonarQube Cloud project key, for the gate.
  *   `SONAR_TOKEN` (read only by the gate port) is needed for a private project.
  *
+ * - `NW_BRANCH_PREFIX`: the prefix of each server's branch on the fork,
+ *   `<prefix>/<server>`. Default `nw`, the official night's branches. Any other
+ *   prefix (`^[a-z][a-z0-9-]{0,15}$`) makes a demo night: its own branches,
+ *   push leases and pull requests, titled `[demo] ...`. Anything else refuses.
+ *
  * - `NW_TRIAGE_MODEL`, `NW_SKEPTIC_MODEL`, `NW_NEWCOMER_MODEL`: the model each
  *   judging agent runs on, as `<route>:<model>` (see `src/agents/model-route.ts`),
  *   such as `claude-cli:opus`. An agent whose model is not set is not built.
@@ -21,10 +26,12 @@
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseModelRoute } from '../agents/model-route.ts';
+import { DEFAULT_BRANCH_PREFIX, isBranchPrefix } from '../ticket/branch.ts';
 
 export const TARGET_DIR_ENV = 'NW_TARGET_DIR';
 export const TARGET_REPO_ENV = 'NW_TARGET_REPO';
 export const SONAR_PROJECT_ENV = 'NW_SONAR_PROJECT';
+export const BRANCH_PREFIX_ENV = 'NW_BRANCH_PREFIX';
 export const OMEGA_HOME_ENV = 'OMEGA_HOME';
 
 /** The model string of each judging agent, by its config field. */
@@ -41,6 +48,8 @@ export interface NightConfig {
   targetRepo?: string;
   /** The fork's SonarQube Cloud project key, when set. */
   sonarProject?: string;
+  /** The prefix of each server's branch, `<prefix>/<server>`. `loadConfig` always sets it; missing means `nw`. */
+  branchPrefix?: string;
   /** Ledger, run lock, checkpoints, git bookkeeping and the Omega home. Ignored by git. */
   stateDir: string;
   /** Omega's home: its store key lives here. Inside `stateDir`. */
@@ -77,6 +86,15 @@ function targetRepo(env: Env): { ok: true; repo?: string } | { ok: false; error:
   return { ok: true, repo };
 }
 
+function branchPrefix(env: Env): { ok: true; prefix: string } | { ok: false; error: string } {
+  const prefix = env[BRANCH_PREFIX_ENV]?.trim();
+  if (!prefix) return { ok: true, prefix: DEFAULT_BRANCH_PREFIX };
+  if (!isBranchPrefix(prefix)) {
+    return { ok: false, error: `${BRANCH_PREFIX_ENV} must match ^[a-z][a-z0-9-]{0,15}$ (a lower-case word, such as demo), not ${JSON.stringify(prefix)}` };
+  }
+  return { ok: true, prefix };
+}
+
 /** The model strings that are set, each checked to be a known route. */
 export function agentModels(env: Env): { ok: true; models: AgentModels } | { ok: false; error: string } {
   const models: AgentModels = {};
@@ -98,6 +116,8 @@ export function loadConfig(env: Env, root: string = REPO_ROOT): ConfigResult {
   if (!repo.ok) return repo;
   const sonarProject = env[SONAR_PROJECT_ENV]?.trim();
   if (sonarProject && !/^[\w.:-]+$/.test(sonarProject)) return { ok: false, error: `${SONAR_PROJECT_ENV} is not a SonarQube project key: ${sonarProject}` };
+  const prefix = branchPrefix(env);
+  if (!prefix.ok) return prefix;
   const models = agentModels(env);
   if (!models.ok) return models;
   const stateDir = join(root, 'state');
@@ -111,6 +131,7 @@ export function loadConfig(env: Env, root: string = REPO_ROOT): ConfigResult {
     promptsDir: join(root, 'prompts'),
     ...(repo.repo === undefined ? {} : { targetRepo: repo.repo }),
     ...(sonarProject ? { sonarProject } : {}),
+    branchPrefix: prefix.prefix,
     ...models.models,
   };
   return { ok: true, config };

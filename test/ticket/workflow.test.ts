@@ -55,6 +55,7 @@ describe('ticket workflow final statuses', () => {
     expect(world.remote.get('slack')).toBe(world.accepted.get('slack'));
     expect(world.pullRequests.get('slack')).toBe(1);
     expect(world.count('worker.repair')).toBe(1);
+    expect(result.ok && result.carry.branch).toBe('nw/slack');
   });
 
   it('REFUSED: a ticket Triage refused moves from QUEUED to REFUSED and touches nothing', async () => {

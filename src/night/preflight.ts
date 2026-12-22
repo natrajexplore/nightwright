@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { MODEL_ENV, OMEGA_HOME_ENV, SONAR_PROJECT_ENV, TARGET_REPO_ENV, type NightConfig } from '../config/config.ts';
 import { patientTarget } from '../examiner/targets.ts';
 import type { CommandPort } from '../ports/command.ts';
+import { DEFAULT_BRANCH_PREFIX, isDemoPrefix } from '../ticket/branch.ts';
 
 /** The programs the crew runs: git and npm on the fork, gh for GitHub, Tirion for the workers, claude for the judging agents. */
 export const TOOLS = ['git', 'gh', 'node', 'npm', 'tirion', 'claude'] as const;
@@ -59,7 +60,15 @@ export function settingsCheck(config: NightConfig): Check[] {
   const models = missing.length === 0 ? pass('models', `Triage ${config.triageModel ?? ''}, Skeptic ${config.skepticModel ?? ''}, Newcomer ${config.newcomerModel ?? ''}`) : fail('models', `set ${missing.join(', ')}`);
   const repo = config.targetRepo === undefined ? fail('target repo', `set ${TARGET_REPO_ENV} to your fork, owner/name`) : pass('target repo', config.targetRepo);
   const sonar = config.sonarProject === undefined ? fail('gate', `set ${SONAR_PROJECT_ENV} to the fork's SonarQube Cloud project key`) : pass('gate', config.sonarProject);
-  return [models, repo, sonar];
+  return [models, repo, sonar, prefixCheck(config), pass('state folder', `${config.stateDir} (ledger, checkpoints, git.json, forge.json)`)];
+}
+
+/** Which branches this night pushes to, so a demo night is never mistaken for the official one. */
+function prefixCheck(config: NightConfig): Check {
+  const prefix = config.branchPrefix ?? DEFAULT_BRANCH_PREFIX;
+  const branches = `${prefix}/<server>`;
+  if (!isDemoPrefix(prefix)) return pass('branch prefix', `${prefix}: the official night's branches, ${branches}`);
+  return pass('branch prefix', `${prefix}: a demo night, on ${branches}, its pull requests titled [demo]; never ${DEFAULT_BRANCH_PREFIX}/<server>`);
 }
 
 export function nodeCheck(version: string): Check {

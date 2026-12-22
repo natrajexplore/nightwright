@@ -109,7 +109,8 @@ export class FixtureWorld {
       ledger: this.wrap('ledger', ledger),
       clock: world.clock,
       git: this.wrap('git', world.git),
-      forge: this.wrap('forge', world.forge),
+      // `branch` only names the branch; it is no call to pause in, and it stays synchronous.
+      forge: { ...this.wrap('forge', world.forge), branch: (server: string) => world.forge.branch(server) },
       gate: this.wrap('gate', world.gate),
       skeptic: this.wrap('skeptic', {
         review: (request) => (this.isTarget() ? this.guardedSkeptic(request) : world.skeptic.review(request)),

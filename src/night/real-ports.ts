@@ -22,6 +22,7 @@ import { createTargetChecks } from '../adapters/target-checks.ts';
 import { createTirionAdapter } from '../adapters/tirion-omega.ts';
 import { createTirionWorker } from '../adapters/tirion-worker.ts';
 import type { NightConfig } from '../config/config.ts';
+import { branchFor } from '../ticket/branch.ts';
 import type { Redactor } from '../evidence/redact.ts';
 import { examine } from '../examiner/examine.ts';
 import type { CommandPort } from '../ports/command.ts';
@@ -61,6 +62,7 @@ function notBuilt(what: string): never {
 
 export const UNBUILT: { forge: ForgePort; gate: GatePort; skeptic: SkepticPort } = {
   forge: {
+    branch: (server) => branchFor(server),
     push: () => notBuilt('the pull request port (set NW_TARGET_REPO)'),
     ensurePullRequest: () => notBuilt('the pull request port (set NW_TARGET_REPO)'),
     publishEvidence: () => notBuilt('the pull request port (set NW_TARGET_REPO)'),
@@ -106,6 +108,7 @@ export function realForge(options: ForgeOptions): GitHubForge | undefined {
     worktreeFor: (server) => worktreePath(config.worktreesDir, server),
     stateFile: forgeStateFile(config.stateDir),
     redactor: options.redactor,
+    ...(config.branchPrefix === undefined ? {} : { branchPrefix: config.branchPrefix }),
   });
 }
 
@@ -154,6 +157,7 @@ export function realPorts(options: RealPortsOptions, ledger: TicketLedgerPort): 
       worktreesDir: config.worktreesDir,
       stateFile: join(config.stateDir, 'git.json'),
       env,
+      ...(config.branchPrefix === undefined ? {} : { branchPrefix: config.branchPrefix }),
     }),
     checks: createTargetChecks({
       command,

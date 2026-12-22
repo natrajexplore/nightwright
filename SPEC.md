@@ -81,7 +81,8 @@ open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_rep
 - **After a red gate**, the next attempt starts from the last attempt's verified repair, not the proof commit: it passed every check code makes, so the Surgeon keeps it and fixes what the gate names. After a Skeptic `REJECT` or a failed check, the next attempt starts again from the proof commit.
 - The Surgeon may add test files of its own, new files under the server's `test/`, to cover its code. It may never change the proof.
 
-- **One pull request per server**, branch `nw/<server>`, with two commits per accepted ticket: a proof commit, where the regression test fails, then a repair commit, where it passes. A coverage round, or an attempt that keeps the one before, adds its own commit on top. They are never squashed, so the history itself shows the test failing before the repair. Tickets for the same server run one after another. This avoids a pile of conflicting PRs, and fits the free SonarQube plan, which analyses PRs only when they target main.
+- **One pull request per server**, branch `<prefix>/<server>`, with two commits per accepted ticket: a proof commit, where the regression test fails, then a repair commit, where it passes. A coverage round, or an attempt that keeps the one before, adds its own commit on top. They are never squashed, so the history itself shows the test failing before the repair. Tickets for the same server run one after another. This avoids a pile of conflicting PRs, and fits the free SonarQube plan, which analyses PRs only when they target main.
+- **The branch prefix is `nw`** for the official night. `NW_BRANCH_PREFIX` (`^[a-z][a-z0-9-]{0,15}$`, else the night refuses to start) sets another for a demo night: its branches, push leases (`state/forge.json`, keyed by the demo branch), pull request lookup and evidence all use `<prefix>/<server>`, never `nw/<server>`. Its pull requests are titled `[demo] ...` and their body says they come from a demo night, not the official one. The preflight prints the prefix, the target repo and the `state/` folder in use.
 - A rejected ticket returns the branch to its last accepted commit.
 - Final statuses: `REPAIRED`, `REFUSED`, `ALREADY_FIXED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED`.
 - **`ALREADY_FIXED` is no failure.** When `prepare_worktree` finds the ticket's probe passing on the server at the ticket's start commit (usually because a repair accepted earlier that night on the same server fixed it too), there is nothing to prove or repair. The report counts it apart from the failures and the timeline shows it without an alarm. A probe that did not run, or was `INVALID`, is still `NO_PROOF`.
@@ -117,7 +118,7 @@ Judges will test this themselves.
 | `prepare_worktree` | Deletes and recreates the worktree from the ticket's recorded start commit |
 | `prove` | Resets to the start commit first |
 | `repair` | Resets to the commit made after `verify_proof` first |
-| `push` | Pushes a known commit to `nw/<server>` with a lease. Looks for an open PR before creating one |
+| `push` | Pushes a known commit to `<prefix>/<server>` with a lease. Looks for an open PR before creating one |
 | `wait_for_gate` | Reads only |
 | Newcomer, per server | Once it starts, `shift.json` marks the Newcomer phase: a restart takes no more tickets and scores only the servers with no `newcomer_scored`, `newcomer_skipped` or `newcomer_failed` in the log. The server in flight is scored again from the start |
 

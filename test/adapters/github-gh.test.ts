@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createLocalCommandPort } from '../../src/adapters/command-local.ts';
-import { GitHubError, apiArgs, createGitHubForge, forgeStateFile, ghEnv, numberOf, ownerOf, type GitHubForge } from '../../src/adapters/github-gh.ts';
+import { GitHubError, apiArgs, createGitHubForge, forgeStateFile, ghEnv, numberOf, ownerOf, pullRequestBody, pullRequestTitle, type GitHubForge } from '../../src/adapters/github-gh.ts';
 import { createRedactor } from '../../src/evidence/redact.ts';
 import type { CommandPort, CommandRequest, CommandResult } from '../../src/ports/command.ts';
 import { isInfrastructureError } from '../../src/ports/fault.ts';
@@ -52,7 +52,7 @@ interface Harness {
   gh: CommandRequest[];
 }
 
-function forgeOn(command: CommandPort, repo = REPO, env: Record<string, string> = ENV): GitHubForge {
+function forgeOn(command: CommandPort, repo = REPO, env: Record<string, string> = ENV, branchPrefix?: string): GitHubForge {
   return createGitHubForge({
     command,
     repo,
@@ -62,10 +62,11 @@ function forgeOn(command: CommandPort, repo = REPO, env: Record<string, string> 
     stateFile: forgeStateFile(join(base, 'state')),
     redactor: createRedactor(['sekrit-value-123']),
     remoteUrl: bare,
+    ...(branchPrefix === undefined ? {} : { branchPrefix }),
   });
 }
 
-function harness(script: GhScript = () => ({}), repo = REPO): Harness {
+function harness(script: GhScript = () => ({}), repo = REPO, branchPrefix?: string): Harness {
   const real = createLocalCommandPort();
   const gh: CommandRequest[] = [];
   const command: CommandPort = {
@@ -75,7 +76,7 @@ function harness(script: GhScript = () => ({}), repo = REPO): Harness {
       return Promise.resolve({ exitCode: 0, stdout: '', stderr: '', timedOut: false, durationMs: 1, ...script(request.args, request.input) });
     },
   };
-  return { forge: forgeOn(command, repo), gh };
+  return { forge: forgeOn(command, repo, ENV, branchPrefix), gh };
 }
 
 /** The path of a `gh api` call: the argument after the method and the version header. */
@@ -225,6 +226,53 @@ describe('ensurePullRequest', () => {
   });
 });
 
+describe('a demo branch prefix', () => {
+  it('names the default branches nw/<server>, and a demo prefix its own', () => {
+    expect(harness().forge.branch('slack')).toBe('nw/slack');
+    expect(harness(undefined, REPO, 'demo').forge.branch('slack')).toBe('demo/slack');
+    expect(pullRequestTitle('slack')).toBe('Nightwright: repairs for slack');
+    expect(pullRequestBody('slack')).not.toContain('demo');
+  });
+
+  it('never pushes to nw/<server>: it pushes to demo/<server> with a lease of its own, beside the official one', async () => {
+    const official = await commit('official repair');
+    await harness().forge.push('slack', official);
+    const { forge } = harness(undefined, REPO, 'demo');
+    const first = await commit('demo one');
+    await forge.push('slack', first);
+    const second = await commit('demo two');
+    await forge.push('slack', second);
+    expect(await git(bare, 'rev-parse', 'refs/heads/demo/slack')).toBe(second);
+    expect(await git(bare, 'rev-parse', 'refs/heads/nw/slack')).toBe(official);
+    expect(JSON.parse(await readFile(join(base, 'state', 'forge.json'), 'utf8'))).toEqual({ pushed: { slack: official, 'demo/slack': second } });
+    // The official branch still moves on from its own lease, untouched by the demo's.
+    const next = await commit('official two');
+    await harness().forge.push('slack', next);
+    expect(await git(bare, 'rev-parse', 'refs/heads/nw/slack')).toBe(next);
+    expect(await git(bare, 'rev-parse', 'refs/heads/demo/slack')).toBe(second);
+  });
+
+  it("refuses a demo branch someone else made, even when the official lease names the same commit", async () => {
+    const official = await commit('official');
+    await harness().forge.push('slack', official);
+    await git(work, 'push', '--quiet', bare, `${official}:refs/heads/demo/slack`);
+    const ours = await commit('ours');
+    await expect(harness(undefined, REPO, 'demo').forge.push('slack', ours)).rejects.toThrow(`demo/slack on ${REPO} is at ${official}, not at nothing where the crew left it`);
+  });
+
+  it("looks up and opens the demo branch's own pull request, titled [demo] and saying it is no official one", async () => {
+    const h = harness((args) => json(args[2] === 'GET' ? [] : { number: 13 }), REPO, 'demo');
+    expect(await h.forge.ensurePullRequest('slack')).toBe(13);
+    expect(h.gh[0]?.args).toEqual(apiArgs('GET', `${PULLS}?state=open&head=me%3Ademo%2Fslack&base=main&per_page=100`, false));
+    const created = JSON.parse(h.gh[1]?.input ?? '') as { title: string; head: string; body: string };
+    expect(created.title).toBe('[demo] Nightwright: repairs for slack');
+    expect(created.head).toBe('demo/slack');
+    expect(created.body.startsWith('**This pull request comes from a demo night, not the official night.** Its branch is `demo/slack`; the official night')).toBe(true);
+    expect(created.body).toContain('`nw/slack`');
+    expect(h.gh.some((request) => request.args.some((arg) => arg.includes('nw%2F') || arg === 'nw/slack'))).toBe(false);
+  });
+});
+
 describe('publishEvidence', () => {
   it("replaces this ticket's section of the body, redacted, with a REST GET and PATCH", async () => {
     const h = harness((args) => json(args[2] === 'GET' ? { number: 12, body: 'Intro' } : { number: 12 }));
@@ -313,6 +361,7 @@ describe('with a stand-in gh program that fails every gh pr command as gh 2.46 d
       skeptic: world.skeptic,
       faults: world.faults,
       forge: {
+        branch: (server) => world.forge.branch(server),
         push: (server, sha) => world.forge.push(server, sha),
         ensurePullRequest: (server) => world.forge.ensurePullRequest(server),
         publishEvidence: (pr, id, text) => real.publishEvidence(pr, id, text),

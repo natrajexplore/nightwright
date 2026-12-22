@@ -74,7 +74,20 @@ describe('preflight', () => {
       ['models', false, 'set NW_TRIAGE_MODEL, NW_NEWCOMER_MODEL'],
       ['target repo', false, 'set NW_TARGET_REPO to your fork, owner/name'],
       ['gate', false, "set NW_SONAR_PROJECT to the fork's SonarQube Cloud project key"],
+      ['branch prefix', true, "nw: the official night's branches, nw/<server>"],
+      ['state folder', true, '/nw/state (ledger, checkpoints, git.json, forge.json)'],
     ]);
+  });
+
+  it('prints the branch prefix, the target repo and the state folder, and names a demo night as one', async () => {
+    const official = renderChecks(await preflight({ ...CONFIG, branchPrefix: 'nw' }, [], deps()));
+    expect(official).toContain('target repo');
+    expect(official).toContain('me/servers-archived');
+    expect(official).toContain("nw: the official night's branches, nw/<server>");
+    expect(official).toContain('state folder');
+    expect(official).toContain('/nw/state (ledger, checkpoints, git.json, forge.json)');
+    const demo = settingsCheck({ ...CONFIG, branchPrefix: 'demo' }).find((check) => check.name === 'branch prefix');
+    expect(demo).toEqual({ name: 'branch prefix', ok: true, detail: 'demo: a demo night, on demo/<server>, its pull requests titled [demo]; never nw/<server>' });
   });
 
   it('checks the Node version', () => {

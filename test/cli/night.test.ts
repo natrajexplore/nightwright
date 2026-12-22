@@ -85,6 +85,21 @@ describe('runNightCli', () => {
     expect(cli.errors()).toContain('Refusing to start: set NW_TARGET_DIR');
   });
 
+  it('refuses to start with an invalid NW_BRANCH_PREFIX, before any preflight or state', async () => {
+    const cli = await io({ NW_BRANCH_PREFIX: '../nw' });
+    let asked = false;
+    const deps: NightCliDeps = {
+      preflight: () => {
+        asked = true;
+        return passing();
+      },
+    };
+    expect(await runNightCli(['--hours', '1'], cli, deps)).toBe(EXIT_USAGE);
+    expect(cli.errors()).toContain('Refusing to start: NW_BRANCH_PREFIX must match');
+    expect(asked).toBe(false);
+    expect(existsSync(join(cli.root ?? '', 'state'))).toBe(false);
+  });
+
   it('refuses to start when a preflight check fails, and names it, writing nothing', async () => {
     const cli = await io();
     const deps: NightCliDeps = { preflight: () => Promise.resolve([{ name: 'models', ok: false, detail: 'set NW_SKEPTIC_MODEL' }, { name: 'gh sign-in', ok: true, detail: 'ok' }]) };

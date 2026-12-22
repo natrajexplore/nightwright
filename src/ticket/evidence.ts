@@ -8,6 +8,7 @@
  * can be replaced without touching the rest of the body.
  */
 import type { ProbeVerdicts } from '../ports/ticket.ts';
+import { branchFor } from './branch.ts';
 import type { Carry } from './carry.ts';
 import { describeLocalCoverage, gapList, localSummary, type NewCodeCoverage } from './new-coverage.ts';
 import type { FinalStatus } from './status.ts';
@@ -64,7 +65,9 @@ function probeStill(carry: Carry): string {
 /** For a failed ticket that was pushed: where the branch went. */
 function branchNote(carry: Carry): string {
   if (carry.pushed !== true) return '';
-  return ` The branch \`nw/${carry.ticket.server}\` went back to its last accepted commit, so this pull request no longer holds this ticket's commits.`;
+  // A checkpoint saved before the branch was carried pushed to the default branch.
+  const branch = carry.branch ?? branchFor(carry.ticket.server);
+  return ` The branch \`${branch}\` went back to its last accepted commit, so this pull request no longer holds this ticket's commits.`;
 }
 
 /** The status section's first line: for a final status, plainly whether the ticket failed, and why. */

@@ -351,7 +351,7 @@ async function publish(carry: Carry, ports: TicketPorts, retry: Retry): Promise<
   if (pr !== undefined) await retry(() => ports.forge.publishEvidence(pr, carry.ticket.id, renderEvidence(carry)));
 }
 
-/** Pushes the repair to `nw/<server>`, finds or opens the server's draft pull request, and records the evidence there. */
+/** Pushes the repair to the server's branch, finds or opens its draft pull request, and records the evidence there. */
 export async function push(carry: Carry, ports: TicketPorts, options: StepOptions = {}): Promise<Carry> {
   const retry = infra('push', carry, ports, options);
   const { server } = carry.ticket;
@@ -362,7 +362,7 @@ export async function push(carry: Carry, ports: TicketPorts, options: StepOption
   }
   await retry(() => ports.forge.push(server, commit));
   const pr = await retry(() => ports.forge.ensurePullRequest(server));
-  const pushed: Carry = { ...carry, pushed: true, pr };
+  const pushed: Carry = { ...carry, pushed: true, branch: ports.forge.branch(server), pr };
   // A gate read for an earlier attempt is not this commit's.
   delete pushed.gate;
   await publish(pushed, ports, retry);

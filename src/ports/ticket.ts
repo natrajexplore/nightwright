@@ -46,7 +46,7 @@ export interface Worktree {
   startCommit: string;
 }
 
-/** Local git, in the ticket's worktree on branch `nw/<server>`. */
+/** Local git, in the ticket's worktree on branch `<prefix>/<server>`. */
 export interface GitPort {
   /** Deletes and recreates the ticket's worktree from its recorded start commit. */
   prepareWorktree(ticket: TicketSpec): Promise<Worktree>;
@@ -67,9 +67,11 @@ export interface GitPort {
 
 /** The pull request host: the fork named in `NW_TARGET_REPO`. Only the Gatekeeper's code calls it. */
 export interface ForgePort {
-  /** Pushes `commit` from the server's worktree to `nw/<server>` on the fork, with a lease. */
+  /** The server's branch on the fork: `<prefix>/<server>`, `nw/<server>` unless a demo prefix is set. */
+  branch(server: string): string;
+  /** Pushes `commit` from the server's worktree to its branch on the fork, with a lease. */
   push(server: string, commit: string): Promise<void>;
-  /** The open pull request for `nw/<server>`, created as a draft if there is none. Returns its number. */
+  /** The open pull request for the server's branch, created as a draft if there is none. Returns its number. */
   ensurePullRequest(server: string): Promise<number>;
   /** Replaces this ticket's section of the pull request's body with `evidence` (Markdown). */
   publishEvidence(pr: number, ticketId: string, evidence: string): Promise<void>;

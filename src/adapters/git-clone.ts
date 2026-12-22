@@ -1,6 +1,7 @@
 /**
  * The git port on a clone of the target fork, one per server, under
- * `worktrees/<server>/`, on branch `nw/<server>`. A clone, not a linked
+ * `worktrees/<server>/`, on branch `<prefix>/<server>` (`nw/<server>` unless
+ * `NW_BRANCH_PREFIX` names a demo prefix). A clone, not a linked
  * worktree, so neither Tirion nor the crew ever writes into the fork's own
  * `.git`. Nothing here sends anything out: only the pull request port pushes
  * (`github-gh.ts`).
@@ -28,6 +29,7 @@ import { isNotFound, writeFileAtomic } from '../evidence/atomic-write.ts';
 import type { CommandPort } from '../ports/command.ts';
 import type { GitPort, TicketSpec, Worktree } from '../ports/ticket.ts';
 import { parseAddedLines, type AddedLines } from '../ticket/new-coverage.ts';
+import { branchFor } from '../ticket/branch.ts';
 import { serverDir } from '../ticket/paths.ts';
 
 export const GIT_TIMEOUT_MS = 120_000;
@@ -48,6 +50,8 @@ export interface GitCloneOptions {
   stateFile: string;
   /** The environment git runs with, such as PATH and HOME. */
   env: Readonly<Record<string, string>>;
+  /** The branch prefix (`NW_BRANCH_PREFIX`). Default `nw`. */
+  branchPrefix?: string;
 }
 
 export class GitError extends Error {
@@ -62,10 +66,7 @@ export function worktreePath(worktreesDir: string, server: string): string {
   return join(worktreesDir, server);
 }
 
-export function branchFor(server: string): string {
-  serverDir(server);
-  return `nw/${server}`;
-}
+export { branchFor };
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -138,7 +139,7 @@ export function createGitClonePort(options: GitCloneOptions): GitPort {
   /** The branch at `commit`, every change and untracked file gone, the installed packages copied in. */
   const checkoutClean = async (path: string, server: string, commit: string): Promise<void> => {
     if (!(await hasCommit(path, commit))) await git(path, ['fetch', '--quiet', options.targetDir, '+refs/heads/*:refs/remotes/origin/*']);
-    await git(path, ['checkout', '--quiet', '--force', '-B', branchFor(server), commit]);
+    await git(path, ['checkout', '--quiet', '--force', '-B', branchFor(server, options.branchPrefix), commit]);
     await git(path, ['clean', '-ffdxq', '-e', 'node_modules']);
     // Copied packages are not part of the repair: keep them out of `git add -A` and `git status`.
     await writeFile(join(path, '.git', 'info', 'exclude'), `node_modules\nnode_modules${PARTIAL_SUFFIX}\n`);

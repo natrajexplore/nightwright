@@ -24,6 +24,7 @@ import type {
   Worktree,
 } from '../../src/ports/ticket.ts';
 import { outcomeForExit } from '../../src/tirion/outcome.ts';
+import { branchFor } from '../../src/ticket/branch.ts';
 import { upsertSection } from '../../src/ticket/evidence.ts';
 import { InfrastructureError } from '../../src/ports/fault.ts';
 import { emptyLedger, findTicket, moveTicket, addTicket, type Ledger } from '../../src/ticket/ledger.ts';
@@ -288,6 +289,7 @@ export class FakeWorld implements TicketPorts {
   };
 
   forge: ForgePort = {
+    branch: (server) => branchFor(server),
     push: async (server, commit) => {
       this.record('forge.push');
       this.remote.set(server, commit);

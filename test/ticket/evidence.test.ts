@@ -100,6 +100,7 @@ describe('statusLine and cell', () => {
         'Why: quality gate red: gate condition new_coverage is 67.5; the gate needs at least 80. ' +
         "The branch `nw/slack` went back to its last accepted commit, so this pull request no longer holds this ticket's commits.",
     );
+    expect(statusLine({ ...gateRed, branch: 'demo/slack' })).toContain('The branch `demo/slack` went back to its last accepted commit');
   });
 
   it("adds what the replayed symptom probe still says to a failed repair's reason", () => {

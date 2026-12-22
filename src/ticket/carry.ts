@@ -42,6 +42,8 @@ export interface Carry {
   /** Set by repair: this pass is the coverage round of its attempt, which has no other. */
   coverageRound?: boolean;
   pushed?: boolean;
+  /** The branch the repair was pushed to, such as `nw/slack`. */
+  branch?: string;
   pr?: number;
   gate?: GateVerdict;
   verdict?: SkepticVerdict;

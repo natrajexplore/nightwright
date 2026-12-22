@@ -11,7 +11,7 @@ The design is in [`SPEC.md`](SPEC.md), the rules for the coding agent in [`AGENT
 | Repository | What it is |
 | --- | --- |
 | [`natrajexplore/nightwright`](https://github.com/natrajexplore/nightwright) (this one) | **The submission.** The crew: TypeScript, Omega workflows, ports, tests, CI and its own SonarQube project `natrajexplore_nightwright`. |
-| [`natrajexplore/servers-archived`](https://github.com/natrajexplore/servers-archived) | **The patient.** A fork of `modelcontextprotocol/servers-archived`, the reference servers that are no longer maintained. The crew pushes its repairs here as draft pull requests, one per server, on branch `nw/<server>`. SonarQube project `natrajexplore_servers-archived`. |
+| [`natrajexplore/servers-archived`](https://github.com/natrajexplore/servers-archived) | **The patient.** A fork of `modelcontextprotocol/servers-archived`, the reference servers that are no longer maintained. The crew pushes its repairs here as draft pull requests, one per server, on branch `nw/<server>` (a demo night uses its own prefix, see [A demo night](#a-demo-night)). SonarQube project `natrajexplore_servers-archived`. |
 
 The fork's `main` is the upstream code as it was abandoned (its last upstream commit is from 28 May 2025), plus two commits of ours that only touch `.github/workflows/`: the upstream workflows are removed (one of them publishes releases), and [`sonarqube.yml`](https://github.com/natrajexplore/servers-archived/blob/main/.github/workflows/sonarqube.yml) builds, tests and scans.
 
@@ -142,6 +142,7 @@ Settings come from environment variables only, never from files.
 | `NW_TARGET_DIR` | `examine` of a patient, `ticket`, `night` | Absolute path of the built fork checkout |
 | `NW_TARGET_REPO` | `ticket --until gate`, `night` | The fork, `owner/name`. Never a `modelcontextprotocol/*` repo |
 | `NW_SONAR_PROJECT` | `ticket --until gate`, `night` | The fork's SonarQube Cloud project key |
+| `NW_BRANCH_PREFIX` | `ticket`, `night` | Optional. The branch prefix, `<prefix>/<server>`. Default `nw`, the official branches. Another, such as `demo`, makes a demo night. Must match `^[a-z][a-z0-9-]{0,15}$` |
 | `NW_TRIAGE_MODEL`, `NW_SKEPTIC_MODEL`, `NW_NEWCOMER_MODEL` | `night`; `skeptic-eval` needs the Skeptic's | `claude-cli:<model>`, such as `claude-cli:opus` |
 | `SONAR_TOKEN` | the gate port | Only for a private SonarQube project |
 | `GITHUB_TOKEN` or `GH_TOKEN` | `gh` | Optional, if `gh` is not signed in |
@@ -182,6 +183,23 @@ What these printed on 19 December 2026:
 - `NW_SKEPTIC_MODEL=claude-cli:opus npm run skeptic-eval -- --runs 1`: 1 of 1 runs had every verdict right.
 
 A night's evidence goes to `runs/<night>/`. All of `runs/` is gitignored, so test runs and rehearsals are never committed by accident. The official night's folder is added on purpose with `git add -f runs/<night>`.
+
+## A demo night
+
+A demo night, such as one recorded to show the plug being pulled, must not touch the official night's pull requests or its state.
+
+- **Use its own Nightwright checkout.** `state/`, `worktrees/` and `runs/` belong to the checkout. In the official checkout a demo would share the ledger (so it would skip every ticket the official night closed) and `state/git.json` (whose per-server accepted commits it would overwrite).
+- **Set a branch prefix.** With `NW_BRANCH_PREFIX=demo` every branch, push lease and pull request lookup uses `demo/<server>`; nothing is pushed to `nw/<server>`. The demo's pull requests are titled `[demo] Nightwright: repairs for <server>` and say in their body that they come from a demo night.
+- **It may share the fork checkout.** Nightwright only reads `NW_TARGET_DIR`: it clones and fetches from it, copies its `node_modules`, reads its `HEAD` as a new server's start commit, and the Examiner runs its built `dist/`. Do not pull, check out or rebuild it while either night runs.
+- **Read the preflight.** It prints the branch prefix, the target repo and the `state/` folder before anything starts.
+
+```bash
+git clone ~/nightwright ~/nightwright-demo && cd ~/nightwright-demo && npm ci
+export NW_BRANCH_PREFIX=demo   # plus the variables above, with the same NW_TARGET_DIR and NW_TARGET_REPO
+npm run night -- --servers slack,everart --hours 1.5 --ticket-minutes 15
+```
+
+On the same fork the demo's pull requests are real draft pull requests beside the official ones: the fork's CI analyses every pull request to `main`, so each `[demo]` one gets its own SonarQube gate. Close them after the recording; the crew never merges.
 
 ## The plug test
 

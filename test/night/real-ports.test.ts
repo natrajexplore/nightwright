@@ -44,6 +44,11 @@ describe('realPorts', () => {
     expect(full.forge).not.toBe(UNBUILT.forge);
     expect(full.gate).not.toBe(UNBUILT.gate);
     expect(realForge({ config: { ...CONFIG, targetRepo: 'me/fork' }, redactor: createRedactor(), hostEnv: {} })?.pullRequestUrl(7)).toBe('https://github.com/me/fork/pull/7');
+    expect(realForge({ config: { ...CONFIG, targetRepo: 'me/fork' }, redactor: createRedactor(), hostEnv: {} })?.branch('slack')).toBe('nw/slack');
+    expect(realForge({ config: { ...CONFIG, targetRepo: 'me/fork', branchPrefix: 'demo' }, redactor: createRedactor(), hostEnv: {} })?.branch('slack')).toBe('demo/slack');
+    const demo = realPorts({ config: { ...CONFIG, targetRepo: 'me/fork', branchPrefix: 'demo' }, nightDir: '/repo/runs/n', redactor: createRedactor(), hostEnv: {}, tirionPort }, ledger);
+    expect(demo.forge.branch('everart')).toBe('demo/everart');
+    expect(bare.forge.branch('slack')).toBe('nw/slack');
   });
 
   it('fails loudly on the ports that are not built', () => {
