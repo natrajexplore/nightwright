@@ -70,6 +70,7 @@ function plural(n: number, one: string, many = `${one}s`): string {
 export function verdictLine(facts: NightFacts): string {
   const c = facts.counts;
   const parts = [`${String(c.repaired)} repaired`, `${String(c.refused)} refused`, `${String(c.failed)} failed`];
+  if (c.alreadyFixed > 0) parts.push(`${String(c.alreadyFixed)} already fixed`);
   if (c.notStarted > 0) parts.push(`${String(c.notStarted)} not started`);
   if (c.unfinished > 0) parts.push(`${String(c.unfinished)} unfinished`);
   const merged = c.merged === 0 ? 'Nothing was merged.' : `${plural(c.merged, 'pull request was', 'pull requests were')} merged, which the crew must never do.`;

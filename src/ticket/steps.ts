@@ -49,7 +49,8 @@ function passing(probes: ProbeVerdicts): string[] {
 
 /**
  * A fresh worktree at the start commit, and the recording from before: every
- * probe on the original server. A symptom the probes do not show is no ticket.
+ * probe on the original server. A symptom the probe no longer shows is
+ * `ALREADY_FIXED`; one it cannot judge (INVALID, or not run) is `NO_PROOF`.
  */
 export async function prepareWorktree(carry: Carry, ports: TicketPorts): Promise<Carry> {
   const { ticket } = carry;
@@ -63,6 +64,11 @@ export async function prepareWorktree(carry: Carry, ports: TicketPorts): Promise
     baselineProbes: passing(probes),
   };
   const symptom = probes[ticket.probe];
+  if (symptom?.status === 'PASS') {
+    // The Examiner saw it fail tonight; the server this ticket starts from no longer does, usually thanks to a repair accepted earlier on it.
+    const reason = `probe ${ticket.probe} already passes on the server at start commit ${worktree.startCommit} (PASS: ${symptom.summary}), so there is nothing to prove or repair`;
+    return { ...prepared, outcome: 'ALREADY_FIXED', reason };
+  }
   if (symptom?.status !== 'FAIL') {
     const seen = symptom === undefined ? 'it did not run' : `${symptom.status}: ${symptom.summary}`;
     return { ...prepared, outcome: 'NO_PROOF', reason: `probe ${ticket.probe} does not fail on the original server (${seen})` };

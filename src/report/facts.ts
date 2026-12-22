@@ -10,7 +10,8 @@ import { parseLine, splitLines, type EventRecord, type JsonValue } from '../evid
 import { verifyLog } from '../evidence/verify-log.ts';
 
 export const FAILED_STATUSES = ['NO_PROOF', 'REPAIR_FAILED', 'GATE_RED', 'SKEPTIC_REJECTED'] as const;
-const FINAL_STATUSES = ['REPAIRED', 'REFUSED', ...FAILED_STATUSES] as const;
+/** ALREADY_FIXED is final and no failure: the symptom's probe passed on the server the ticket started from. */
+const FINAL_STATUSES = ['REPAIRED', 'REFUSED', 'ALREADY_FIXED', ...FAILED_STATUSES] as const;
 
 /** The patient of a ticket whose server no event in the log names. */
 export const UNNAMED_SERVER = '(no server named in the log)';
@@ -151,6 +152,8 @@ export interface Counts {
   repaired: number;
   refused: number;
   failed: number;
+  /** Closed ALREADY_FIXED: counted apart from the failures. */
+  alreadyFixed: number;
   notStarted: number;
   unfinished: number;
   /** Nightwright never merges; this counts any merge the log shows, which should be none. */
@@ -557,6 +560,7 @@ function countsOf(c: Collector, tickets: readonly TicketFact[], patients: number
     repaired: worked.filter((t) => t.status === 'REPAIRED').length,
     refused: refusedIds.size,
     failed: worked.filter((t) => (FAILED_STATUSES as readonly string[]).includes(t.status)).length,
+    alreadyFixed: worked.filter((t) => t.status === 'ALREADY_FIXED').length,
     notStarted: worked.filter((t) => !t.final && t.notStarted !== null).length,
     unfinished: worked.filter((t) => !t.final && t.notStarted === null).length,
     merged: c.merged,

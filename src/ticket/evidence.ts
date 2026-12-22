@@ -41,7 +41,7 @@ function short(commit: string | undefined): string {
 }
 
 /** What each failed final status means, in words. */
-const FAILED_BECAUSE: Readonly<Record<Exclude<FinalStatus, 'REPAIRED'>, string>> = {
+const FAILED_BECAUSE: Readonly<Record<Exclude<FinalStatus, 'REPAIRED' | 'ALREADY_FIXED'>, string>> = {
   REFUSED: 'Triage refused it, so nobody tried to repair it',
   NO_PROOF: 'no regression test could prove the symptom, so nothing was repaired',
   REPAIR_FAILED: 'no repair attempt passed the checks code runs on the repaired server',
@@ -71,6 +71,7 @@ function branchNote(carry: Carry): string {
 export function statusLine(carry: Carry): string {
   const { outcome } = carry;
   if (outcome === 'REPAIRED') return `**Repaired** (\`REPAIRED\`)${attemptsText(carry)}. ${cell(carry.reason ?? '')}`.trimEnd();
+  if (outcome === 'ALREADY_FIXED') return `**Already fixed** (\`ALREADY_FIXED\`): nothing to prove or repair. ${cell(carry.reason ?? '')}`.trimEnd();
   if (outcome !== undefined) {
     const why = `Why: ${cell(carry.reason ?? 'no reason was recorded')}.${probeStill(carry)}`;
     return `**This ticket failed** (\`${outcome}\`)${attemptsText(carry)}: ${FAILED_BECAUSE[outcome]}. ${why}${branchNote(carry)}`;

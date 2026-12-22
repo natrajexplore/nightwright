@@ -8,13 +8,15 @@
  * wait. A network or provider fault that survives its retries marks it
  * DEFERRED, and a later run picks it up again.
  *
- * The six final statuses end a ticket. A ticket with a final status is never
- * reopened (SPEC section 6).
+ * The seven final statuses end a ticket. A ticket with a final status is never
+ * reopened (SPEC section 6). ALREADY_FIXED is no failure: the symptom's probe
+ * passed on the server the ticket started from, so there was nothing to do.
  */
 
 export const FINAL_STATUSES = [
   'REPAIRED',
   'REFUSED',
+  'ALREADY_FIXED',
   'NO_PROOF',
   'REPAIR_FAILED',
   'GATE_RED',
@@ -40,6 +42,7 @@ const TRANSITIONS: Readonly<Record<TicketStatus, readonly TicketStatus[]>> = Obj
     'QUOTA_PAUSED',
     'DEFERRED',
     'REPAIRED',
+    'ALREADY_FIXED',
     'NO_PROOF',
     'REPAIR_FAILED',
     'GATE_RED',
@@ -49,6 +52,7 @@ const TRANSITIONS: Readonly<Record<TicketStatus, readonly TicketStatus[]>> = Obj
   DEFERRED: Object.freeze(['RUNNING']),
   REPAIRED: NONE,
   REFUSED: NONE,
+  ALREADY_FIXED: NONE,
   NO_PROOF: NONE,
   REPAIR_FAILED: NONE,
   GATE_RED: NONE,

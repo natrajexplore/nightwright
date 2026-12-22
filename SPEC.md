@@ -83,16 +83,17 @@ open_ticket -> prepare_worktree -> prove -> verify_proof -> repair -> verify_rep
 
 - **One pull request per server**, branch `nw/<server>`, with two commits per accepted ticket: a proof commit, where the regression test fails, then a repair commit, where it passes. A coverage round, or an attempt that keeps the one before, adds its own commit on top. They are never squashed, so the history itself shows the test failing before the repair. Tickets for the same server run one after another. This avoids a pile of conflicting PRs, and fits the free SonarQube plan, which analyses PRs only when they target main.
 - A rejected ticket returns the branch to its last accepted commit.
-- Final statuses: `REPAIRED`, `REFUSED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED`.
-- **Statuses.** A ticket has one of ten statuses (`src/ticket/status.ts`). Four are active: `QUEUED` (waiting to be taken), `RUNNING` (its workflow is going; both repair attempts happen inside it), `QUOTA_PAUSED` (waiting for a usage limit to reset) and `DEFERRED` (a network or provider fault outlasted its retries; a later run picks it up). The other six are the final statuses above. Allowed transitions, and no others (a status never moves to itself):
+- Final statuses: `REPAIRED`, `REFUSED`, `ALREADY_FIXED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED`.
+- **`ALREADY_FIXED` is no failure.** When `prepare_worktree` finds the ticket's probe passing on the server at the ticket's start commit (usually because a repair accepted earlier that night on the same server fixed it too), there is nothing to prove or repair. The report counts it apart from the failures and the timeline shows it without an alarm. A probe that did not run, or was `INVALID`, is still `NO_PROOF`.
+- **Statuses.** A ticket has one of eleven statuses (`src/ticket/status.ts`). Four are active: `QUEUED` (waiting to be taken), `RUNNING` (its workflow is going; both repair attempts happen inside it), `QUOTA_PAUSED` (waiting for a usage limit to reset) and `DEFERRED` (a network or provider fault outlasted its retries; a later run picks it up). The other seven are the final statuses above. Allowed transitions, and no others (a status never moves to itself):
 
   | From | May move to |
   | --- | --- |
   | `QUEUED` | `RUNNING`, `REFUSED` |
-  | `RUNNING` | `QUOTA_PAUSED`, `DEFERRED`, `REPAIRED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED` |
+  | `RUNNING` | `QUOTA_PAUSED`, `DEFERRED`, `REPAIRED`, `ALREADY_FIXED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED` |
   | `QUOTA_PAUSED` | `RUNNING` |
   | `DEFERRED` | `RUNNING` |
-  | `REPAIRED`, `REFUSED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED` | nothing: final |
+  | `REPAIRED`, `REFUSED`, `ALREADY_FIXED`, `NO_PROOF`, `REPAIR_FAILED`, `GATE_RED`, `SKEPTIC_REJECTED` | nothing: final |
 - A failed ticket never stops the night. A network or provider fault is retried with backoff, then marked `DEFERRED`.
 - **Usage limits.** If the model provider says the limit is reached, log `QUOTA_PAUSED` with the reset time if given, wait, and carry on. The log and the report show the pause honestly, and while it lasts the heartbeat says it waits for the limit, not for Tirion. The step stays open through the pause, so a step can last hours while no worker runs.
 

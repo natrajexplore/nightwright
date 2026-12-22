@@ -203,6 +203,27 @@ describe('the timeline', () => {
   });
 });
 
+describe('an ALREADY_FIXED ticket', () => {
+  it('is counted apart, never as a failure, and closes on the timeline without an alarm', async () => {
+    const reason = 'probe upstream_html already passes on the server at start commit c3 (PASS: 8 HTML error pages, each turned into a readable error), so there is nothing to prove or repair';
+    const { text, html } = buildReport(
+      await logText([
+        ev('examined', { server: 'slack', verdicts: { upstream_html: 'FAIL' } }),
+        ev('ticket_final', { status: 'ALREADY_FIXED', reason, attempts: 0, evidence: { probesBefore: { upstream_html: 'PASS' }, probesAfter: {}, saw: { probe: 'upstream_html', before: null, after: null }, pr: null, gate: null } }, 'slack-upstream_html'),
+        ev('ticket_final', { status: 'NO_PROOF', reason: 'Prover ended FAILED (exit 1)' }, 'slack-upstream_hang'),
+      ]),
+    );
+    const facts = computeFacts(await logText([ev('ticket_final', { status: 'ALREADY_FIXED', reason }, 'slack-upstream_html')]));
+    expect(facts.counts).toMatchObject({ failed: 0, alreadyFixed: 1, unfinished: 0 });
+    expect(facts.failures).toEqual([]);
+    expect(facts.tickets[0]).toMatchObject({ status: 'ALREADY_FIXED', final: true });
+    expect(text).toContain('0 repaired, 0 refused, 1 failed, 1 already fixed. Nothing was merged.');
+    expect(between(text, 'WHAT WENT WRONG', 'WHAT I REFUSED')).not.toContain('slack-upstream_html');
+    const timeline = html.slice(html.indexOf('<h2>Timeline, UTC</h2>'));
+    expect(timeline).toContain('<li class=""><time>01:01</time><div><span class="ticket">slack-upstream_html</span><span class="what">Ticket closed: ALREADY_FIXED</span>');
+  });
+});
+
 describe('a ticket held back for the Newcomer', () => {
   it("says how much of the time left was kept for the Newcomer", async () => {
     const facts = computeFacts(

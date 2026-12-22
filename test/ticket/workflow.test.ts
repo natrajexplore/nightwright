@@ -73,7 +73,6 @@ describe('ticket workflow final statuses', () => {
     ['the Prover writes a test of another server', { proofFiles: ['src/github/test/x.test.mjs'] }, 'src/github/test/x.test.mjs'],
     ['the test breaks the build', { proofBreaksBuild: true }, 'does not build with the regression test'],
     ['the test passes on the original server', { proofPassesOnOriginal: true }, 'passes on the original server'],
-    ['the probe passes on the original server', { symptomPassesOnOriginal: true }, 'probe upstream_hang does not fail on the original server (PASS: fine)'],
   ])('NO_PROOF when %s', async (_name, script, reason) => {
     const { world, result } = await run(script);
     expect(result).toMatchObject({ ok: true, status: 'NO_PROOF' });
@@ -81,6 +80,19 @@ describe('ticket workflow final statuses', () => {
     expect(world.status(SLACK.id)).toBe('NO_PROOF');
     expect(world.count('worker.repair')).toBe(0);
     expect(world.head).toBe('c0');
+  });
+
+  it('ALREADY_FIXED, not NO_PROOF, when the probe already passes on the server the ticket starts from', async () => {
+    const { world, result } = await run({ symptomPassesOnOriginal: true });
+    expect(result).toMatchObject({ ok: true, status: 'ALREADY_FIXED', reason: 'probe upstream_hang already passes on the server at start commit c0 (PASS: fine), so there is nothing to prove or repair' });
+    expect(world.status(SLACK.id)).toBe('ALREADY_FIXED');
+    expect(world.count('worker.prove')).toBe(0);
+  });
+
+  it('NO_PROOF, not ALREADY_FIXED, when the probe did not run on the original server', async () => {
+    const { world, result } = await run({}, { ...SLACK, id: 'slack-odd_data', probe: 'odd_data' });
+    expect(result).toMatchObject({ ok: true, status: 'NO_PROOF', reason: 'probe odd_data does not fail on the original server (it did not run)' });
+    expect(world.count('worker.prove')).toBe(0);
   });
 
   describe("a Prover run Tirion's own completion check gave up on", () => {

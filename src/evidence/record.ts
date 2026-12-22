@@ -33,6 +33,7 @@ export const EVENTS = Object.freeze({
   quotaPaused: 'quota_paused',
   quotaResumed: 'quota_resumed',
   runResumed: 'run_resumed',
+  ticketFinal: 'ticket_final',
 });
 
 /** The actor of an event that a person caused. */

@@ -32,6 +32,8 @@ export interface LogStats {
   restarts: number;
   humanInputs: number;
   recoveredLines: number;
+  /** Each ticket's last final status, counted by status, in the order the statuses first appear. */
+  ticketsClosed: Record<string, number>;
 }
 
 export interface LogReport {
@@ -172,6 +174,20 @@ function longestGap(records: readonly EventRecord[], times: readonly number[]): 
   return gap;
 }
 
+/** Each ticket's last `ticket_final` status, counted by status. */
+function ticketsClosed(records: readonly EventRecord[]): Record<string, number> {
+  const last = new Map<string, string>();
+  for (const record of records) {
+    const { detail } = record;
+    if (record.event !== EVENTS.ticketFinal || record.ticket === null || detail === null || typeof detail !== 'object' || Array.isArray(detail)) continue;
+    const status = detail['status'];
+    if (typeof status === 'string') last.set(record.ticket, status);
+  }
+  const counts: Record<string, number> = {};
+  for (const status of last.values()) counts[status] = (counts[status] ?? 0) + 1;
+  return counts;
+}
+
 const count = (records: readonly EventRecord[], test: (record: EventRecord) => boolean): number =>
   records.filter(test).length;
 
@@ -195,6 +211,7 @@ export function computeStats(all: readonly EventRecord[]): LogStats {
     recoveredLines: all
       .filter((record) => record.event === EVENTS.logRecovered)
       .reduce((sum, record) => sum + recoveredCount(record.detail), 0),
+    ticketsClosed: ticketsClosed(all),
   };
 }
 
@@ -229,6 +246,12 @@ export function formatDuration(ms: number): string {
   return `${String(s)}s`;
 }
 
+/** "3 REPAIRED, 1 ALREADY_FIXED, 2 NO_PROOF": an ALREADY_FIXED ticket is its own count, never a NO_PROOF. */
+function closedText(closed: Record<string, number>): string {
+  const parts = Object.entries(closed).map(([status, n]) => `${String(n)} ${status}`);
+  return parts.length === 0 ? 'none' : parts.join(', ');
+}
+
 export function formatReport(report: LogReport, source: string): string {
   const { stats } = report;
   const lines = [`Log: ${source}`];
@@ -248,6 +271,7 @@ export function formatReport(report: LogReport, source: string): string {
     `Restarts: ${String(stats.restarts)}`,
     `Human inputs: ${String(stats.humanInputs)}`,
     `Torn lines recovered: ${String(stats.recoveredLines)}`,
+    `Tickets closed: ${closedText(stats.ticketsClosed)}`,
   );
   return `${lines.join('\n')}\n`;
 }

@@ -245,7 +245,27 @@ describe('verify-log statistics', () => {
       restarts: 1,
       humanInputs: 1,
       recoveredLines: 0,
+      ticketsClosed: {},
     });
+  });
+
+  it("counts each ticket's last final status, ALREADY_FIXED on its own, never as NO_PROOF", async () => {
+    const scratch = await scratchDir();
+    cleanup = scratch.cleanup;
+    const path = join(scratch.dir, 'events.jsonl');
+    const log = await openLog(path);
+    const final = (ticket: string | null, detail: Record<string, string> | null) => log.append({ ticket, step: null, actor: 'orchestrator', event: EVENTS.ticketFinal, detail });
+    await final('slack-upstream_error', { status: 'REPAIRED' });
+    await final('slack-upstream_html', { status: 'ALREADY_FIXED' });
+    await final('gitlab-odd_data', { status: 'NO_PROOF' });
+    await final('gitlab-odd_data', { status: 'NO_PROOF' });
+    await final('github-odd_data', { status: 'NO_PROOF' });
+    await final(null, { status: 'REPAIRED' });
+    await final('broken', null);
+    await final('no-status', {});
+    const report = verifyLog(await readFile(path, 'utf8'));
+    expect(report.stats.ticketsClosed).toEqual({ REPAIRED: 1, ALREADY_FIXED: 1, NO_PROOF: 2 });
+    expect(formatReport(report, 'x')).toContain('Tickets closed: 1 REPAIRED, 1 ALREADY_FIXED, 2 NO_PROOF\n');
   });
 
   it('prints a report a person can read', async () => {
@@ -260,6 +280,7 @@ describe('verify-log statistics', () => {
         'Restarts: 1',
         'Human inputs: 1',
         'Torn lines recovered: 0',
+        'Tickets closed: none',
         '',
       ].join('\n'),
     );

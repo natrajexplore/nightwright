@@ -129,6 +129,11 @@ describe('statusLine and cell', () => {
     expect(statusLine({ ticket: TICKET, outcome })).toBe(`**This ticket failed** (\`${outcome}\`): ${means}. Why: no reason was recorded.`);
   });
 
+  it('says an ALREADY_FIXED ticket had nothing to do, never that it failed', () => {
+    expect(statusLine({ ticket: TICKET, outcome: 'ALREADY_FIXED', reason: 'probe upstream_html already passes' })).toBe('**Already fixed** (`ALREADY_FIXED`): nothing to prove or repair. probe upstream_html already passes');
+    expect(statusLine({ ticket: TICKET, outcome: 'ALREADY_FIXED' })).toBe('**Already fixed** (`ALREADY_FIXED`): nothing to prove or repair.');
+  });
+
   it('says a repaired ticket was repaired', () => {
     expect(statusLine({ ...CARRY, outcome: 'REPAIRED', reason: 'Skeptic accepted: bounded' })).toBe('**Repaired** (`REPAIRED`) after 1 repair attempt. Skeptic accepted: bounded');
     expect(statusLine({ ticket: TICKET, outcome: 'REPAIRED' })).toBe('**Repaired** (`REPAIRED`).');

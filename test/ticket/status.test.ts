@@ -19,6 +19,7 @@ const EXPECTED: Record<TicketStatus, readonly TicketStatus[]> = {
     'QUOTA_PAUSED',
     'DEFERRED',
     'REPAIRED',
+    'ALREADY_FIXED',
     'NO_PROOF',
     'REPAIR_FAILED',
     'GATE_RED',
@@ -28,6 +29,7 @@ const EXPECTED: Record<TicketStatus, readonly TicketStatus[]> = {
   DEFERRED: ['RUNNING'],
   REPAIRED: [],
   REFUSED: [],
+  ALREADY_FIXED: [],
   NO_PROOF: [],
   REPAIR_FAILED: [],
   GATE_RED: [],
@@ -37,6 +39,7 @@ const EXPECTED: Record<TicketStatus, readonly TicketStatus[]> = {
 const SPEC_FINAL_STATUSES = [
   'REPAIRED',
   'REFUSED',
+  'ALREADY_FIXED',
   'NO_PROOF',
   'REPAIR_FAILED',
   'GATE_RED',

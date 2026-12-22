@@ -11,7 +11,7 @@ describe('computeFacts on the night of 2026-12-19', () => {
     expect(facts.night).toBe('night-2026-12-19T11-12-17.197Z');
     expect(facts.log).toEqual({ intact: true, problems: [], events: 66, heartbeats: 20, workEvents: 46, recoveredLines: 0 });
     expect(facts.window).toMatchObject({ date: '2026-12-19', firstClock: '11:12', lastClock: '11:33', spanMinutes: 21, plannedHours: 0.5, restarts: 0, quotaPausedMinutes: 0 });
-    expect(facts.counts).toEqual({ tickets: 5, repaired: 1, refused: 0, failed: 0, notStarted: 4, unfinished: 0, merged: 0, patients: 1 });
+    expect(facts.counts).toEqual({ tickets: 5, repaired: 1, refused: 0, failed: 0, alreadyFixed: 0, notStarted: 4, unfinished: 0, merged: 0, patients: 1 });
     const [slack] = facts.patients;
     expect(slack?.before).toMatchObject({ passing: 2, total: 7 });
     expect(slack?.after).toBeNull();
@@ -29,7 +29,7 @@ describe('computeFacts on the night of 2026-12-19', () => {
 describe('computeFacts on a night where everything failed', () => {
   it('records every failure, the refusal with its reason, the crash and the deferred ticket', async () => {
     const facts = computeFacts(await logText(ALL_FAILED));
-    expect(facts.counts).toEqual({ tickets: 6, repaired: 0, refused: 1, failed: 4, notStarted: 0, unfinished: 1, merged: 0, patients: 2 });
+    expect(facts.counts).toEqual({ tickets: 6, repaired: 0, refused: 1, failed: 4, alreadyFixed: 0, notStarted: 0, unfinished: 1, merged: 0, patients: 2 });
     expect(facts.refusals).toEqual([{ ticket: 'slack-upstream_error', reason: 'the probe misread a correct answer' }]);
     expect(facts.failures.map((f) => [f.kind, f.ticket])).toEqual([
       ['examine_failed', null],
