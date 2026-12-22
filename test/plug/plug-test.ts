@@ -48,6 +48,10 @@ function say(text: string): void {
 interface Night {
   pid: number;
   exit: Promise<number | null>;
+  /** Resolves once the run's stderr is drained, after it exited. */
+  closed: Promise<void>;
+  /** How it ended, such as `exit 1` or `signal SIGKILL`, once it has. */
+  ending: () => string;
   stderr: () => string;
 }
 
@@ -59,14 +63,21 @@ function startNight(dir: string, pauseAt?: string, fixture = FIXTURE): Night {
   child.stderr.on('data', (chunk: Buffer) => {
     chunks.push(chunk.toString('utf8'));
   });
+  let ending = 'still running';
   const exit = new Promise<number | null>((resolve, reject) => {
     child.once('error', reject);
-    child.once('exit', (code) => {
+    child.once('exit', (code, signal) => {
+      ending = code === null ? `signal ${String(signal)}` : `exit ${String(code)}`;
       resolve(code);
     });
   });
+  const closed = new Promise<void>((resolve) => {
+    child.once('close', () => {
+      resolve();
+    });
+  });
   if (child.pid === undefined) throw new Error('the orchestrator did not start');
-  return { pid: child.pid, exit, stderr: () => chunks.join('') };
+  return { pid: child.pid, exit, closed, ending: () => ending, stderr: () => chunks.join('') };
 }
 
 const sleep = (ms: number) =>
@@ -96,7 +107,11 @@ async function waitForPause(paths: PlugPaths, night: Night): Promise<string> {
   });
   const deadline = Date.now() + PAUSE_LIMIT_MS;
   while (!existsSync(paths.marker)) {
-    if (run.ended) throw new Error(`the run ended before it paused:\n${night.stderr()}`);
+    if (run.ended) {
+      // 'exit' can come before the last of stderr: wait for it, so a crash's stack trace is in the report.
+      await within(2_000, 'stderr', night.closed).catch(() => undefined);
+      throw new Error(`the run ended (${night.ending()}) before it paused:\n${night.stderr()}`);
+    }
     if (Date.now() > deadline) throw new Error('the run never reached its pause point');
     await sleep(20);
   }
