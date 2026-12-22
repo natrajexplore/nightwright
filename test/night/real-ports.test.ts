@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -49,6 +49,26 @@ describe('realPorts', () => {
     const demo = realPorts({ config: { ...CONFIG, targetRepo: 'me/fork', branchPrefix: 'demo' }, nightDir: '/repo/runs/n', redactor: createRedactor(), hostEnv: {}, tirionPort }, ledger);
     expect(demo.forge.branch('everart')).toBe('demo/everart');
     expect(bare.forge.branch('slack')).toBe('nw/slack');
+  });
+
+  it('checks fork ownership in a fresh clone that has no state/ folder yet', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'nw-fresh-'));
+    const config: NightConfig = { ...CONFIG, stateDir: join(root, 'state'), targetRepo: 'me/fork' };
+    const cwds: string[] = [];
+    const command: CommandPort = {
+      run: async (request) => {
+        // As spawn does: a missing cwd fails before gh starts.
+        await stat(request.cwd);
+        cwds.push(request.cwd);
+        const body = request.args.includes('user') ? { login: 'me' } : { permissions: { push: true } };
+        return { exitCode: 0, stdout: JSON.stringify(body), stderr: '', timedOut: false, durationMs: 1 };
+      },
+    };
+    const forge = realForge({ config, redactor: createRedactor(), hostEnv: {}, command });
+    await expect(stat(config.stateDir)).rejects.toThrow('ENOENT');
+    await expect(forge?.preflight()).resolves.toBeUndefined();
+    expect(cwds).toEqual([root, root]);
+    await rm(root, { recursive: true, force: true });
   });
 
   it('fails loudly on the ports that are not built', () => {

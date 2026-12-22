@@ -104,7 +104,8 @@ export function realForge(options: ForgeOptions): GitHubForge | undefined {
     command: options.command ?? createLocalCommandPort(),
     repo: config.targetRepo,
     env: ghEnv(options.hostEnv),
-    cwd: config.stateDir,
+    // The repo root, not state/: a fresh clone has no state/ folder yet, and gh cannot start in a missing folder.
+    cwd: join(config.stateDir, '..'),
     worktreeFor: (server) => worktreePath(config.worktreesDir, server),
     stateFile: forgeStateFile(config.stateDir),
     redactor: options.redactor,
