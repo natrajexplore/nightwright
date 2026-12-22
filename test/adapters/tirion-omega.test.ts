@@ -8,6 +8,7 @@ import {
   DEFAULT_TIRION_TIMEOUT_S,
   createTirionAdapter,
   limitWatch,
+  readResultFacts,
   resultError,
   signInEnv,
   toResult,
@@ -164,6 +165,17 @@ describe('resultError', () => {
   it('reads nothing from a missing file', async () => {
     expect(await resultError(join(base, 'missing.json'))).toBe('');
   });
+
+  it.each([
+    ['an incomplete run', '{"exit_classification":"incomplete","incomplete":{"reason":"recovery_exhausted"}}', { error: '', exitClassification: 'incomplete', incompleteReason: 'recovery_exhausted' }],
+    ['a reason that is not text', '{"exit_classification":7,"incomplete":{"reason":3}}', { error: '' }],
+    ['an incomplete that is not an object', '{"incomplete":"x"}', { error: '' }],
+    ['a body that is not an object', '42', { error: '' }],
+  ])('reads the typed fields of %s', async (_name, body, expected) => {
+    const file = join(base, 'result.json');
+    await writeFile(file, body);
+    expect(await readResultFacts(file)).toEqual(expected);
+  });
 });
 
 describe('toResult', () => {
@@ -215,6 +227,14 @@ describe('createTirionAdapter, with a stand-in Tirion', () => {
     const result = await run('fail');
     expect(result).toMatchObject({ outcome: 'FAILED', exitCode: 1 });
     expect(result.stderr).toContain('the model gave up');
+  });
+
+  it("reads Tirion's typed exit_classification and incomplete.reason from its result file", async () => {
+    const result = await run('incomplete recovery_exhausted');
+    expect(result).toMatchObject({ outcome: 'FAILED', exitCode: 1, exitClassification: 'incomplete', incompleteReason: 'recovery_exhausted' });
+    expect(await run('fail')).toMatchObject({ exitClassification: 'failure' });
+    expect((await run('fail')).incompleteReason).toBeUndefined();
+    expect((await run('exit-without-result 1')).exitClassification).toBeUndefined();
   });
 
   it('reports CONNECTION_LOST for exit code 75', async () => {

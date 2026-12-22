@@ -5,7 +5,7 @@
  * Every fact here comes from code (exit codes, tests, probes, hashes, gate),
  * never from a model; the only judgement is the Skeptic's.
  */
-import type { ProbeVerdicts, RepairRequest, TicketPorts, TicketSpec, WorkerRequest } from '../ports/ticket.ts';
+import type { ProbeVerdicts, RepairRequest, TicketPorts, TicketSpec, WorkerRequest, WorkerRun } from '../ports/ticket.ts';
 import { need, type Carry } from './carry.ts';
 import { coverageFeedback, gateFeedback, renderEvidence, verifyFeedback } from './evidence.ts';
 import { isShort, localSummary, newCodeCoverage, type LocalCoverage, type NewCodeCoverage } from './new-coverage.ts';
@@ -71,6 +71,18 @@ export async function prepareWorktree(carry: Carry, ports: TicketPorts): Promise
   return { ...prepared, symptom: { probe: ticket.probe, summary: symptom.summary, recordingPath } };
 }
 
+/**
+ * Whether a Prover run that did not end DONE still goes on to `verify_proof`:
+ * only when Tirion's own completion check gave up (`incomplete`,
+ * `recovery_exhausted`). That check runs the test and asks for a fix while it
+ * fails, but a failing test is the Prover's deliverable, so code decides
+ * whether the proof holds. On 21 December 2026 it ended 4 of 8 NO_PROOF
+ * tickets whose tests did fail on the original server.
+ */
+export function proofLeftToCode(run: WorkerRun): boolean {
+  return run.outcome === 'FAILED' && run.exitClassification === 'incomplete' && run.incompleteReason === 'recovery_exhausted';
+}
+
 /** The Prover writes a failing regression test, starting from the start commit. */
 export async function prove(carry: Carry, ports: TicketPorts, options: StepOptions = {}): Promise<Carry> {
   const worktree = need(carry, 'worktree');
@@ -78,8 +90,9 @@ export async function prove(carry: Carry, ports: TicketPorts, options: StepOptio
   await ports.git.resetTo(worktree, need(carry, 'startCommit'));
   const request: WorkerRequest = { ticket, worktree, symptom: need(carry, 'symptom'), allowedPaths: proverPaths(ticket.server) };
   const run = await runWorker('Prover', ticket, ports, () => ports.worker.prove(request), options.worker);
-  if (run.outcome !== 'DONE') return { ...carry, outcome: 'NO_PROOF', reason: describeRun('Prover', run) };
-  return carry;
+  if (run.outcome === 'DONE') return carry;
+  if (proofLeftToCode(run)) return { ...carry, proverEnded: `${describeRun('Prover', run)}, ${String(run.exitClassification)}: ${String(run.incompleteReason)}` };
+  return { ...carry, outcome: 'NO_PROOF', reason: describeRun('Prover', run) };
 }
 
 async function hashAll(ports: TicketPorts, worktree: string, files: readonly string[]): Promise<Record<string, string>> {
@@ -99,7 +112,9 @@ export async function verifyProof(carry: Carry, ports: TicketPorts): Promise<Car
   const { ticket } = carry;
   const proofCommit = await ports.git.commitAll(worktree, `Regression test: ${ticket.server}: ${ticket.failure}`);
   const files = await ports.git.changedFiles(worktree, need(carry, 'startCommit'), proofCommit);
-  const noProof = (reason: string): Carry => ({ ...carry, proofCommit, outcome: 'NO_PROOF', reason });
+  // A Prover whose own run ended incomplete is named, so the reason says code, not the Prover, judged the proof.
+  const ended = carry.proverEnded === undefined ? '' : ` (${carry.proverEnded}; code checked its files)`;
+  const noProof = (reason: string): Carry => ({ ...carry, proofCommit, outcome: 'NO_PROOF', reason: `${reason}${ended}` });
   const filesProblem = proofFilesProblem(ticket.server, files);
   if (filesProblem !== undefined) return noProof(filesProblem);
   if (!(await ports.checks.build(worktree, ticket.server))) return noProof('the server does not build with the regression test');

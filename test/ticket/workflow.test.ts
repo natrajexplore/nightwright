@@ -83,6 +83,34 @@ describe('ticket workflow final statuses', () => {
     expect(world.head).toBe('c0');
   });
 
+  describe("a Prover run Tirion's own completion check gave up on", () => {
+    const EXHAUSTED = { exitClassification: 'incomplete', incompleteReason: 'recovery_exhausted' };
+
+    it('goes on to verify_proof, and a proof that holds there goes on to the repair', async () => {
+      const { world, result } = await run({ proverIncomplete: EXHAUSTED });
+      expect(result).toMatchObject({ ok: true, status: 'REPAIRED' });
+      expect(world.count('checks.runTests')).toBeGreaterThan(0);
+      expect(world.count('worker.repair')).toBe(1);
+    });
+
+    it('is NO_PROOF when verify_proof finds the test passes on the original server, and the reason says code judged it', async () => {
+      const { world, result } = await run({ proverIncomplete: EXHAUSTED, proofPassesOnOriginal: true });
+      expect(result).toMatchObject({ ok: true, status: 'NO_PROOF' });
+      expect(result.ok && result.reason).toBe('the regression test passes on the original server (Prover ended FAILED (exit 1), incomplete: recovery_exhausted; code checked its files)');
+      expect(world.count('worker.repair')).toBe(0);
+    });
+
+    it.each([
+      ['a permission ask', { exitClassification: 'permission_fail', incompleteReason: 'fail_on_ask' }],
+      ['another incomplete reason', { exitClassification: 'incomplete', incompleteReason: 'turn_limit' }],
+      ['recovery_exhausted without the incomplete classification', { exitClassification: 'failure', incompleteReason: 'recovery_exhausted' }],
+    ])('is NO_PROOF at once for %s', async (_name, proverIncomplete) => {
+      const { world, result } = await run({ proverIncomplete });
+      expect(result).toMatchObject({ ok: true, status: 'NO_PROOF', reason: 'Prover ended FAILED (exit 1)' });
+      expect(world.count('checks.runTests')).toBe(0);
+    });
+  });
+
   it.each<[string, FakeScript, string]>([
     ['the Surgeon fails', { surgeonExits: [1] }, 'Surgeon ended FAILED (exit 1)'],
     ['the Surgeon hangs', { surgeonExits: [143] }, 'Surgeon ended TIMED_OUT (exit 143)'],

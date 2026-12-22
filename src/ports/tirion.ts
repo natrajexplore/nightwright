@@ -50,6 +50,10 @@ export interface TirionResult {
   durationMs: number;
   /** Every host program a command in the run tried to start, refused by a stub on PATH. */
   blocked?: BlockedAttempt[];
+  /** Tirion's typed `exit_classification` from its result file, such as `success`, `permission_fail` or `incomplete`. */
+  exitClassification?: string;
+  /** Tirion's typed `incomplete.reason` from its result file, such as `recovery_exhausted` or `fail_on_ask`. */
+  incompleteReason?: string;
 }
 
 export interface TirionPort {

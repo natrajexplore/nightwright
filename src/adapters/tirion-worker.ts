@@ -35,6 +35,8 @@ function toRun(result: TirionResult): WorkerRun {
     outcome: result.outcome,
     exitCode: result.exitCode,
     ...(result.resetAt === undefined ? {} : { resetAt: result.resetAt }),
+    ...(result.exitClassification === undefined ? {} : { exitClassification: result.exitClassification }),
+    ...(result.incompleteReason === undefined ? {} : { incompleteReason: result.incompleteReason }),
   };
 }
 

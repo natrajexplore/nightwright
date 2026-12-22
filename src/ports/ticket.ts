@@ -143,6 +143,10 @@ export interface WorkerRun {
   exitCode: number | null;
   /** For `QUOTA_PAUSED`: when the limit resets, if the provider said. */
   resetAt?: string;
+  /** Tirion's typed `exit_classification`, when its result file has one. */
+  exitClassification?: string;
+  /** Tirion's typed `incomplete.reason`, when its result file has one. */
+  incompleteReason?: string;
 }
 
 /** The coding worker (Tirion, headless). Only how it ended is a fact. */

@@ -93,6 +93,11 @@ switch (mode) {
     finish(0);
     break;
   }
+  case 'incomplete':
+    // As the Prover runs of 21 December 2026 ended: the test was written, Tirion's own check gave up on it.
+    writeResult({ exit_classification: 'incomplete', incomplete: { reason: rest[0] ?? 'recovery_exhausted', had_tool_successes: true } });
+    finish(1, 'warning: stopped early because the model did not produce a usable result after retrying.');
+    break;
   case 'lose-connection':
     writeResult({ exit_classification: 'connection_lost', error: 'provider unreachable after retrying' });
     finish(75, 'error: provider unreachable after retrying');

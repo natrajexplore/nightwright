@@ -126,6 +126,13 @@ describe('createTirionWorker', () => {
     expect(await worker({ outcome: 'CONNECTION_LOST', exitCode: 75 }).prove(request)).toEqual({ outcome: 'CONNECTION_LOST', exitCode: 75 });
   });
 
+  it("passes on Tirion's typed exit_classification and incomplete.reason, and keeps them in outcome.json", async () => {
+    const typed = { exitClassification: 'incomplete', incompleteReason: 'recovery_exhausted' };
+    expect(await worker({ outcome: 'FAILED', exitCode: 1, ...typed }).prove(request)).toEqual({ outcome: 'FAILED', exitCode: 1, ...typed });
+    const runDir = workerRunDir(join(base, 'runs', 'night-1'), 'slack-upstream_hang', 'prove');
+    expect(JSON.parse(await readFile(join(runDir, 'outcome.json'), 'utf8'))).toMatchObject(typed);
+  });
+
   it("keeps the run's blocked host programs, redacted, one JSON line each, and an empty file when there were none", async () => {
     const attempt = { at: '2026-12-20T09:00:00.000Z', via: 'path-stub' as const, program: 'xdg-open', args: [`https://x.invalid/?t=${SECRET}`] };
     await worker({ blocked: [attempt] }).prove(request);

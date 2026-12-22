@@ -144,15 +144,41 @@ export function tirionArgs(timeoutSeconds: number, resultFile: string): string[]
   ];
 }
 
+/** What code reads from Tirion's result file. Each field is empty or missing when the file does not say. */
+export interface ResultFacts {
+  /** The `error`, as text. */
+  error: string;
+  exitClassification?: string;
+  incompleteReason?: string;
+}
+
+function textOf(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/** The typed fields of Tirion's result file; nothing from a missing or broken one. */
+export async function readResultFacts(resultFile: string): Promise<ResultFacts> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await readFile(resultFile, 'utf8'));
+  } catch {
+    return { error: '' };
+  }
+  const record = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
+  const incomplete = record['incomplete'];
+  const reason = typeof incomplete === 'object' && incomplete !== null ? (incomplete as Record<string, unknown>)['reason'] : undefined;
+  const classification = record['exit_classification'];
+  return {
+    error: textOf(record['error']),
+    ...(typeof classification === 'string' ? { exitClassification: classification } : {}),
+    ...(typeof reason === 'string' ? { incompleteReason: reason } : {}),
+  };
+}
+
 /** The `error` of Tirion's result file, as text; empty when there is none. */
 export async function resultError(resultFile: string): Promise<string> {
-  try {
-    const parsed = JSON.parse(await readFile(resultFile, 'utf8')) as { error?: unknown };
-    if (parsed.error === undefined || parsed.error === null) return '';
-    return typeof parsed.error === 'string' ? parsed.error : JSON.stringify(parsed.error);
-  } catch {
-    return '';
-  }
+  return (await readResultFacts(resultFile)).error;
 }
 
 /** The port's result for a finished supervisor session. `now` is when its diagnostics were printed. */
@@ -162,13 +188,15 @@ export async function toResult(record: SubagentSessionRecord, resultFile: string
     const stderr = record.message ?? record.error ?? `Tirion did not run (${record.status})`;
     return { outcome: 'FAILED', exitCode: null, stdout: '', stderr, resultFile, durationMs: 0 };
   }
-  const diagnostics = `${run.stderr}\n${await resultError(resultFile)}`;
+  const { error, ...typed } = await readResultFacts(resultFile);
+  const diagnostics = `${run.stderr}\n${error}`;
   const classified = classifyRun(
     { exitCode: run.exitCode, timedOut: run.timedOut, cancelled: run.cancelled, diagnostics, streamLimit: limitInStream(run.stdout) },
     now,
   );
   return {
     ...classified,
+    ...typed,
     exitCode: run.exitCode,
     stdout: run.stdout,
     stderr: run.stderr,

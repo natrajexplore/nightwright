@@ -20,6 +20,8 @@ export interface Carry {
   probesBefore?: ProbeVerdicts;
   /** The symptom's recording on the original server, for the Prover and the Surgeon. */
   symptom?: SymptomEvidence;
+  /** Set by prove when Tirion's completion check gave up on the Prover's failing test, so verify_proof decides. */
+  proverEnded?: string;
   /** The probes that passed on the original server. */
   baselineProbes?: string[];
   /** Every probe replayed on the repaired server. */

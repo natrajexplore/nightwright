@@ -71,6 +71,8 @@ export interface FakeScript {
   failOnce?: string[];
   /** Runs the Prover returns, in turn, before its scripted one: usage limits, lost connections. */
   proveFaults?: WorkerRun[];
+  /** The Prover writes its files, then Tirion ends it exit 1 with this `exit_classification` and `incomplete.reason`. */
+  proverIncomplete?: { exitClassification: string; incompleteReason: string };
   /** Runs the Surgeon returns, in turn, before its scripted one. */
   repairFaults?: WorkerRun[];
   /** The regression test breaks the server's build. */
@@ -320,6 +322,8 @@ export class FakeWorld implements TicketPorts {
       const fault = this.script.proveFaults?.shift();
       if (fault !== undefined) return fault;
       for (const file of this.script.proofFiles ?? [this.paths().proof]) this.files[file] = 'expect(call).toFinishWithin(30_000)';
+      const incomplete = this.script.proverIncomplete;
+      if (incomplete !== undefined) return Promise.resolve({ ...exitRun(1), ...incomplete });
       return Promise.resolve(exitRun(this.script.proverExit ?? 0));
     },
     repair: async (request) => {
