@@ -224,6 +224,61 @@ describe('an ALREADY_FIXED ticket', () => {
   });
 });
 
+describe('a ticket an earlier night had already closed', () => {
+  // Shaped like night-2026-12-22T16-47-53.817Z: Triage names five tickets, three of them REPAIRED on an earlier night.
+  const EARLIER_NIGHT = [
+    ev('run_started', { night: 'night-2026-12-22T16-47-53.817Z', hours: 1, targetRepo: 'night-owner/servers-archived', preflight: [], unfinished: {} }),
+    ev('examined', { server: 'gitlab', verdicts: { upstream_hang: 'FAIL', odd_data: 'FAIL', upstream_error: 'FAIL', upstream_html: 'FAIL', bad_args: 'FAIL', secret_echo: 'FAIL' } }),
+    ev('triaged', { valid: true, tickets: ['gitlab/upstream_hang', 'gitlab/odd_data', 'gitlab/upstream_error', 'gitlab/upstream_html', 'gitlab/bad_args', 'gitlab/secret_echo'], refusals: [], refusalReasons: {}, problems: [] }),
+    ev('ticket_status', { from: 'QUEUED', to: 'RUNNING' }, 'gitlab-upstream_html'),
+    ev('ticket_final', { status: 'ALREADY_FIXED', reason: 'probe upstream_html already passes', attempts: 0 }, 'gitlab-upstream_html'),
+    ev('ticket_status', { from: 'QUEUED', to: 'RUNNING' }, 'gitlab-bad_args'),
+    ev('ticket_final', { status: 'REPAIRED', reason: 'Skeptic accepted', attempts: 1 }, 'gitlab-bad_args'),
+    ev('shift_ended', {
+      reason: 'no ticket is left that can start and finish in time',
+      remainingMs: 0,
+      tickets: { 'gitlab-bad_args': 'REPAIRED', 'gitlab-upstream_hang': 'REPAIRED', 'gitlab-odd_data': 'REPAIRED', 'gitlab-upstream_error': 'REPAIRED', 'gitlab-upstream_html': 'ALREADY_FIXED', 'gitlab-secret_echo': 'QUEUED' },
+    }),
+  ];
+
+  it('is listed as closed in an earlier night, and counted neither as unfinished nor in the night totals', async () => {
+    const facts = computeFacts(await logText(EARLIER_NIGHT));
+    expect(facts.counts).toMatchObject({ tickets: 3, repaired: 1, alreadyFixed: 1, unfinished: 1, closedEarlier: 3 });
+    expect(facts.tickets.map((t) => t.id)).toEqual(['gitlab-upstream_html', 'gitlab-bad_args', 'gitlab-secret_echo']);
+    expect(facts.closedEarlier).toEqual([
+      { ticket: 'gitlab-upstream_hang', server: 'gitlab', probe: 'upstream_hang', status: 'REPAIRED' },
+      { ticket: 'gitlab-odd_data', server: 'gitlab', probe: 'odd_data', status: 'REPAIRED' },
+      { ticket: 'gitlab-upstream_error', server: 'gitlab', probe: 'upstream_error', status: 'REPAIRED' },
+    ]);
+  });
+
+  it('says so in the headline and in its own section, on the page and in the text', async () => {
+    const { text, html } = buildReport(await logText(EARLIER_NIGHT));
+    expect(text).toContain('1 repaired, 0 refused, 0 failed, 1 already fixed, 1 unfinished. 3 closed in an earlier night, not counted tonight. Nothing was merged.');
+    const section = between(text, 'CLOSED IN AN EARLIER NIGHT', 'NEWCOMER');
+    expect(section).toContain('  gitlab-upstream_hang  Closed in an earlier night: REPAIRED');
+    expect(section).toContain('  gitlab-upstream_error  Closed in an earlier night: REPAIRED');
+    expect(section).not.toContain('gitlab-bad_args');
+    expect(html).toContain('<h2>Closed in an earlier night</h2>');
+    expect(html).toContain('<span class="ticket">gitlab-odd_data</span><span class="what">Closed in an earlier night: REPAIRED</span>');
+  });
+
+  it('reads the statuses a clean stop logs, and leaves the section out when no ticket was closed before', async () => {
+    const stopped = computeFacts(
+      await logText([
+        ev('triaged', { valid: true, tickets: ['gitlab/odd_data', 'gitlab/bad_args'], refusals: [], refusalReasons: {}, problems: [] }),
+        ev('ticket_status', { from: 'QUEUED', to: 'RUNNING' }, 'gitlab-bad_args'),
+        ev('run_stopped', { reason: 'SIGINT', running: 'Surgeon', tickets: { 'gitlab-odd_data': 'NO_PROOF', 'gitlab-bad_args': 'RUNNING' } }),
+      ]),
+    );
+    expect(stopped.closedEarlier).toEqual([{ ticket: 'gitlab-odd_data', server: 'gitlab', probe: 'odd_data', status: 'NO_PROOF' }]);
+    expect(stopped.counts).toMatchObject({ tickets: 1, failed: 0, unfinished: 1, closedEarlier: 1 });
+    const { text, html } = buildReport(await timedLogText(SMALL_NIGHT));
+    expect(text).not.toContain('earlier night');
+    expect(html).not.toContain('earlier night');
+  });
+});
+
 describe('a ticket held back for the Newcomer', () => {
   it("says how much of the time left was kept for the Newcomer", async () => {
     const facts = computeFacts(

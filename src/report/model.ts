@@ -57,6 +57,9 @@ export interface ReportModel {
   failures: LineView[];
   refusalsIntro: string;
   refusals: LineView[];
+  /** Tickets an earlier night closed; renderers show the section only when there are any. */
+  closedEarlierIntro: string;
+  closedEarlier: LineView[];
   timeline: LineView[];
 }
 
@@ -76,7 +79,8 @@ export function verdictLine(facts: NightFacts): string {
   const merged = c.merged === 0 ? 'Nothing was merged.' : `${plural(c.merged, 'pull request was', 'pull requests were')} merged, which the crew must never do.`;
   const opening = c.tickets === 0 ? 'No ticket was worked tonight. ' : '';
   const broken = facts.log.intact ? '' : 'The log failed its hash check, so treat every figure below with suspicion. ';
-  return `${broken}${opening}${parts.join(', ')}. ${merged}`;
+  const earlier = c.closedEarlier === 0 ? '' : `${String(c.closedEarlier)} closed in an earlier night, not counted tonight. `;
+  return `${broken}${opening}${parts.join(', ')}. ${earlier}${merged}`;
 }
 
 function logLine(facts: NightFacts): string {
@@ -258,6 +262,8 @@ function failuresIntro(facts: NightFacts): string {
   return 'Every failure the log records, in the order it happened. None is left out.';
 }
 
+const CLOSED_EARLIER_INTRO = "Tickets in tonight's work order that an earlier night had already closed. Tonight did no work on them, and the counts above leave them out.";
+
 function refusalsIntro(facts: NightFacts): string {
   return facts.refusals.length === 0 ? 'Nothing was refused.' : 'Symptoms the crew chose not to work on, with the reason it gave.';
 }
@@ -316,6 +322,8 @@ export function proseOf(model: ReportModel): string[] {
     ...model.failures.map((f) => f.prose),
     model.refusalsIntro,
     ...model.refusals.map((r) => r.prose),
+    model.closedEarlierIntro,
+    ...model.closedEarlier.map((t) => t.prose),
     ...model.timeline.map((t) => t.prose),
   ];
 }
@@ -339,6 +347,8 @@ export function buildModel(facts: NightFacts, writer?: ProseWriter): ReportModel
     failures: facts.failures.map((f) => ({ clock: f.clock, ticket: f.ticket, prose: failureWords(f, facts), said: failureSaid(f), alarm: true })),
     refusalsIntro: refusalsIntro(facts),
     refusals: facts.refusals.map((r) => ({ clock: '', ticket: r.ticket, prose: r.reason === null ? 'Refused. The log gives no reason.' : 'Refused, because:', said: r.reason, alarm: false })),
+    closedEarlierIntro: CLOSED_EARLIER_INTRO,
+    closedEarlier: facts.closedEarlier.map((t) => ({ clock: '', ticket: t.ticket, prose: `Closed in an earlier night: ${t.status}`, said: null, alarm: false })),
     timeline: facts.timeline.map((t) => timelineLine(t)),
   };
   const model = writer === undefined ? drafted : { ...drafted, ...writer(facts, drafted) };

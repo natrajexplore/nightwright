@@ -104,6 +104,15 @@ export interface FailureFact {
   said: string | null;
 }
 
+/** A ticket in the night's work order that an earlier night had already closed: tonight did no work on it. */
+export interface ClosedEarlierFact {
+  ticket: string;
+  server: string;
+  probe: string;
+  /** Its final status, as the statuses logged at the end of the shift give it. */
+  status: string;
+}
+
 export interface RefusalFact {
   ticket: string;
   reason: string | null;
@@ -156,6 +165,8 @@ export interface Counts {
   alreadyFixed: number;
   notStarted: number;
   unfinished: number;
+  /** Final before this night started: in none of the counts above, `tickets` included. */
+  closedEarlier: number;
   /** Nightwright never merges; this counts any merge the log shows, which should be none. */
   merged: number;
   patients: number;
@@ -182,7 +193,9 @@ export interface NightFacts {
   };
   counts: Counts;
   patients: PatientFact[];
+  /** Tonight's tickets: never one an earlier night closed. */
   tickets: TicketFact[];
+  closedEarlier: ClosedEarlierFact[];
   failures: FailureFact[];
   refusals: RefusalFact[];
   timeline: TimelineFact[];
@@ -275,6 +288,10 @@ class Collector {
   readonly named = new Map<string, { server: string; probe: string }>();
   /** Ticket ids in the order their final event came. */
   readonly closed: string[] = [];
+  /** Every ticket an event of this log is about. */
+  readonly touched = new Set<string>();
+  /** Each ticket's status, from the last `shift_ended` or `run_stopped` that lists them. */
+  endStatuses: Record<string, string> = {};
   readonly newcomers = new Map<string, NewcomerEntry>();
   readonly failures: FailureFact[] = [];
   readonly refusals = new Map<string, string | null>();
@@ -424,6 +441,16 @@ function marked(...fields: string[]): Handler {
   };
 }
 
+/** The end of a shift or a run: a timeline row, and the ticket statuses it lists. */
+function ended(...fields: string[]): Handler {
+  const mark = marked(...fields);
+  return (c, r, d) => {
+    const tickets = verdictMap(d['tickets']);
+    if (Object.keys(tickets).length > 0) c.endStatuses = tickets;
+    mark(c, r, d);
+  };
+}
+
 const HANDLERS: Record<string, Handler> = {
   run_started: onStart,
   run_resumed: onStart,
@@ -455,9 +482,9 @@ const HANDLERS: Record<string, Handler> = {
   quota_resumed: onQuotaResumed,
   lock_taken_over: marked('reason'),
   log_recovered: marked(),
-  run_stopped: marked(),
+  run_stopped: ended(),
   run_failed: failureWithError,
-  shift_ended: marked('reason'),
+  shift_ended: ended('reason'),
   merged: (c, r) => {
     c.merged += 1;
     c.mark(r, 'merged');
@@ -552,7 +579,21 @@ function shiftOf(spanMinutes: number, pausedMinutes: number, plannedHours: numbe
   };
 }
 
-function countsOf(c: Collector, tickets: readonly TicketFact[], patients: number): Counts {
+/**
+ * Tickets the log names but no event of it is about, which the statuses at
+ * the end of the shift show final: an earlier night closed them.
+ */
+function closedEarlierOf(c: Collector): ClosedEarlierFact[] {
+  const isFinal = (status: string | undefined): status is string => status !== undefined && (FINAL_STATUSES as readonly string[]).includes(status);
+  const earlier: ClosedEarlierFact[] = [];
+  for (const ticket of c.tickets.values()) {
+    const status = c.endStatuses[ticket.id];
+    if (!c.touched.has(ticket.id) && !c.refusals.has(ticket.id) && isFinal(status)) earlier.push({ ticket: ticket.id, server: ticket.server, probe: ticket.probe, status });
+  }
+  return earlier;
+}
+
+function countsOf(c: Collector, tickets: readonly TicketFact[], patients: number, closedEarlier: number): Counts {
   const refusedIds = new Set([...c.refusals.keys(), ...tickets.filter((t) => t.status === 'REFUSED').map((t) => t.id)]);
   const worked = tickets.filter((t) => !refusedIds.has(t.id));
   return {
@@ -563,6 +604,7 @@ function countsOf(c: Collector, tickets: readonly TicketFact[], patients: number
     alreadyFixed: worked.filter((t) => t.status === 'ALREADY_FIXED').length,
     notStarted: worked.filter((t) => !t.final && t.notStarted !== null).length,
     unfinished: worked.filter((t) => !t.final && t.notStarted === null).length,
+    closedEarlier,
     merged: c.merged,
     patients,
   };
@@ -572,12 +614,17 @@ export function computeFacts(text: string): NightFacts {
   const verified = verifyLog(text);
   const { stats } = verified;
   const c = new Collector();
-  for (const r of readRecords(text)) HANDLERS[r.event]?.(c, r, detailOf(r));
+  for (const r of readRecords(text)) {
+    if (r.ticket !== null) c.touched.add(r.ticket);
+    HANDLERS[r.event]?.(c, r, detailOf(r));
+  }
   nameTickets(c);
-  const servers = [...new Set([...c.examined.keys(), ...c.unexamined, ...[...c.tickets.values()].map((t) => t.server), ...c.newcomers.keys()])];
+  const closedEarlier = closedEarlierOf(c);
+  const earlier = new Set(closedEarlier.map((t) => t.ticket));
+  const tickets = [...c.tickets.values()].filter((t) => !earlier.has(t.id) && (!c.refusals.has(t.id) || t.status !== 'QUEUED'));
+  const servers = [...new Set([...c.examined.keys(), ...c.unexamined, ...tickets.map((t) => t.server), ...c.newcomers.keys()])];
   const spanMinutes = minutes(stats.spanMs);
   const quotaPausedMinutes = minutes(stats.quotaPausedMs);
-  const tickets = [...c.tickets.values()].filter((t) => !c.refusals.has(t.id) || t.status !== 'QUEUED');
   return {
     night: c.night,
     targetRepo: c.targetRepo,
@@ -596,9 +643,10 @@ export function computeFacts(text: string): NightFacts {
       restarts: stats.restarts,
       humanInputs: stats.humanInputs,
     },
-    counts: countsOf(c, tickets, servers.length),
+    counts: countsOf(c, tickets, servers.length, closedEarlier.length),
     patients: servers.map((server) => patientOf(c, server)),
     tickets,
+    closedEarlier,
     failures: c.failures,
     refusals: [...c.refusals].map(([ticket, reason]) => ({ ticket, reason })),
     timeline: c.timeline,

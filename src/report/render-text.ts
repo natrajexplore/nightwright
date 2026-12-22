@@ -48,6 +48,7 @@ export function renderText(model: ReportModel): string {
     ...head,
     ...section('Before and after, as the AI agent saw it', [`  ${model.exchangesIntro}`, ...model.exchanges.flatMap((x) => exchange(x))]),
     ...section('Patients', patients),
+    ...(model.closedEarlier.length === 0 ? [] : section('Closed in an earlier night', [`  ${model.closedEarlierIntro}`, ...model.closedEarlier.map((t) => line(t))])),
     ...section('Newcomer', [`  ${model.newcomerIntro}`, ...model.newcomer.map((n) => line(n))]),
     ...section('What went wrong', [`  ${model.failuresIntro}`, ...model.failures.map((f) => line(f))]),
     ...section('What I refused, and why', [`  ${model.refusalsIntro}`, ...model.refusals.map((r) => line(r))]),

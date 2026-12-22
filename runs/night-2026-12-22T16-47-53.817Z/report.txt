@@ -1,7 +1,7 @@
 Morning report: night-2026-12-22T16-47-53.817Z
 2026-12-22 16:47 to 16:59 UTC, planned to end at 17:47
 
-1 repaired, 0 refused, 0 failed, 1 already fixed, 3 unfinished. Nothing was merged.
+1 repaired, 0 refused, 0 failed, 1 already fixed. 3 closed in an earlier night, not counted tonight. Nothing was merged.
 Planned shift: 1 h. The log spans 11 min: all of it active. It ended 49 min before its planned end.
 The log is intact: 59 events of work and 20 heartbeats, with 1 restart.
 
@@ -22,6 +22,12 @@ PATIENTS
     Newcomer        10 of 10, then 10 of 10 (1 trial each)
     pull request    #12  https://github.com/natrajexplore/servers-archived/pull/12
       gate green on commit 75613deba977ca7f41c8741762d19b04ca13cfff  (gitlab-bad_args)
+
+CLOSED IN AN EARLIER NIGHT
+  Tickets in tonight's work order that an earlier night had already closed. Tonight did no work on them, and the counts above leave them out.
+  gitlab-upstream_hang  Closed in an earlier night: REPAIRED
+  gitlab-odd_data  Closed in an earlier night: REPAIRED
+  gitlab-upstream_error  Closed in an earlier night: REPAIRED
 
 NEWCOMER
   The Newcomer, a model meeting the server for the first time, picks a tool for each fixed task: how many it got right before the repair, then after.

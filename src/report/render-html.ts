@@ -149,10 +149,12 @@ export function visibleText(html: string): string {
 export function renderHtml(model: ReportModel): string {
   const exchanges = model.exchanges.length === 0 ? `<p class="notice">${e(model.exchangesIntro)}</p>` : `<p>${e(model.exchangesIntro)}</p>${model.exchanges.map((x) => exchange(x)).join('')}`;
   const failures = model.failures.length === 0 ? '' : list(model.failures);
+  const earlier = model.closedEarlier.length === 0 ? [] : [`<section><h2>Closed in an earlier night</h2><p>${e(model.closedEarlierIntro)}</p>${list(model.closedEarlier)}</section>`];
   const body = [
     head(model),
     `<section><h2>Before and after, as the AI agent saw it</h2>${exchanges}</section>`,
     `<section><h2>Patients</h2><table class="chart"><thead><tr><th>Patient</th><th>Probes passing</th><th>Newcomer</th><th>Pull request and gate</th></tr></thead><tbody>${model.patients.map((p) => patientRow(p)).join('')}</tbody></table></section>`,
+    ...earlier,
     `<section><h2>Newcomer</h2><p>${e(model.newcomerIntro)}</p>${list(model.newcomer)}</section>`,
     `<section><h2>What went wrong</h2><p>${e(model.failuresIntro)}</p>${failures}</section>`,
     `<section><h2>What I refused, and why</h2><p>${e(model.refusalsIntro)}</p>${list(model.refusals)}</section>`,
