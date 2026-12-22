@@ -1,0 +1,21 @@
+exit 0 after 255 ms
+
+blocked host programs: 0
+
+TAP version 13
+# Subtest: unknown arguments are refused with an error naming them, before any upstream call
+ok 1 - unknown arguments are refused with an error naming them, before any upstream call
+  ---
+  duration_ms: 146.136731
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 229.662312
+

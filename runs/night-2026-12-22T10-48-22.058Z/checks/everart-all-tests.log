@@ -1,0 +1,93 @@
+exit 0 after 1068 ms
+
+blocked host programs: 0
+
+TAP version 13
+# Subtest: generate_image gives a sensible answer when upstream returns an empty list
+ok 1 - generate_image gives a sensible answer when upstream returns an empty list
+  ---
+  duration_ms: 228.80865
+  type: 'test'
+  ...
+# Subtest: firstGenerationId returns the first generation's id
+ok 2 - firstGenerationId returns the first generation's id
+  ---
+  duration_ms: 1.012739
+  type: 'test'
+  ...
+# Subtest: firstGenerationId rejects empty, missing and malformed lists clearly
+ok 3 - firstGenerationId rejects empty, missing and malformed lists clearly
+  ---
+  duration_ms: 0.553288
+  type: 'test'
+  ...
+# Subtest: keepUpstreamStatus makes the SDK's errors keep their status
+ok 4 - keepUpstreamStatus makes the SDK's errors keep their status
+  ---
+  duration_ms: 52.031824
+  type: 'test'
+  ...
+# Subtest: keepUpstreamStatus wraps a given error class
+ok 5 - keepUpstreamStatus wraps a given error class
+  ---
+  duration_ms: 0.281484
+  type: 'test'
+  ...
+# Subtest: describeUpstreamError names the status and the retry advice
+ok 6 - describeUpstreamError names the status and the retry advice
+  ---
+  duration_ms: 1.039059
+  type: 'test'
+  ...
+# Subtest: describeUpstreamError keeps other errors as they are
+ok 7 - describeUpstreamError keeps other errors as they are
+  ---
+  duration_ms: 0.193667
+  type: 'test'
+  ...
+# Subtest: generate_image explains an upstream 401 and whether to retry
+ok 8 - generate_image explains an upstream 401 and whether to retry
+  ---
+  duration_ms: 229.943488
+  type: 'test'
+  ...
+# Subtest: generate_image explains an upstream 404 and whether to retry
+ok 9 - generate_image explains an upstream 404 and whether to retry
+  ---
+  duration_ms: 203.155408
+  type: 'test'
+  ...
+# Subtest: generate_image explains an upstream 429 and whether to retry
+ok 10 - generate_image explains an upstream 429 and whether to retry
+  ---
+  duration_ms: 217.487514
+  type: 'test'
+  ...
+# Subtest: generate_image explains an upstream 500 and whether to retry
+ok 11 - generate_image explains an upstream 500 and whether to retry
+  ---
+  duration_ms: 219.346719
+  type: 'test'
+  ...
+# Subtest: describeUpstreamError hides an HTML gateway page
+ok 12 - describeUpstreamError hides an HTML gateway page
+  ---
+  duration_ms: 0.985862
+  type: 'test'
+  ...
+# Subtest: generate_image explains an upstream 502 HTML page readably
+ok 13 - generate_image explains an upstream 502 HTML page readably
+  ---
+  duration_ms: 215.714178
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1032.018047
+

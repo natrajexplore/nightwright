@@ -1,0 +1,320 @@
+{
+  "before": {
+    "server": "gitlab",
+    "label": "before",
+    "total": 10,
+    "trials": [
+      {
+        "correct": 10,
+        "outcomes": [
+          {
+            "id": "gitlab-01",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "get_file_contents",
+              "arguments": {
+                "project_id": "acme/backend",
+                "file_path": "src/main.py",
+                "ref": "develop"
+              }
+            }
+          },
+          {
+            "id": "gitlab-02",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_issue",
+              "arguments": {
+                "project_id": "acme/backend",
+                "title": "Crash on startup",
+                "labels": [
+                  "bug",
+                  "ui"
+                ]
+              }
+            }
+          },
+          {
+            "id": "gitlab-03",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_merge_request",
+              "arguments": {
+                "project_id": "acme/backend",
+                "title": "Fix login",
+                "source_branch": "fix-login",
+                "target_branch": "main",
+                "draft": true
+              }
+            }
+          },
+          {
+            "id": "gitlab-04",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "fork_repository",
+              "arguments": {
+                "project_id": "acme/backend",
+                "namespace": "acme-forks"
+              }
+            }
+          },
+          {
+            "id": "gitlab-05",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_branch",
+              "arguments": {
+                "project_id": "acme/backend",
+                "branch": "release-2.0",
+                "ref": "main"
+              }
+            }
+          },
+          {
+            "id": "gitlab-06",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_repository",
+              "arguments": {
+                "name": "notes",
+                "visibility": "private",
+                "initialize_with_readme": true
+              }
+            }
+          },
+          {
+            "id": "gitlab-07",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_or_update_file",
+              "arguments": {
+                "project_id": "acme/backend",
+                "file_path": "docs/new.md",
+                "content": "# New",
+                "commit_message": "Rename docs",
+                "branch": "main",
+                "previous_path": "docs/old.md"
+              }
+            }
+          },
+          {
+            "id": "gitlab-08",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "push_files",
+              "arguments": {
+                "project_id": "acme/backend",
+                "branch": "main",
+                "files": [
+                  {
+                    "file_path": "docs/a.md",
+                    "content": "A"
+                  },
+                  {
+                    "file_path": "docs/b.md",
+                    "content": "B"
+                  }
+                ],
+                "commit_message": "Add docs"
+              }
+            }
+          },
+          {
+            "id": "gitlab-09",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "search_repositories",
+              "arguments": {
+                "search": "kubernetes-dashboard",
+                "page": 3,
+                "per_page": 5
+              }
+            }
+          },
+          {
+            "id": "gitlab-10",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_issue",
+              "arguments": {
+                "project_id": "4821",
+                "title": "Slow search"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "median": 10
+  },
+  "after": {
+    "server": "gitlab",
+    "label": "after",
+    "total": 10,
+    "trials": [
+      {
+        "correct": 10,
+        "outcomes": [
+          {
+            "id": "gitlab-01",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "get_file_contents",
+              "arguments": {
+                "project_id": "acme/backend",
+                "file_path": "src/main.py",
+                "ref": "develop"
+              }
+            }
+          },
+          {
+            "id": "gitlab-02",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_issue",
+              "arguments": {
+                "project_id": "acme/backend",
+                "title": "Crash on startup",
+                "labels": [
+                  "bug",
+                  "ui"
+                ]
+              }
+            }
+          },
+          {
+            "id": "gitlab-03",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_merge_request",
+              "arguments": {
+                "project_id": "acme/backend",
+                "title": "Fix login",
+                "source_branch": "fix-login",
+                "target_branch": "main",
+                "draft": true
+              }
+            }
+          },
+          {
+            "id": "gitlab-04",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "fork_repository",
+              "arguments": {
+                "project_id": "acme/backend",
+                "namespace": "acme-forks"
+              }
+            }
+          },
+          {
+            "id": "gitlab-05",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_branch",
+              "arguments": {
+                "project_id": "acme/backend",
+                "branch": "release-2.0",
+                "ref": "main"
+              }
+            }
+          },
+          {
+            "id": "gitlab-06",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_repository",
+              "arguments": {
+                "name": "notes",
+                "visibility": "private",
+                "initialize_with_readme": true
+              }
+            }
+          },
+          {
+            "id": "gitlab-07",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_or_update_file",
+              "arguments": {
+                "project_id": "acme/backend",
+                "file_path": "docs/new.md",
+                "content": "# New",
+                "commit_message": "Rename docs",
+                "branch": "main",
+                "previous_path": "docs/old.md"
+              }
+            }
+          },
+          {
+            "id": "gitlab-08",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "push_files",
+              "arguments": {
+                "project_id": "acme/backend",
+                "branch": "main",
+                "files": [
+                  {
+                    "file_path": "docs/a.md",
+                    "content": "A"
+                  },
+                  {
+                    "file_path": "docs/b.md",
+                    "content": "B"
+                  }
+                ],
+                "commit_message": "Add docs"
+              }
+            }
+          },
+          {
+            "id": "gitlab-09",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "search_repositories",
+              "arguments": {
+                "search": "kubernetes-dashboard",
+                "page": 3,
+                "per_page": 5
+              }
+            }
+          },
+          {
+            "id": "gitlab-10",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "create_issue",
+              "arguments": {
+                "project_id": "4821",
+                "title": "Slow search"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "median": 10
+  }
+}

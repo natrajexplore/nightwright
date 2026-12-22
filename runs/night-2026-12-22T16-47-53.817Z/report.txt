@@ -1,0 +1,49 @@
+Morning report: night-2026-12-22T16-47-53.817Z
+2026-12-22 16:47 to 16:59 UTC, planned to end at 17:47
+
+1 repaired, 0 refused, 0 failed, 1 already fixed, 3 unfinished. Nothing was merged.
+Planned shift: 1 h. The log spans 11 min: all of it active. It ended 49 min before its planned end.
+The log is intact: 59 events of work and 20 heartbeats, with 1 restart.
+
+BEFORE AND AFTER, AS THE AI AGENT SAW IT
+  What an AI agent got back from the server, word for word, before and after.
+  gitlab-bad_args (REPAIRED)
+  The only call the log quotes from this probe reads the same before and after the repair, so it is not the call the repair changed. The log records no call from this probe that went from failing to passing.
+
+  gitlab-upstream_html (ALREADY_FIXED)
+  Before: create_or_update_file said it failed:
+      GitLab API error: 502 Bad Gateway. Retrying later may succeed.
+  After : (not in the log)
+  The log has only one side of this exchange.
+
+PATIENTS
+  gitlab
+    probes passing  2 of 7, then 7 of 7
+    Newcomer        10 of 10, then 10 of 10 (1 trial each)
+    pull request    #12  https://github.com/natrajexplore/servers-archived/pull/12
+      gate green on commit 75613deba977ca7f41c8741762d19b04ca13cfff  (gitlab-bad_args)
+
+NEWCOMER
+  The Newcomer, a model meeting the server for the first time, picks a tool for each fixed task: how many it got right before the repair, then after.
+  gitlab  10 of 10, then 10 of 10 (1 trial each)
+
+WHAT WENT WRONG
+  Nothing went wrong that the log records.
+
+WHAT I REFUSED, AND WHY
+  Nothing was refused.
+
+TIMELINE (UTC)
+  16:47  Shift started
+  16:49  gitlab  Examined
+  16:49  Triage wrote the work order
+  16:49  gitlab-upstream_html  Ticket closed: ALREADY_FIXED
+      "probe upstream_html already passes on the server at start commit 1044246705b14dae3361926c4730da2bbe77e28b (PASS: 9 HTML error pages, each turned into a readable error), so there is nothing to prove or repair"
+  16:52  Took over the run lock from a run that was gone
+      "holder is gone"
+  16:52  Resumed after a restart
+  16:57  gitlab-bad_args  Ticket closed: REPAIRED
+      "Skeptic accepted: The repair adds `.strict()` to ProjectParamsSchema, whose strictness carries through `.extend` to the seven project tools, and to SearchRepositoriesSchema, CreateRepositorySchema and the push_files file entries. Unknown keys are now refused by name before any upstream call, which matches the declared `additionalProperties: false` schemas, with no tool removed, no special-casing of the test and no change to timeout or secret handling. The regression test fails unless every tool refuses `nw_unknown_argument` by name with no upstream call and stays alive afterwards, and all probes stayed green after the repair."
+  16:59  gitlab  Newcomer scored
+  16:59  Shift ended
+      "no ticket is left that can start and finish in time"

@@ -1,0 +1,135 @@
+exit 0 after 25511 ms
+
+blocked host programs: 0
+
+TAP version 13
+# Subtest: missing, wrong-typed and unknown arguments get an isError result naming the field, and the server stays alive
+ok 1 - missing, wrong-typed and unknown arguments get an isError result naming the field, and the server stays alive
+  ---
+  duration_ms: 270.69675
+  type: 'test'
+  ...
+# Subtest: very large upstream bodies are limited and labelled
+ok 2 - very large upstream bodies are limited and labelled
+  ---
+  duration_ms: 438.08817
+  type: 'test'
+  ...
+# Subtest: server lists tools and rejects bad arguments, then exits cleanly
+ok 3 - server lists tools and rejects bad arguments, then exits cleanly
+  ---
+  duration_ms: 264.433688
+  type: 'test'
+  ...
+# Subtest: textResult passes small responses through unchanged
+ok 4 - textResult passes small responses through unchanged
+  ---
+  duration_ms: 3.067195
+  type: 'test'
+  ...
+# Subtest: textResult truncates and labels large responses
+ok 5 - textResult truncates and labels large responses
+  ---
+  duration_ms: 1.347043
+  type: 'test'
+  ...
+# Subtest: upstream 401 is an isError result with retry guidance
+ok 6 - upstream 401 is an isError result with retry guidance
+  ---
+  duration_ms: 243.015604
+  type: 'test'
+  ...
+# Subtest: upstream 404 is an isError result with retry guidance
+ok 7 - upstream 404 is an isError result with retry guidance
+  ---
+  duration_ms: 146.07377
+  type: 'test'
+  ...
+# Subtest: upstream 429 is an isError result with retry guidance
+ok 8 - upstream 429 is an isError result with retry guidance
+  ---
+  duration_ms: 142.313107
+  type: 'test'
+  ...
+# Subtest: upstream 500 is an isError result with retry guidance
+ok 9 - upstream 500 is an isError result with retry guidance
+  ---
+  duration_ms: 163.630159
+  type: 'test'
+  ...
+# Subtest: every tool gives up on a hung upstream within 30 s with an isError timeout result
+ok 10 - every tool gives up on a hung upstream within 30 s with an isError timeout result
+  ---
+  duration_ms: 25270.550934
+  type: 'test'
+  ...
+# Subtest: upstreamStatusMessage gives retry advice by status
+ok 11 - upstreamStatusMessage gives retry advice by status
+  ---
+  duration_ms: 1.285768
+  type: 'test'
+  ...
+# Subtest: fetchJson rejects an upstream error status
+ok 12 - fetchJson rejects an upstream error status
+  ---
+  duration_ms: 0.553266
+  type: 'test'
+  ...
+# Subtest: fetchJson passes the signal and parses the body
+ok 13 - fetchJson passes the signal and parses the body
+  ---
+  duration_ms: 2.464388
+  type: 'test'
+  ...
+# Subtest: errorResult says a timed-out upstream did not respond
+ok 14 - errorResult says a timed-out upstream did not respond
+  ---
+  duration_ms: 0.526979
+  type: 'test'
+  ...
+# Subtest: errorResult keeps other error messages
+ok 15 - errorResult keeps other error messages
+  ---
+  duration_ms: 0.278649
+  type: 'test'
+  ...
+# Subtest: every tool answers through the upstream helper (default)
+ok 16 - every tool answers through the upstream helper (default)
+  ---
+  duration_ms: 265.909768
+  type: 'test'
+  ...
+# Subtest: every tool answers through the upstream helper (predefined channels)
+ok 17 - every tool answers through the upstream helper (predefined channels)
+  ---
+  duration_ms: 151.63751
+  type: 'test'
+  ...
+# Subtest: validateArgs accepts well-formed arguments
+ok 18 - validateArgs accepts well-formed arguments
+  ---
+  duration_ms: 1.376598
+  type: 'test'
+  ...
+# Subtest: validateArgs names missing, unknown and wrong-typed fields
+ok 19 - validateArgs names missing, unknown and wrong-typed fields
+  ---
+  duration_ms: 0.793684
+  type: 'test'
+  ...
+# Subtest: validateToolArgs validates known tools and skips unknown ones
+ok 20 - validateToolArgs validates known tools and skips unknown ones
+  ---
+  duration_ms: 0.290479
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 25468.35737
+

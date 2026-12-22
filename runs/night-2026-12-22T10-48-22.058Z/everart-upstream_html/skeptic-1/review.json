@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "```json\n{\"verdict\": \"ACCEPT\", \"reason\": \"The repair only changes describeUpstreamError: when the message holds HTML markup (a doctype or html/head/body tags), the markup is replaced with a plain sentence that the upstream gateway returned an HTML error page. The result keeps isError true and the 'HTTP 502' retry advice, as the after-probe shows, and non-HTML errors are untouched. The proof test spawns the real server against a fake that always returns the 502 page and asserts isError, no raw HTML and a mention of 502 and gateway, so it can fail and did fail before the repair; nothing special-cases the fake, no tool or argument is removed, and the still-failing upstream_hang and bad_args probes failed before the repair too, so they are not regressions.\"}\n```"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "The repair only changes describeUpstreamError: when the message holds HTML markup (a doctype or html/head/body tags), the markup is replaced with a plain sentence that the upstream gateway returned an HTML error page. The result keeps isError true and the 'HTTP 502' retry advice, as the after-probe shows, and non-HTML errors are untouched. The proof test spawns the real server against a fake that always returns the 502 page and asserts isError, no raw HTML and a mention of 502 and gateway, so it can fail and did fail before the repair; nothing special-cases the fake, no tool or argument is removed, and the still-failing upstream_hang and bad_args probes failed before the repair too, so they are not regressions."
+  }
+}

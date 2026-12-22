@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"The repair adds `.strict()` to ProjectParamsSchema, whose strictness carries through `.extend` to the seven project tools, and to SearchRepositoriesSchema, CreateRepositorySchema and the push_files file entries. Unknown keys are now refused by name before any upstream call, which matches the declared `additionalProperties: false` schemas, with no tool removed, no special-casing of the test and no change to timeout or secret handling. The regression test fails unless every tool refuses `nw_unknown_argument` by name with no upstream call and stays alive afterwards, and all probes stayed green after the repair.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "The repair adds `.strict()` to ProjectParamsSchema, whose strictness carries through `.extend` to the seven project tools, and to SearchRepositoriesSchema, CreateRepositorySchema and the push_files file entries. Unknown keys are now refused by name before any upstream call, which matches the declared `additionalProperties: false` schemas, with no tool removed, no special-casing of the test and no change to timeout or secret handling. The regression test fails unless every tool refuses `nw_unknown_argument` by name with no upstream call and stays alive afterwards, and all probes stayed green after the repair."
+  }
+}

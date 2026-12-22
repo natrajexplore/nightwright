@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"Each tool call gets one `AbortSignal.timeout(25_000)`, shared by every request in that call, including the sequential `conversations.info` loop for predefined channels. So the whole call ends within 30 s, and `errorResult` returns `isError: true` with a 'did not respond … (timed out)' message, which the upstream_hang probe confirms. I found no removed or renamed tools, no lost headers (`init` never overrides `headers`), no test-specific branches and no token [REDACTED]; changing other caught errors to `isError: true` is a correct tightening, not a regression.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "Each tool call gets one `AbortSignal.timeout(25_000)`, shared by every request in that call, including the sequential `conversations.info` loop for predefined channels. So the whole call ends within 30 s, and `errorResult` returns `isError: true` with a 'did not respond … (timed out)' message, which the upstream_hang probe confirms. I found no removed or renamed tools, no lost headers (`init` never overrides `headers`), no test-specific branches and no token [REDACTED]; changing other caught errors to `isError: true` is a correct tightening, not a regression."
+  }
+}

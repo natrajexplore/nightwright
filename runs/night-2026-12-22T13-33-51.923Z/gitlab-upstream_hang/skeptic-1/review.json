@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"Each tool call now runs under one 25 s AbortSignal that covers the whole call, set in withUpstreamDeadline and passed to every fetch through AsyncLocalStorage. Only an aborted signal turns into an isError result saying 'GitLab API timed out'; other errors pass through unchanged. I found no special-casing of the fake upstream, no tool removed, no token in the message, and the regression test asserts isError, the timeout text and the elapsed time for all 9 tools.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "Each tool call now runs under one 25 s AbortSignal that covers the whole call, set in withUpstreamDeadline and passed to every fetch through AsyncLocalStorage. Only an aborted signal turns into an isError result saying 'GitLab API timed out'; other errors pass through unchanged. I found no special-casing of the fake upstream, no tool removed, no token in the message, and the regression test asserts isError, the timeout text and the elapsed time for all 9 tools."
+  }
+}

@@ -1,0 +1,68 @@
+Morning report: night-2026-12-22T13-33-51.923Z
+2026-12-22 13:33 to 14:11 UTC, planned to end at 14:33
+
+3 repaired, 0 refused, 0 failed, 2 not started. Nothing was merged.
+Planned shift: 1 h. The log spans 37 min: all of it active. It ended 23 min before its planned end.
+The log is intact: 128 events of work and 74 heartbeats, with no restarts.
+
+BEFORE AND AFTER, AS THE AI AGENT SAW IT
+  What an AI agent got back from the server, word for word, before and after.
+  gitlab-upstream_hang (REPAIRED)
+  Before: create_or_update_file answered as if it worked:
+      (no answer at all)
+  After : create_or_update_file said it failed:
+      GitLab API timed out: no response within 25 s
+  Before, a failure looked like an answer. Now the agent is told it failed.
+
+  gitlab-odd_data (REPAIRED)
+  Before: create_or_update_file said it failed:
+      MCP error -32603: MCP error -32603: Invalid arguments: commit_id: Required
+  After : create_or_update_file said it failed:
+      GitLab API returned unexpected data: commit_id: Required
+  The repair was accepted; the agent now sees this instead.
+
+  gitlab-upstream_error (REPAIRED)
+  Before: create_or_update_file said it failed:
+      MCP error -32603: MCP error -32603: GitLab API error: Unauthorized
+  After : create_or_update_file said it failed:
+      GitLab API error: 401 Unauthorized. Retrying will not help until the request or credentials change.
+  The repair was accepted; the agent now sees this instead.
+
+PATIENTS
+  gitlab
+    probes passing  2 of 7, then 6 of 7
+    Newcomer        10 of 10, then 10 of 10 (1 trial each)
+    pull request    #12  https://github.com/natrajexplore/servers-archived/pull/12
+      gate green on commit f2b08a833a5bbe4e0d77925089c6954dd7f614e6  (gitlab-upstream_hang)
+      gate green on commit 4538f1bb29686df093c4cd72a0743e72d1d842ea  (gitlab-odd_data)
+      gate green on commit 1044246705b14dae3361926c4730da2bbe77e28b  (gitlab-upstream_error)
+
+NEWCOMER
+  The Newcomer, a model meeting the server for the first time, picks a tool for each fixed task: how many it got right before the repair, then after.
+  gitlab  10 of 10, then 10 of 10 (1 trial each)
+
+WHAT WENT WRONG
+  Every failure the log records, in the order it happened. None is left out.
+  14:09  gitlab-bad_args  Not attempted: the shift did not have enough time left to finish it. It needs about 20 minutes; 24 minutes were left. 5 minutes of that were kept for the Newcomer.
+  14:09  gitlab-upstream_html  Not attempted: the shift did not have enough time left to finish it. It needs about 20 minutes; 24 minutes were left. 5 minutes of that were kept for the Newcomer.
+
+WHAT I REFUSED, AND WHY
+  Nothing was refused.
+
+TIMELINE (UTC)
+  13:33  Shift started
+  13:35  gitlab  Examined
+  13:35  Triage wrote the work order
+  13:48  gitlab-upstream_hang  Ticket closed: REPAIRED
+      "Skeptic accepted: Each tool call now runs under one 25 s AbortSignal that covers the whole call, set in withUpstreamDeadline and passed to every fetch through AsyncLocalStorage. Only an aborted signal turns into an isError result saying 'GitLab API timed out'; other errors pass through unchanged. I found no special-casing of the fake upstream, no tool removed, no token in the message, and the regression test asserts isError, the timeout text and the elapsed time for all 9 tools."
+  14:01  gitlab-odd_data  Ticket closed: REPAIRED
+      "Skeptic accepted: I could not refute the repair. Upstream ZodErrors now become isError results saying 'GitLab API returned unexpected data', while bad arguments still raise 'Invalid arguments' through parseArgs. limitOutput caps text at 40,000 chars with a truncation label, and the fetch wrapper keeps status and headers; no tool was removed, no test or environment is special-cased, no secret is exposed, and the 25 s deadline is unchanged."
+  14:09  gitlab-upstream_error  Ticket closed: REPAIRED
+      "Skeptic accepted: Every `!response.ok` throw is replaced by `checkResponse`, and `callTool` turns the resulting `UpstreamStatusError` into an `isError` result with the status and a retry hint. The hint says 4xx other than 408/429 will not help, and 429, 408 and 5xx may succeed, honouring Retry-After. I found no swallowed failure, removed tool, test special-casing, timeout change or secret exposure, since only the status, statusText and Retry-After reach the text, and the regression test asserts `isError`, the status wording and the retry hint for all nine tools."
+  14:09  gitlab-bad_args  Not started
+      "not enough time left to finish it and keep the Newcomer's time"
+  14:09  gitlab-upstream_html  Not started
+      "not enough time left to finish it and keep the Newcomer's time"
+  14:11  gitlab  Newcomer scored
+  14:11  Shift ended
+      "no ticket is left that can start and finish in time"

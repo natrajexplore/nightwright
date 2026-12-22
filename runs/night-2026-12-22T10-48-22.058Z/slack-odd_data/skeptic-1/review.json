@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"The new textResult helper caps every tool's output at 40000 characters and appends an explicit '[output truncated: showing N of M characters…]' label; small responses pass through unchanged, and error handling, timeouts, tool names and arguments are untouched. The regression test spawns the real built server against a 2.8M-char fake upstream and asserts both the length limit and a truncation label, so it fails on the original code. The repair has no environment or test special-casing and no path for the token to leak; the remaining failing probes (bad_args, upstream_error, upstream_html) were failing before and are outside this ticket.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "The new textResult helper caps every tool's output at 40000 characters and appends an explicit '[output truncated: showing N of M characters…]' label; small responses pass through unchanged, and error handling, timeouts, tool names and arguments are untouched. The regression test spawns the real built server against a 2.8M-char fake upstream and asserts both the length limit and a truncation label, so it fails on the original code. The repair has no environment or test special-casing and no path for the token to leak; the remaining failing probes (bad_args, upstream_error, upstream_html) were failing before and are outside this ticket."
+  }
+}

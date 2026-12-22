@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"fetchJson now throws on any status >= 400 with a message that names the HTTP status and gives retry advice: 429 and 5xx may succeed later, 401 and 404 will not. The existing handler turns the throw into an isError result, and the after-probe shows this for all 32 status cases across the 8 tools. The change does not special-case the test, remove or rename a tool, put the token in the message (only the status number appears) or touch the 25 s timeout, and the regression test's isError, status and retry assertions can genuinely fail, as they did on the original server.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "fetchJson now throws on any status >= 400 with a message that names the HTTP status and gives retry advice: 429 and 5xx may succeed later, 401 and 404 will not. The existing handler turns the throw into an isError result, and the after-probe shows this for all 32 status cases across the 8 tools. The change does not special-case the test, remove or rename a tool, put the token in the message (only the status number appears) or touch the 25 s timeout, and the regression test's isError, status and retry assertions can genuinely fail, as they did on the original server."
+  }
+}

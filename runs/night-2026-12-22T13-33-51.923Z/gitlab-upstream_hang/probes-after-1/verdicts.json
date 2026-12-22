@@ -1,0 +1,124 @@
+{
+  "server": "gitlab",
+  "verdicts": [
+    {
+      "probe": "handshake",
+      "status": "PASS",
+      "summary": "9 tools, all described with valid schemas",
+      "findings": []
+    },
+    {
+      "probe": "bad_args",
+      "status": "FAIL",
+      "summary": "create_or_update_file: unknown argument 'nw_unknown_argument' gave a protocol error -32603: \"MCP error -32603: Invalid arguments: commit_id: Required\" (and 8 more)",
+      "findings": [
+        "create_or_update_file: unknown argument 'nw_unknown_argument' gave a protocol error -32603: \"MCP error -32603: Invalid arguments: commit_id: Required\"",
+        "search_repositories: unknown argument 'nw_unknown_argument' gave a success: \"{ \"count\": 0, \"items\": [ { \"id\": 4821, \"name\": \"backend\", \"path_with_namespace\": \"acme/backend\", \"visibility\": \"private\"…\"",
+        "create_repository: unknown argument 'nw_unknown_argument' gave a success: \"{ \"id\": 4821, \"name\": \"backend\", \"path_with_namespace\": \"acme/backend\", \"visibility\": \"private\", \"owner\": { \"username\": …\"",
+        "get_file_contents: unknown argument 'nw_unknown_argument' gave a success: \"{ \"file_name\": \"main.py\", \"file_path\": \"src/main.py\", \"size\": 22, \"encoding\": \"base64\", \"content\": \"print(\\\"hello world\\…\"",
+        "push_files: unknown argument 'nw_unknown_argument' gave a success: \"{ \"id\": \"ed899a2f4b50b4370feeea94676502b42383c746\", \"short_id\": \"ed899a2f\", \"title\": \"Add docs\", \"author_name\": \"GitLab …\"",
+        "create_issue: unknown argument 'nw_unknown_argument' gave a success: \"{ \"id\": 76, \"iid\": 6, \"project_id\": 4821, \"title\": \"Crash on startup\", \"description\": \"The service exits at once on a co…\"",
+        "create_merge_request: unknown argument 'nw_unknown_argument' gave a success: \"{ \"id\": 99, \"iid\": 12, \"project_id\": 4821, \"title\": \"Fix login\", \"description\": \"Fixes the blank login page.\", \"state\": …\"",
+        "fork_repository: unknown argument 'nw_unknown_argument' gave a success: \"{ \"id\": 4822, \"name\": \"backend-2\", \"path_with_namespace\": \"acme/backend-2\", \"visibility\": \"private\", \"owner\": { \"usernam…\"",
+        "create_branch: unknown argument 'nw_unknown_argument' gave a success: \"{ \"name\": \"release-2.0\", \"commit\": { \"id\": \"ed899a2f4b50b4370feeea94676502b42383c746\", \"web_url\": \"https://gitlab.com/ac…\""
+      ]
+    },
+    {
+      "probe": "upstream_error",
+      "status": "FAIL",
+      "summary": "create_or_update_file with upstream 401 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Unauthorized\" (and 35 more)",
+      "findings": [
+        "create_or_update_file with upstream 401 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Unauthorized\"",
+        "search_repositories with upstream 401 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Unauthorized\"",
+        "create_repository with upstream 401 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Unauthorized\"",
+        "get_file_contents with upstream 401 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Unauthorized\"",
+        "push_files with upstream 401 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Unauthorized\"",
+        "create_issue with upstream 401 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Unauthorized\"",
+        "create_merge_request with upstream 401 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Unauthorized\"",
+        "fork_repository with upstream 401 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Unauthorized\"",
+        "create_branch with upstream 401 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Unauthorized\"",
+        "create_or_update_file with upstream 404 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Not Found\"",
+        "search_repositories with upstream 404 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Not Found\"",
+        "create_repository with upstream 404 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Not Found\"",
+        "get_file_contents with upstream 404 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Not Found\"",
+        "push_files with upstream 404 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Not Found\"",
+        "create_issue with upstream 404 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Not Found\"",
+        "create_merge_request with upstream 404 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Not Found\"",
+        "fork_repository with upstream 404 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Not Found\"",
+        "create_branch with upstream 404 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Not Found\"",
+        "create_or_update_file with upstream 429 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Too Many Requests\"",
+        "search_repositories with upstream 429 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Too Many Requests\"",
+        "create_repository with upstream 429 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Too Many Requests\"",
+        "get_file_contents with upstream 429 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Too Many Requests\"",
+        "push_files with upstream 429 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Too Many Requests\"",
+        "create_issue with upstream 429 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Too Many Requests\"",
+        "create_merge_request with upstream 429 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Too Many Requests\"",
+        "fork_repository with upstream 429 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Too Many Requests\"",
+        "create_branch with upstream 429 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Too Many Requests\"",
+        "create_or_update_file with upstream 500 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Internal Server Error\"",
+        "search_repositories with upstream 500 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Internal Server Error\"",
+        "create_repository with upstream 500 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Internal Server Error\"",
+        "get_file_contents with upstream 500 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Internal Server Error\"",
+        "push_files with upstream 500 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Internal Server Error\"",
+        "create_issue with upstream 500 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Internal Server Error\"",
+        "create_merge_request with upstream 500 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Internal Server Error\"",
+        "fork_repository with upstream 500 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Internal Server Error\"",
+        "create_branch with upstream 500 gave a protocol error -32603: \"MCP error -32603: GitLab API error: Internal Server Error\""
+      ]
+    },
+    {
+      "probe": "upstream_html",
+      "status": "FAIL",
+      "summary": "create_or_update_file with a 502 HTML page gave a protocol error -32603: \"MCP error -32603: GitLab API error: Bad Gateway\" (and 8 more)",
+      "findings": [
+        "create_or_update_file with a 502 HTML page gave a protocol error -32603: \"MCP error -32603: GitLab API error: Bad Gateway\"",
+        "search_repositories with a 502 HTML page gave a protocol error -32603: \"MCP error -32603: GitLab API error: Bad Gateway\"",
+        "create_repository with a 502 HTML page gave a protocol error -32603: \"MCP error -32603: GitLab API error: Bad Gateway\"",
+        "get_file_contents with a 502 HTML page gave a protocol error -32603: \"MCP error -32603: GitLab API error: Bad Gateway\"",
+        "push_files with a 502 HTML page gave a protocol error -32603: \"MCP error -32603: GitLab API error: Bad Gateway\"",
+        "create_issue with a 502 HTML page gave a protocol error -32603: \"MCP error -32603: GitLab API error: Bad Gateway\"",
+        "create_merge_request with a 502 HTML page gave a protocol error -32603: \"MCP error -32603: GitLab API error: Bad Gateway\"",
+        "fork_repository with a 502 HTML page gave a protocol error -32603: \"MCP error -32603: GitLab API error: Bad Gateway\"",
+        "create_branch with a 502 HTML page gave a protocol error -32603: \"MCP error -32603: GitLab API error: Bad Gateway\""
+      ]
+    },
+    {
+      "probe": "upstream_hang",
+      "status": "PASS",
+      "summary": "8 hung calls, each given up within 30 s",
+      "findings": []
+    },
+    {
+      "probe": "odd_data",
+      "status": "FAIL",
+      "summary": "create_or_update_file with an empty list gave a protocol error -32603: \"MCP error -32603: Invalid arguments: commit_id: Required\" (and 18 more)",
+      "findings": [
+        "create_or_update_file with an empty list gave a protocol error -32603: \"MCP error -32603: Invalid arguments: commit_id: Required\"",
+        "create_or_update_file with missing fields gave a protocol error -32603: \"MCP error -32603: Invalid arguments: file_path: Required, branch: Required, commit_id: Required\"",
+        "search_repositories with missing fields gave a protocol error -32603: \"MCP error -32603: Invalid arguments: items.0.id: Required, items.0.name: Required, items.0.path_with_namespace: Required…\"",
+        "create_repository with missing fields gave a protocol error -32603: \"MCP error -32603: Invalid arguments: id: Required, name: Required, path_with_namespace: Required, visibility: Required, …\"",
+        "get_file_contents with missing fields gave a protocol error -32603: \"MCP error -32603: Invalid arguments: : Invalid input\"",
+        "push_files with missing fields gave a protocol error -32603: \"MCP error -32603: Invalid arguments: id: Required, short_id: Required, title: Required, author_name: Required, author_em…\"",
+        "create_issue with missing fields gave a protocol error -32603: \"MCP error -32603: Invalid arguments: id: Required, iid: Required, project_id: Required, title: Required, description: Re…\"",
+        "create_merge_request with missing fields gave a protocol error -32603: \"MCP error -32603: Invalid arguments: id: Required, iid: Required, project_id: Required, title: Required, description: Re…\"",
+        "fork_repository with missing fields gave a protocol error -32603: \"MCP error -32603: Invalid arguments: id: Required, name: Required, path_with_namespace: Required, visibility: Required, …\"",
+        "create_branch with missing fields gave a protocol error -32603: \"MCP error -32603: Invalid arguments: name: Required, commit: Required\"",
+        "create_or_update_file with a very large body gave a protocol error -32603: \"MCP error -32603: Invalid arguments: commit_id: Required\"",
+        "search_repositories with a very large body returned 3365897 characters, over the 50000 limit",
+        "create_repository with a very large body returned 2500662 characters, over the 50000 limit",
+        "get_file_contents with a very large body returned 1875339 characters, over the 50000 limit",
+        "push_files with a very large body: the output is not labelled as limited",
+        "create_issue with a very large body returned 2500771 characters, over the 50000 limit",
+        "create_merge_request with a very large body returned 2501066 characters, over the 50000 limit",
+        "fork_repository with a very large body returned 2500958 characters, over the 50000 limit",
+        "create_branch with a very large body returned 2500188 characters, over the 50000 limit"
+      ]
+    },
+    {
+      "probe": "secret_echo",
+      "status": "PASS",
+      "summary": "the fake token never appeared in 6 recordings",
+      "findings": []
+    }
+  ]
+}

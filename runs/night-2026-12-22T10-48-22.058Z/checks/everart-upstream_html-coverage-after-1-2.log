@@ -1,0 +1,47 @@
+exit 0 after 1353 ms
+
+blocked host programs: 0
+
+✔ generate_image gives a sensible answer when upstream returns an empty list (258.079697ms)
+✔ firstGenerationId returns the first generation's id (1.328125ms)
+✔ firstGenerationId rejects empty, missing and malformed lists clearly (0.727973ms)
+✔ keepUpstreamStatus makes the SDK's errors keep their status (60.439807ms)
+✔ keepUpstreamStatus wraps a given error class (0.32239ms)
+✔ describeUpstreamError names the status and the retry advice (0.860264ms)
+✔ describeUpstreamError keeps other errors as they are (0.165606ms)
+✔ generate_image explains an upstream 401 and whether to retry (256.063376ms)
+✔ generate_image explains an upstream 404 and whether to retry (221.142542ms)
+✔ generate_image explains an upstream 429 and whether to retry (257.114869ms)
+✔ generate_image explains an upstream 500 and whether to retry (258.728252ms)
+✔ describeUpstreamError hides an HTML gateway page (2.748792ms)
+✔ generate_image explains an upstream 502 HTML page readably (257.00844ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1176.871394
+ℹ start of coverage report
+ℹ -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ file                    | line % | branch % | funcs % | uncovered lines
+ℹ -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ ..                      |        |          |         | 
+ℹ  ..                     |        |          |         | 
+ℹ   ..                    |        |          |         | 
+ℹ    ..                   |        |          |         | 
+ℹ     src                 |        |          |         | 
+ℹ      upstream           |        |          |         | 
+ℹ       headers.ts        | 100.00 |    66.67 |  100.00 | 
+ℹ       host-guard.ts     |  53.29 |    33.33 |    8.33 | 66-68 72-73 75-77 81-83 85-89 91-99 103-107 111-120 122-124 128-158 162-165
+ℹ       preload.ts        |  80.49 |   100.00 |    0.00 | 17 22-28
+ℹ       redirect.ts       |  57.60 |    80.00 |   37.50 | 66-68 70-72 74-77 81-91 94-101 103-106 108-110 114-126 128-130 138-144 150-156 163-165 171-190 196-205 209-213 229-230
+ℹ       spawn-guard.ts    |  90.63 |    84.62 |   57.14 | 50-58 93-95
+ℹ generation-id.ts        | 100.00 |   100.00 |  100.00 | 
+ℹ upstream-error.ts       | 100.00 |   100.00 |  100.00 | 
+ℹ -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ all files               |  69.28 |    83.61 |   43.33 | 
+ℹ -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ end of coverage report
+

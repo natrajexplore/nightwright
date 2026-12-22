@@ -1,0 +1,40 @@
+Morning report: night-2026-12-22T11-48-54.155Z
+2026-12-22 11:48 to 11:50 UTC, planned to end at 13:18
+
+0 repaired, 1 refused, 0 failed, 9 unfinished. Nothing was merged.
+Planned shift: 1 h 30 min. The log spans 2 min: all of it active. It ended 1 h 28 min before its planned end.
+The log is intact: 5 events of work and 3 heartbeats, with no restarts.
+
+BEFORE AND AFTER, AS THE AI AGENT SAW IT
+  No repair was attempted, so there is no before and after to show.
+
+PATIENTS
+  slack
+    probes passing  2 of 7, then not in the log
+    Newcomer        not scored
+    pull request    none in the log
+    gate            not in the log
+  everart
+    probes passing  2 of 7, then not in the log
+    Newcomer        not scored
+    pull request    none in the log
+    gate            not in the log
+
+NEWCOMER
+  Newcomer did not run this night: it scores only servers that got a repair, and nothing was repaired.
+
+WHAT WENT WRONG
+  Nothing went wrong that the log records.
+
+WHAT I REFUSED, AND WHY
+  Symptoms the crew chose not to work on, with the reason it gave.
+  everart-bad_args  Refused, because:
+      "Every finding is the Nightwright harness refusing to start powershell, not a response from the server's argument handling. The probe never saw how the server treats missing, wrong-typed or unknown arguments, so the evidence is too thin to act on. Re-run bad_args with process launching stubbed out."
+
+TIMELINE (UTC)
+  11:48  Shift started
+  11:49  slack  Examined
+  11:50  everart  Examined
+  11:50  Triage wrote the work order
+  11:50  Shift ended
+      "no ticket is left that can start and finish in time"

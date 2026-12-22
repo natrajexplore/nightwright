@@ -1,0 +1,902 @@
+{
+  "format": "nightwright.recording/1",
+  "probe": "upstream_html",
+  "server": "slack",
+  "startedAt": "2026-12-22T10:50:15.540Z",
+  "limits": {
+    "callTimeoutMs": 15000,
+    "hangLimitMs": 30000,
+    "hangGraceMs": 5000,
+    "outputLimitChars": 50000,
+    "hangSessions": 8
+  },
+  "secretMarker": "2a54a70aab29a6c6d9942dd0",
+  "connect": {
+    "ok": true
+  },
+  "tools": [
+    {
+      "name": "slack_list_channels",
+      "description": "List public or pre-defined channels in the workspace with pagination",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of channels to return (default 100, max 200)",
+            "default": 100
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor for next page of results"
+          }
+        }
+      }
+    },
+    {
+      "name": "slack_post_message",
+      "description": "Post a new message to a Slack channel",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel to post to"
+          },
+          "text": {
+            "type": "string",
+            "description": "The message text to post"
+          }
+        },
+        "required": [
+          "channel_id",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "slack_reply_to_thread",
+      "description": "Reply to a specific message thread in Slack",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel containing the thread"
+          },
+          "thread_ts": {
+            "type": "string",
+            "description": "The timestamp of the parent message in the format '1234567890.123456'. Timestamps in the format without the period can be converted by adding the period such that 6 numbers come after it."
+          },
+          "text": {
+            "type": "string",
+            "description": "The reply text"
+          }
+        },
+        "required": [
+          "channel_id",
+          "thread_ts",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "slack_add_reaction",
+      "description": "Add a reaction emoji to a message",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel containing the message"
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "The timestamp of the message to react to"
+          },
+          "reaction": {
+            "type": "string",
+            "description": "The name of the emoji reaction (without ::)"
+          }
+        },
+        "required": [
+          "channel_id",
+          "timestamp",
+          "reaction"
+        ]
+      }
+    },
+    {
+      "name": "slack_get_channel_history",
+      "description": "Get recent messages from a channel",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Number of messages to retrieve (default 10)",
+            "default": 10
+          }
+        },
+        "required": [
+          "channel_id"
+        ]
+      }
+    },
+    {
+      "name": "slack_get_thread_replies",
+      "description": "Get all replies in a message thread",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel containing the thread"
+          },
+          "thread_ts": {
+            "type": "string",
+            "description": "The timestamp of the parent message in the format '1234567890.123456'. Timestamps in the format without the period can be converted by adding the period such that 6 numbers come after it."
+          }
+        },
+        "required": [
+          "channel_id",
+          "thread_ts"
+        ]
+      }
+    },
+    {
+      "name": "slack_get_users",
+      "description": "Get a list of all users in the workspace with their basic profile information",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor for next page of results"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of users to return (default 100, max 200)",
+            "default": 100
+          }
+        }
+      }
+    },
+    {
+      "name": "slack_get_user_profile",
+      "description": "Get detailed profile information for a specific user",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "The ID of the user"
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 126,
+      "durationMs": 1,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_list_channels",
+      "args": {},
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 127,
+      "durationMs": 17,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_post_message",
+      "args": {
+        "channel_id": "nightwright",
+        "text": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 145,
+      "durationMs": 7,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_reply_to_thread",
+      "args": {
+        "channel_id": "nightwright",
+        "thread_ts": "nightwright",
+        "text": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 152,
+      "durationMs": 6,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_add_reaction",
+      "args": {
+        "channel_id": "nightwright",
+        "timestamp": "nightwright",
+        "reaction": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 158,
+      "durationMs": 4,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_channel_history",
+      "args": {
+        "channel_id": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 162,
+      "durationMs": 4,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_thread_replies",
+      "args": {
+        "channel_id": "nightwright",
+        "thread_ts": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 166,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_users",
+      "args": {},
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 169,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_user_profile",
+      "args": {
+        "user_id": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 172,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+      }
+    }
+  ],
+  "messages": [
+    {
+      "t": 3,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      }
+    },
+    {
+      "t": 125,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "Slack MCP Server",
+            "version": "1.0.0"
+          }
+        }
+      }
+    },
+    {
+      "t": 125,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      }
+    },
+    {
+      "t": 126,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      }
+    },
+    {
+      "t": 127,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "slack_list_channels",
+              "description": "List public or pre-defined channels in the workspace with pagination",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "number",
+                    "description": "Maximum number of channels to return (default 100, max 200)",
+                    "default": 100
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "description": "Pagination cursor for next page of results"
+                  }
+                }
+              }
+            },
+            {
+              "name": "slack_post_message",
+              "description": "Post a new message to a Slack channel",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string",
+                    "description": "The ID of the channel to post to"
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "The message text to post"
+                  }
+                },
+                "required": [
+                  "channel_id",
+                  "text"
+                ]
+              }
+            },
+            {
+              "name": "slack_reply_to_thread",
+              "description": "Reply to a specific message thread in Slack",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string",
+                    "description": "The ID of the channel containing the thread"
+                  },
+                  "thread_ts": {
+                    "type": "string",
+                    "description": "The timestamp of the parent message in the format '1234567890.123456'. Timestamps in the format without the period can be converted by adding the period such that 6 numbers come after it."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "The reply text"
+                  }
+                },
+                "required": [
+                  "channel_id",
+                  "thread_ts",
+                  "text"
+                ]
+              }
+            },
+            {
+              "name": "slack_add_reaction",
+              "description": "Add a reaction emoji to a message",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string",
+                    "description": "The ID of the channel containing the message"
+                  },
+                  "timestamp": {
+                    "type": "string",
+                    "description": "The timestamp of the message to react to"
+                  },
+                  "reaction": {
+                    "type": "string",
+                    "description": "The name of the emoji reaction (without ::)"
+                  }
+                },
+                "required": [
+                  "channel_id",
+                  "timestamp",
+                  "reaction"
+                ]
+              }
+            },
+            {
+              "name": "slack_get_channel_history",
+              "description": "Get recent messages from a channel",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string",
+                    "description": "The ID of the channel"
+                  },
+                  "limit": {
+                    "type": "number",
+                    "description": "Number of messages to retrieve (default 10)",
+                    "default": 10
+                  }
+                },
+                "required": [
+                  "channel_id"
+                ]
+              }
+            },
+            {
+              "name": "slack_get_thread_replies",
+              "description": "Get all replies in a message thread",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string",
+                    "description": "The ID of the channel containing the thread"
+                  },
+                  "thread_ts": {
+                    "type": "string",
+                    "description": "The timestamp of the parent message in the format '1234567890.123456'. Timestamps in the format without the period can be converted by adding the period such that 6 numbers come after it."
+                  }
+                },
+                "required": [
+                  "channel_id",
+                  "thread_ts"
+                ]
+              }
+            },
+            {
+              "name": "slack_get_users",
+              "description": "Get a list of all users in the workspace with their basic profile information",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "cursor": {
+                    "type": "string",
+                    "description": "Pagination cursor for next page of results"
+                  },
+                  "limit": {
+                    "type": "number",
+                    "description": "Maximum number of users to return (default 100, max 200)",
+                    "default": 100
+                  }
+                }
+              }
+            },
+            {
+              "name": "slack_get_user_profile",
+              "description": "Get detailed profile information for a specific user",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string",
+                    "description": "The ID of the user"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 127,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_list_channels",
+          "arguments": {}
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      }
+    },
+    {
+      "t": 144,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 145,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_post_message",
+          "arguments": {
+            "channel_id": "nightwright",
+            "text": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 3
+      }
+    },
+    {
+      "t": 151,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 152,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_reply_to_thread",
+          "arguments": {
+            "channel_id": "nightwright",
+            "thread_ts": "nightwright",
+            "text": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 4
+      }
+    },
+    {
+      "t": 157,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 158,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_add_reaction",
+          "arguments": {
+            "channel_id": "nightwright",
+            "timestamp": "nightwright",
+            "reaction": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 5
+      }
+    },
+    {
+      "t": 162,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 162,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_channel_history",
+          "arguments": {
+            "channel_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 6
+      }
+    },
+    {
+      "t": 166,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 166,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_thread_replies",
+          "arguments": {
+            "channel_id": "nightwright",
+            "thread_ts": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 7
+      }
+    },
+    {
+      "t": 169,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 169,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_users",
+          "arguments": {}
+        },
+        "jsonrpc": "2.0",
+        "id": 8
+      }
+    },
+    {
+      "t": 172,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 172,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_user_profile",
+          "arguments": {
+            "user_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 9
+      }
+    },
+    {
+      "t": 175,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Unexpected token '<', \\\"<!DOCTYPE \\\"... is not valid JSON\"}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "stderr": "Starting Slack MCP Server...\nConnecting server to transport...\nSlack MCP Server running on stdio\nReceived ListToolsRequest\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: { name: 'slack_list_channels', arguments: {} }\n}\nError executing tool: SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at parseJSONFromBytes (node:internal/deps/undici/undici:5959:19)\n    at successSteps (node:internal/deps/undici/undici:5940:27)\n    at fullyReadBody (node:internal/deps/undici/undici:4832:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async consumeBody (node:internal/deps/undici/undici:5949:7)\n    at async file:///home/cisco/nightwright-demo/worktrees/slack/src/slack/dist/index.js:296:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_post_message',\n    arguments: { channel_id: 'nightwright', text: 'nightwright' }\n  }\n}\nError executing tool: SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at parseJSONFromBytes (node:internal/deps/undici/undici:5959:19)\n    at successSteps (node:internal/deps/undici/undici:5940:27)\n    at fullyReadBody (node:internal/deps/undici/undici:4832:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async consumeBody (node:internal/deps/undici/undici:5949:7)\n    at async file:///home/cisco/nightwright-demo/worktrees/slack/src/slack/dist/index.js:306:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_reply_to_thread',\n    arguments: {\n      channel_id: 'nightwright',\n      thread_ts: 'nightwright',\n      text: 'nightwright'\n    }\n  }\n}\nError executing tool: SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at parseJSONFromBytes (node:internal/deps/undici/undici:5959:19)\n    at successSteps (node:internal/deps/undici/undici:5940:27)\n    at fullyReadBody (node:internal/deps/undici/undici:4832:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async consumeBody (node:internal/deps/undici/undici:5949:7)\n    at async file:///home/cisco/nightwright-demo/worktrees/slack/src/slack/dist/index.js:317:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_add_reaction',\n    arguments: {\n      channel_id: 'nightwright',\n      timestamp: 'nightwright',\n      reaction: 'nightwright'\n    }\n  }\n}\nError executing tool: SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at parseJSONFromBytes (node:internal/deps/undici/undici:5959:19)\n    at successSteps (node:internal/deps/undici/undici:5940:27)\n    at fullyReadBody (node:internal/deps/undici/undici:4832:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async consumeBody (node:internal/deps/undici/undici:5949:7)\n    at async file:///home/cisco/nightwright-demo/worktrees/slack/src/slack/dist/index.js:327:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_get_channel_history',\n    arguments: { channel_id: 'nightwright' }\n  }\n}\nError executing tool: SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at parseJSONFromBytes (node:internal/deps/undici/undici:5959:19)\n    at successSteps (node:internal/deps/undici/undici:5940:27)\n    at fullyReadBody (node:internal/deps/undici/undici:4832:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async consumeBody (node:internal/deps/undici/undici:5949:7)\n    at async file:///home/cisco/nightwright-demo/worktrees/slack/src/slack/dist/index.js:338:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_get_thread_replies',\n    arguments: { channel_id: 'nightwright', thread_ts: 'nightwright' }\n  }\n}\nError executing tool: SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at parseJSONFromBytes (node:internal/deps/undici/undici:5959:19)\n    at successSteps (node:internal/deps/undici/undici:5940:27)\n    at fullyReadBody (node:internal/deps/undici/undici:4832:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async consumeBody (node:internal/deps/undici/undici:5949:7)\n    at async file:///home/cisco/nightwright-demo/worktrees/slack/src/slack/dist/index.js:349:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: { name: 'slack_get_users', arguments: {} }\n}\nError executing tool: SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at parseJSONFromBytes (node:internal/deps/undici/undici:5959:19)\n    at successSteps (node:internal/deps/undici/undici:5940:27)\n    at fullyReadBody (node:internal/deps/undici/undici:4832:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async consumeBody (node:internal/deps/undici/undici:5949:7)\n    at async file:///home/cisco/nightwright-demo/worktrees/slack/src/slack/dist/index.js:356:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_get_user_profile',\n    arguments: { user_id: 'nightwright' }\n  }\n}\nError executing tool: SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at parseJSONFromBytes (node:internal/deps/undici/undici:5959:19)\n    at successSteps (node:internal/deps/undici/undici:5940:27)\n    at fullyReadBody (node:internal/deps/undici/undici:4832:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async consumeBody (node:internal/deps/undici/undici:5949:7)\n    at async file:///home/cisco/nightwright-demo/worktrees/slack/src/slack/dist/index.js:367:38\n",
+  "upstream": [
+    {
+      "t": 137,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.list?types=public_channel&exclude_archived=true&limit=100&team_id=T00000000",
+      "recognised": true
+    },
+    {
+      "t": 149,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/chat.postMessage",
+      "recognised": true
+    },
+    {
+      "t": 155,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/chat.postMessage",
+      "recognised": true
+    },
+    {
+      "t": 160,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/reactions.add",
+      "recognised": true
+    },
+    {
+      "t": 164,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.history?channel=nightwright&limit=10",
+      "recognised": true
+    },
+    {
+      "t": 168,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.replies?channel=nightwright&ts=nightwright",
+      "recognised": true
+    },
+    {
+      "t": 171,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/users.list?limit=100&team_id=T00000000",
+      "recognised": true
+    },
+    {
+      "t": 174,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/users.profile.get?user=nightwright&include_labels=true",
+      "recognised": true
+    }
+  ],
+  "blockedPrograms": [],
+  "bodyLimitChars": 16384,
+  "truncations": []
+}

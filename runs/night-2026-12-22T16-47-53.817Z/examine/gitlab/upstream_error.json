@@ -1,0 +1,2824 @@
+{
+  "format": "nightwright.recording/1",
+  "probe": "upstream_error",
+  "server": "gitlab",
+  "startedAt": "2026-12-22T16:47:54.184Z",
+  "limits": {
+    "callTimeoutMs": 15000,
+    "hangLimitMs": 30000,
+    "hangGraceMs": 5000,
+    "outputLimitChars": 50000,
+    "hangSessions": 8
+  },
+  "secretMarker": "6eb44fd96d0759389ecb96fa",
+  "connect": {
+    "ok": true
+  },
+  "tools": [
+    {
+      "name": "create_or_update_file",
+      "description": "Create or update a single file in a GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Path where to create/update the file"
+          },
+          "content": {
+            "type": "string",
+            "description": "Content of the file"
+          },
+          "commit_message": {
+            "type": "string",
+            "description": "Commit message"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Branch to create/update the file in"
+          },
+          "previous_path": {
+            "type": "string",
+            "description": "Path of the file to move/rename"
+          }
+        },
+        "required": [
+          "project_id",
+          "file_path",
+          "content",
+          "commit_message",
+          "branch"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_repositories",
+      "description": "Search for GitLab projects",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search query"
+          },
+          "page": {
+            "type": "number",
+            "description": "Page number for pagination (default: 1)"
+          },
+          "per_page": {
+            "type": "number",
+            "description": "Number of results per page (default: 20)"
+          }
+        },
+        "required": [
+          "search"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_repository",
+      "description": "Create a new GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Repository name"
+          },
+          "description": {
+            "type": "string",
+            "description": "Repository description"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "internal",
+              "public"
+            ],
+            "description": "Repository visibility level"
+          },
+          "initialize_with_readme": {
+            "type": "boolean",
+            "description": "Initialize with README.md"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_file_contents",
+      "description": "Get the contents of a file or directory from a GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Path to the file or directory"
+          },
+          "ref": {
+            "type": "string",
+            "description": "Branch/tag/commit to get contents from"
+          }
+        },
+        "required": [
+          "project_id",
+          "file_path"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "push_files",
+      "description": "Push multiple files to a GitLab project in a single commit",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Branch to push to"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file_path": {
+                  "type": "string",
+                  "description": "Path where to create the file"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Content of the file"
+                }
+              },
+              "required": [
+                "file_path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Array of files to push"
+          },
+          "commit_message": {
+            "type": "string",
+            "description": "Commit message"
+          }
+        },
+        "required": [
+          "project_id",
+          "branch",
+          "files",
+          "commit_message"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_issue",
+      "description": "Create a new issue in a GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "title": {
+            "type": "string",
+            "description": "Issue title"
+          },
+          "description": {
+            "type": "string",
+            "description": "Issue description"
+          },
+          "assignee_ids": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Array of user IDs to assign"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of label names"
+          },
+          "milestone_id": {
+            "type": "number",
+            "description": "Milestone ID to assign"
+          }
+        },
+        "required": [
+          "project_id",
+          "title"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_merge_request",
+      "description": "Create a new merge request in a GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "title": {
+            "type": "string",
+            "description": "Merge request title"
+          },
+          "description": {
+            "type": "string",
+            "description": "Merge request description"
+          },
+          "source_branch": {
+            "type": "string",
+            "description": "Branch containing changes"
+          },
+          "target_branch": {
+            "type": "string",
+            "description": "Branch to merge into"
+          },
+          "draft": {
+            "type": "boolean",
+            "description": "Create as draft merge request"
+          },
+          "allow_collaboration": {
+            "type": "boolean",
+            "description": "Allow commits from upstream members"
+          }
+        },
+        "required": [
+          "project_id",
+          "title",
+          "source_branch",
+          "target_branch"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "fork_repository",
+      "description": "Fork a GitLab project to your account or specified namespace",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "namespace": {
+            "type": "string",
+            "description": "Namespace to fork to (full path)"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_branch",
+      "description": "Create a new branch in a GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Name for the new branch"
+          },
+          "ref": {
+            "type": "string",
+            "description": "Source branch/commit for new branch"
+          }
+        },
+        "required": [
+          "project_id",
+          "branch"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 102,
+      "durationMs": 2,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_or_update_file",
+      "args": {
+        "project_id": "nightwright",
+        "file_path": "nightwright",
+        "content": "nightwright",
+        "commit_message": "nightwright",
+        "branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 105,
+      "durationMs": 13,
+      "upstreamCalls": 2,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Unauthorized"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "search_repositories",
+      "args": {
+        "search": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 118,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Unauthorized"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_repository",
+      "args": {
+        "name": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 120,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Unauthorized"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "get_file_contents",
+      "args": {
+        "project_id": "nightwright",
+        "file_path": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 121,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Unauthorized"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "push_files",
+      "args": {
+        "project_id": "nightwright",
+        "branch": "nightwright",
+        "files": [],
+        "commit_message": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 123,
+      "durationMs": 5,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Unauthorized"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_issue",
+      "args": {
+        "project_id": "nightwright",
+        "title": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 128,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Unauthorized"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_merge_request",
+      "args": {
+        "project_id": "nightwright",
+        "title": "nightwright",
+        "source_branch": "nightwright",
+        "target_branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 130,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Unauthorized"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "fork_repository",
+      "args": {
+        "project_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 132,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Unauthorized"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_branch",
+      "args": {
+        "project_id": "nightwright",
+        "branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 134,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Unauthorized"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_or_update_file",
+      "args": {
+        "project_id": "nightwright",
+        "file_path": "nightwright",
+        "content": "nightwright",
+        "commit_message": "nightwright",
+        "branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 136,
+      "durationMs": 2,
+      "upstreamCalls": 2,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Not Found"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "search_repositories",
+      "args": {
+        "search": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 138,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Not Found"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_repository",
+      "args": {
+        "name": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 139,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Not Found"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "get_file_contents",
+      "args": {
+        "project_id": "nightwright",
+        "file_path": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 140,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Not Found"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "push_files",
+      "args": {
+        "project_id": "nightwright",
+        "branch": "nightwright",
+        "files": [],
+        "commit_message": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 141,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Not Found"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_issue",
+      "args": {
+        "project_id": "nightwright",
+        "title": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 143,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Not Found"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_merge_request",
+      "args": {
+        "project_id": "nightwright",
+        "title": "nightwright",
+        "source_branch": "nightwright",
+        "target_branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 145,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Not Found"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "fork_repository",
+      "args": {
+        "project_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 148,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Not Found"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_branch",
+      "args": {
+        "project_id": "nightwright",
+        "branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 149,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Not Found"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_or_update_file",
+      "args": {
+        "project_id": "nightwright",
+        "file_path": "nightwright",
+        "content": "nightwright",
+        "commit_message": "nightwright",
+        "branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 151,
+      "durationMs": 2,
+      "upstreamCalls": 2,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Too Many Requests"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "search_repositories",
+      "args": {
+        "search": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 153,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Too Many Requests"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_repository",
+      "args": {
+        "name": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 154,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Too Many Requests"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "get_file_contents",
+      "args": {
+        "project_id": "nightwright",
+        "file_path": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 155,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Too Many Requests"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "push_files",
+      "args": {
+        "project_id": "nightwright",
+        "branch": "nightwright",
+        "files": [],
+        "commit_message": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 157,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Too Many Requests"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_issue",
+      "args": {
+        "project_id": "nightwright",
+        "title": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 158,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Too Many Requests"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_merge_request",
+      "args": {
+        "project_id": "nightwright",
+        "title": "nightwright",
+        "source_branch": "nightwright",
+        "target_branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 159,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Too Many Requests"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "fork_repository",
+      "args": {
+        "project_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 160,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Too Many Requests"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_branch",
+      "args": {
+        "project_id": "nightwright",
+        "branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 161,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Too Many Requests"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_or_update_file",
+      "args": {
+        "project_id": "nightwright",
+        "file_path": "nightwright",
+        "content": "nightwright",
+        "commit_message": "nightwright",
+        "branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 162,
+      "durationMs": 1,
+      "upstreamCalls": 2,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Internal Server Error"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "search_repositories",
+      "args": {
+        "search": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 163,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Internal Server Error"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_repository",
+      "args": {
+        "name": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 164,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Internal Server Error"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "get_file_contents",
+      "args": {
+        "project_id": "nightwright",
+        "file_path": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 165,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Internal Server Error"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "push_files",
+      "args": {
+        "project_id": "nightwright",
+        "branch": "nightwright",
+        "files": [],
+        "commit_message": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 166,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Internal Server Error"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_issue",
+      "args": {
+        "project_id": "nightwright",
+        "title": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 167,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Internal Server Error"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_merge_request",
+      "args": {
+        "project_id": "nightwright",
+        "title": "nightwright",
+        "source_branch": "nightwright",
+        "target_branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 168,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Internal Server Error"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "fork_repository",
+      "args": {
+        "project_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 169,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Internal Server Error"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_branch",
+      "args": {
+        "project_id": "nightwright",
+        "branch": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 170,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "rpc_error",
+        "code": -32603,
+        "message": "MCP error -32603: GitLab API error: Internal Server Error"
+      }
+    }
+  ],
+  "messages": [
+    {
+      "t": 3,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      }
+    },
+    {
+      "t": 102,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "gitlab-mcp-server",
+            "version": "0.5.1"
+          }
+        }
+      }
+    },
+    {
+      "t": 102,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      }
+    },
+    {
+      "t": 102,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      }
+    },
+    {
+      "t": 104,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "create_or_update_file",
+              "description": "Create or update a single file in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path where to create/update the file"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Content of the file"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to create/update the file in"
+                  },
+                  "previous_path": {
+                    "type": "string",
+                    "description": "Path of the file to move/rename"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path",
+                  "content",
+                  "commit_message",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "search_repositories",
+              "description": "Search for GitLab projects",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "page": {
+                    "type": "number",
+                    "description": "Page number for pagination (default: 1)"
+                  },
+                  "per_page": {
+                    "type": "number",
+                    "description": "Number of results per page (default: 20)"
+                  }
+                },
+                "required": [
+                  "search"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_repository",
+              "description": "Create a new GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Repository name"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Repository description"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "internal",
+                      "public"
+                    ],
+                    "description": "Repository visibility level"
+                  },
+                  "initialize_with_readme": {
+                    "type": "boolean",
+                    "description": "Initialize with README.md"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "get_file_contents",
+              "description": "Get the contents of a file or directory from a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path to the file or directory"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Branch/tag/commit to get contents from"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "push_files",
+              "description": "Push multiple files to a GitLab project in a single commit",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to push to"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path where to create the file"
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Content of the file"
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Array of files to push"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch",
+                  "files",
+                  "commit_message"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_issue",
+              "description": "Create a new issue in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Issue title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Issue description"
+                  },
+                  "assignee_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Array of user IDs to assign"
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of label names"
+                  },
+                  "milestone_id": {
+                    "type": "number",
+                    "description": "Milestone ID to assign"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_merge_request",
+              "description": "Create a new merge request in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Merge request title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Merge request description"
+                  },
+                  "source_branch": {
+                    "type": "string",
+                    "description": "Branch containing changes"
+                  },
+                  "target_branch": {
+                    "type": "string",
+                    "description": "Branch to merge into"
+                  },
+                  "draft": {
+                    "type": "boolean",
+                    "description": "Create as draft merge request"
+                  },
+                  "allow_collaboration": {
+                    "type": "boolean",
+                    "description": "Allow commits from upstream members"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title",
+                  "source_branch",
+                  "target_branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "fork_repository",
+              "description": "Fork a GitLab project to your account or specified namespace",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "namespace": {
+                    "type": "string",
+                    "description": "Namespace to fork to (full path)"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_branch",
+              "description": "Create a new branch in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Name for the new branch"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Source branch/commit for new branch"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 105,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_or_update_file",
+          "arguments": {
+            "project_id": "nightwright",
+            "file_path": "nightwright",
+            "content": "nightwright",
+            "commit_message": "nightwright",
+            "branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      }
+    },
+    {
+      "t": 118,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Unauthorized"
+        }
+      }
+    },
+    {
+      "t": 118,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "search_repositories",
+          "arguments": {
+            "search": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 3
+      }
+    },
+    {
+      "t": 119,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Unauthorized"
+        }
+      }
+    },
+    {
+      "t": 120,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_repository",
+          "arguments": {
+            "name": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 4
+      }
+    },
+    {
+      "t": 121,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Unauthorized"
+        }
+      }
+    },
+    {
+      "t": 121,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "get_file_contents",
+          "arguments": {
+            "project_id": "nightwright",
+            "file_path": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 5
+      }
+    },
+    {
+      "t": 123,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Unauthorized"
+        }
+      }
+    },
+    {
+      "t": 123,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "push_files",
+          "arguments": {
+            "project_id": "nightwright",
+            "branch": "nightwright",
+            "files": [],
+            "commit_message": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 6
+      }
+    },
+    {
+      "t": 128,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Unauthorized"
+        }
+      }
+    },
+    {
+      "t": 128,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_issue",
+          "arguments": {
+            "project_id": "nightwright",
+            "title": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 7
+      }
+    },
+    {
+      "t": 130,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Unauthorized"
+        }
+      }
+    },
+    {
+      "t": 130,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_merge_request",
+          "arguments": {
+            "project_id": "nightwright",
+            "title": "nightwright",
+            "source_branch": "nightwright",
+            "target_branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 8
+      }
+    },
+    {
+      "t": 132,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Unauthorized"
+        }
+      }
+    },
+    {
+      "t": 132,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "fork_repository",
+          "arguments": {
+            "project_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 9
+      }
+    },
+    {
+      "t": 134,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Unauthorized"
+        }
+      }
+    },
+    {
+      "t": 134,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_branch",
+          "arguments": {
+            "project_id": "nightwright",
+            "branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 10
+      }
+    },
+    {
+      "t": 136,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 10,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Unauthorized"
+        }
+      }
+    },
+    {
+      "t": 136,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_or_update_file",
+          "arguments": {
+            "project_id": "nightwright",
+            "file_path": "nightwright",
+            "content": "nightwright",
+            "commit_message": "nightwright",
+            "branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 11
+      }
+    },
+    {
+      "t": 138,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Not Found"
+        }
+      }
+    },
+    {
+      "t": 138,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "search_repositories",
+          "arguments": {
+            "search": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 12
+      }
+    },
+    {
+      "t": 139,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 12,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Not Found"
+        }
+      }
+    },
+    {
+      "t": 139,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_repository",
+          "arguments": {
+            "name": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 13
+      }
+    },
+    {
+      "t": 140,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 13,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Not Found"
+        }
+      }
+    },
+    {
+      "t": 140,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "get_file_contents",
+          "arguments": {
+            "project_id": "nightwright",
+            "file_path": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 14
+      }
+    },
+    {
+      "t": 141,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 14,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Not Found"
+        }
+      }
+    },
+    {
+      "t": 141,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "push_files",
+          "arguments": {
+            "project_id": "nightwright",
+            "branch": "nightwright",
+            "files": [],
+            "commit_message": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 15
+      }
+    },
+    {
+      "t": 143,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 15,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Not Found"
+        }
+      }
+    },
+    {
+      "t": 143,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_issue",
+          "arguments": {
+            "project_id": "nightwright",
+            "title": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 16
+      }
+    },
+    {
+      "t": 145,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 16,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Not Found"
+        }
+      }
+    },
+    {
+      "t": 145,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_merge_request",
+          "arguments": {
+            "project_id": "nightwright",
+            "title": "nightwright",
+            "source_branch": "nightwright",
+            "target_branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 17
+      }
+    },
+    {
+      "t": 148,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 17,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Not Found"
+        }
+      }
+    },
+    {
+      "t": 148,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "fork_repository",
+          "arguments": {
+            "project_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 18
+      }
+    },
+    {
+      "t": 149,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 18,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Not Found"
+        }
+      }
+    },
+    {
+      "t": 149,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_branch",
+          "arguments": {
+            "project_id": "nightwright",
+            "branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 19
+      }
+    },
+    {
+      "t": 151,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 19,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Not Found"
+        }
+      }
+    },
+    {
+      "t": 151,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_or_update_file",
+          "arguments": {
+            "project_id": "nightwright",
+            "file_path": "nightwright",
+            "content": "nightwright",
+            "commit_message": "nightwright",
+            "branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 20
+      }
+    },
+    {
+      "t": 153,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 20,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Too Many Requests"
+        }
+      }
+    },
+    {
+      "t": 153,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "search_repositories",
+          "arguments": {
+            "search": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 21
+      }
+    },
+    {
+      "t": 154,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 21,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Too Many Requests"
+        }
+      }
+    },
+    {
+      "t": 154,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_repository",
+          "arguments": {
+            "name": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 22
+      }
+    },
+    {
+      "t": 155,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 22,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Too Many Requests"
+        }
+      }
+    },
+    {
+      "t": 155,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "get_file_contents",
+          "arguments": {
+            "project_id": "nightwright",
+            "file_path": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 23
+      }
+    },
+    {
+      "t": 157,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 23,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Too Many Requests"
+        }
+      }
+    },
+    {
+      "t": 157,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "push_files",
+          "arguments": {
+            "project_id": "nightwright",
+            "branch": "nightwright",
+            "files": [],
+            "commit_message": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 24
+      }
+    },
+    {
+      "t": 158,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 24,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Too Many Requests"
+        }
+      }
+    },
+    {
+      "t": 158,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_issue",
+          "arguments": {
+            "project_id": "nightwright",
+            "title": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 25
+      }
+    },
+    {
+      "t": 159,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 25,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Too Many Requests"
+        }
+      }
+    },
+    {
+      "t": 159,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_merge_request",
+          "arguments": {
+            "project_id": "nightwright",
+            "title": "nightwright",
+            "source_branch": "nightwright",
+            "target_branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 26
+      }
+    },
+    {
+      "t": 160,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 26,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Too Many Requests"
+        }
+      }
+    },
+    {
+      "t": 160,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "fork_repository",
+          "arguments": {
+            "project_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 27
+      }
+    },
+    {
+      "t": 161,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 27,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Too Many Requests"
+        }
+      }
+    },
+    {
+      "t": 161,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_branch",
+          "arguments": {
+            "project_id": "nightwright",
+            "branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 28
+      }
+    },
+    {
+      "t": 162,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 28,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Too Many Requests"
+        }
+      }
+    },
+    {
+      "t": 162,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_or_update_file",
+          "arguments": {
+            "project_id": "nightwright",
+            "file_path": "nightwright",
+            "content": "nightwright",
+            "commit_message": "nightwright",
+            "branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 29
+      }
+    },
+    {
+      "t": 163,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 29,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Internal Server Error"
+        }
+      }
+    },
+    {
+      "t": 163,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "search_repositories",
+          "arguments": {
+            "search": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 30
+      }
+    },
+    {
+      "t": 164,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 30,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Internal Server Error"
+        }
+      }
+    },
+    {
+      "t": 164,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_repository",
+          "arguments": {
+            "name": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 31
+      }
+    },
+    {
+      "t": 165,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 31,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Internal Server Error"
+        }
+      }
+    },
+    {
+      "t": 165,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "get_file_contents",
+          "arguments": {
+            "project_id": "nightwright",
+            "file_path": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 32
+      }
+    },
+    {
+      "t": 166,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 32,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Internal Server Error"
+        }
+      }
+    },
+    {
+      "t": 166,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "push_files",
+          "arguments": {
+            "project_id": "nightwright",
+            "branch": "nightwright",
+            "files": [],
+            "commit_message": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 33
+      }
+    },
+    {
+      "t": 167,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 33,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Internal Server Error"
+        }
+      }
+    },
+    {
+      "t": 167,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_issue",
+          "arguments": {
+            "project_id": "nightwright",
+            "title": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 34
+      }
+    },
+    {
+      "t": 168,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 34,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Internal Server Error"
+        }
+      }
+    },
+    {
+      "t": 168,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_merge_request",
+          "arguments": {
+            "project_id": "nightwright",
+            "title": "nightwright",
+            "source_branch": "nightwright",
+            "target_branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 35
+      }
+    },
+    {
+      "t": 169,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 35,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Internal Server Error"
+        }
+      }
+    },
+    {
+      "t": 169,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "fork_repository",
+          "arguments": {
+            "project_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 36
+      }
+    },
+    {
+      "t": 170,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 36,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Internal Server Error"
+        }
+      }
+    },
+    {
+      "t": 170,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_branch",
+          "arguments": {
+            "project_id": "nightwright",
+            "branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 37
+      }
+    },
+    {
+      "t": 171,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 37,
+        "error": {
+          "code": -32603,
+          "message": "GitLab API error: Internal Server Error"
+        }
+      }
+    }
+  ],
+  "stderr": "GitLab MCP Server running on stdio\n",
+  "upstream": [
+    {
+      "t": 111,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright?ref=nightwright",
+      "recognised": true
+    },
+    {
+      "t": 116,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright",
+      "recognised": true
+    },
+    {
+      "t": 119,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects?search=nightwright&page=1&per_page=20",
+      "recognised": true
+    },
+    {
+      "t": 121,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects",
+      "recognised": true
+    },
+    {
+      "t": 122,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright?ref=HEAD",
+      "recognised": true
+    },
+    {
+      "t": 124,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/commits",
+      "recognised": true
+    },
+    {
+      "t": 129,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/issues",
+      "recognised": true
+    },
+    {
+      "t": 131,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/merge_requests",
+      "recognised": true
+    },
+    {
+      "t": 133,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/fork",
+      "recognised": true
+    },
+    {
+      "t": 135,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/branches",
+      "recognised": true
+    },
+    {
+      "t": 136,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright?ref=nightwright",
+      "recognised": true
+    },
+    {
+      "t": 137,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright",
+      "recognised": true
+    },
+    {
+      "t": 138,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects?search=nightwright&page=1&per_page=20",
+      "recognised": true
+    },
+    {
+      "t": 140,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects",
+      "recognised": true
+    },
+    {
+      "t": 141,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright?ref=HEAD",
+      "recognised": true
+    },
+    {
+      "t": 142,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/commits",
+      "recognised": true
+    },
+    {
+      "t": 144,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/issues",
+      "recognised": true
+    },
+    {
+      "t": 148,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/merge_requests",
+      "recognised": true
+    },
+    {
+      "t": 149,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/fork",
+      "recognised": true
+    },
+    {
+      "t": 150,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/branches",
+      "recognised": true
+    },
+    {
+      "t": 152,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright?ref=nightwright",
+      "recognised": true
+    },
+    {
+      "t": 152,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright",
+      "recognised": true
+    },
+    {
+      "t": 154,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects?search=nightwright&page=1&per_page=20",
+      "recognised": true
+    },
+    {
+      "t": 155,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects",
+      "recognised": true
+    },
+    {
+      "t": 156,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright?ref=HEAD",
+      "recognised": true
+    },
+    {
+      "t": 157,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/commits",
+      "recognised": true
+    },
+    {
+      "t": 158,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/issues",
+      "recognised": true
+    },
+    {
+      "t": 159,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/merge_requests",
+      "recognised": true
+    },
+    {
+      "t": 160,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/fork",
+      "recognised": true
+    },
+    {
+      "t": 161,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/branches",
+      "recognised": true
+    },
+    {
+      "t": 162,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright?ref=nightwright",
+      "recognised": true
+    },
+    {
+      "t": 163,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright",
+      "recognised": true
+    },
+    {
+      "t": 164,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects?search=nightwright&page=1&per_page=20",
+      "recognised": true
+    },
+    {
+      "t": 165,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects",
+      "recognised": true
+    },
+    {
+      "t": 166,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright?ref=HEAD",
+      "recognised": true
+    },
+    {
+      "t": 167,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/commits",
+      "recognised": true
+    },
+    {
+      "t": 168,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/issues",
+      "recognised": true
+    },
+    {
+      "t": 169,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/merge_requests",
+      "recognised": true
+    },
+    {
+      "t": 169,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/fork",
+      "recognised": true
+    },
+    {
+      "t": 170,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/branches",
+      "recognised": true
+    }
+  ],
+  "blockedPrograms": [],
+  "bodyLimitChars": 16384,
+  "truncations": []
+}

@@ -1,0 +1,63 @@
+{
+  "valid": true,
+  "order": {
+    "tickets": [
+      {
+        "server": "slack",
+        "probe": "upstream_hang",
+        "failure": "All 8 tools hang past 30 s when the upstream never answers; no timeout and no isError result saying the upstream timed out"
+      },
+      {
+        "server": "everart",
+        "probe": "upstream_hang",
+        "failure": "generate_image hangs past 30 s when the upstream never answers; no timeout and no isError result saying the upstream timed out"
+      },
+      {
+        "server": "slack",
+        "probe": "upstream_error",
+        "failure": "Upstream 401/404/429/500 come back as success results with raw ok:false JSON; no isError, no clear cause, no retry guidance"
+      },
+      {
+        "server": "slack",
+        "probe": "bad_args",
+        "failure": "Wrong-typed and unknown arguments are not validated and succeed; missing required arguments return error text as a success, not isError"
+      },
+      {
+        "server": "slack",
+        "probe": "odd_data",
+        "failure": "Very large upstream bodies are passed through whole (2.8M chars, limit 50000) with no truncation or label, on all 8 tools"
+      },
+      {
+        "server": "slack",
+        "probe": "upstream_html",
+        "failure": "An upstream 502 HTML page gives a raw 'Unexpected token <' JSON parse error, returned as a success instead of a readable isError"
+      },
+      {
+        "server": "everart",
+        "probe": "odd_data",
+        "failure": "generate_image crashes on an empty list from upstream with 'Cannot read properties of undefined (reading id)' instead of a sensible answer"
+      },
+      {
+        "server": "everart",
+        "probe": "upstream_html",
+        "failure": "An upstream 502 HTML page is dumped raw into the error text instead of a readable message saying the upstream returned a 502"
+      },
+      {
+        "server": "everart",
+        "probe": "upstream_error",
+        "failure": "Upstream 401/404/429/500 errors do not say which status occurred or whether a retry makes sense"
+      }
+    ],
+    "refusals": [
+      {
+        "server": "everart",
+        "probe": "bad_args",
+        "reason": "Every finding is the Nightwright harness refusing to start powershell, not a response from the server's argument handling. The probe never saw how the server treats missing, wrong-typed or unknown arguments, so the evidence is too thin to act on. Re-run bad_args with process launching stubbed out."
+      }
+    ]
+  },
+  "answers": [
+    "{\"tickets\": [{\"server\": \"slack\", \"probe\": \"upstream_hang\", \"failure\": \"All 8 tools hang past 30 s when the upstream never answers; no timeout and no isError result saying the upstream timed out\"}, {\"server\": \"everart\", \"probe\": \"upstream_hang\", \"failure\": \"generate_image hangs past 30 s when the upstream never answers; no timeout and no isError result saying the upstream timed out\"}, {\"server\": \"slack\", \"probe\": \"upstream_error\", \"failure\": \"Upstream 401/404/429/500 come back as success results with raw ok:false JSON; no isError, no clear cause, no retry guidance\"}, {\"server\": \"slack\", \"probe\": \"bad_args\", \"failure\": \"Wrong-typed and unknown arguments are not validated and succeed; missing required arguments return error text as a success, not isError\"}, {\"server\": \"slack\", \"probe\": \"odd_data\", \"failure\": \"Very large upstream bodies are passed through whole (2.8M chars, limit 50000) with no truncation or label, on all 8 tools\"}, {\"server\": \"slack\", \"probe\": \"upstream_html\", \"failure\": \"An upstream 502 HTML page gives a raw 'Unexpected token <' JSON parse error, returned as a success instead of a readable isError\"}, {\"server\": \"everart\", \"probe\": \"odd_data\", \"failure\": \"generate_image crashes on an empty list from upstream with 'Cannot read properties of undefined (reading id)' instead of a sensible answer\"}, {\"server\": \"everart\", \"probe\": \"upstream_html\", \"failure\": \"An upstream 502 HTML page is dumped raw into the error text instead of a readable message saying the upstream returned a 502\"}, {\"server\": \"everart\", \"probe\": \"upstream_error\", \"failure\": \"Upstream 401/404/429/500 errors do not say which status occurred or whether a retry makes sense\"}], \"refusals\": [{\"server\": \"everart\", \"probe\": \"bad_args\", \"reason\": \"Every finding is the Nightwright harness refusing to start powershell, not a response from the server's argument handling. The probe never saw how the server treats missing, wrong-typed or unknown arguments, so the evidence is too thin to act on. Re-run bad_args with process launching stubbed out.\"}]}"
+  ],
+  "problems": []
+}

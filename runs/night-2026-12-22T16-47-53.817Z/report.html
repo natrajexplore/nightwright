@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Morning report: night-2026-12-22T16-47-53.817Z</title><style>
+:root{color-scheme:light dark;--paper:#fbfaf5;--ink:#1d2a33;--soft:#5b6870;--rule:#d9d6cb;--line:#ebe8df;--accent:#2f6b66;--ok:#2f6b66;--ok-bg:#e6f0ee;--bad:#9a3324;--bad-bg:#f6e7e3;--quote:#f2f0e8}
+@media (prefers-color-scheme:dark){:root{--paper:#14191d;--ink:#e3e6e4;--soft:#9aa5a8;--rule:#2f383d;--line:#222a2e;--accent:#7fbfb7;--ok:#86c5b9;--ok-bg:#16302c;--bad:#f09a86;--bad-bg:#3a1f1a;--quote:#1b2226}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 Georgia,"Iowan Old Style","Times New Roman",serif}
+main{max-width:46rem;margin:0 auto;padding:1.25rem 1rem 3rem}
+h1,h2,.label,th{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+h1{font-size:1rem;letter-spacing:.14em;text-transform:uppercase;margin:0;color:var(--accent);font-weight:600}
+h2{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);font-weight:600;margin:2.2rem 0 .6rem;padding-bottom:.35rem;border-bottom:1px solid var(--rule)}
+.chart-head{border-top:3px double var(--rule);border-bottom:1px solid var(--rule);padding:.9rem 0 .8rem;margin-bottom:1.2rem}
+dl.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem 1rem;margin:.7rem 0 0}
+dl.fields div{border-left:2px solid var(--line);padding-left:.55rem}
+.label,dt{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+dd{margin:0;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.92rem;overflow-wrap:anywhere}
+.verdict{font-size:1.45rem;line-height:1.3;margin:.2rem 0 .5rem}
+.logline{color:var(--soft);font-size:.95rem;margin:0}
+.exchange{border:1px solid var(--rule);margin:0 0 1rem;background:var(--paper)}
+.exchange header{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.5rem .75rem;border-bottom:1px solid var(--rule);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem}
+.pair{display:grid;grid-template-columns:1fr 1fr}
+.side{padding:.75rem}
+.side+.side{border-left:1px solid var(--rule)}
+.side.bad{background:var(--bad-bg)}
+.side.ok{background:var(--ok-bg)}
+.side .label{display:block;margin-bottom:.35rem}
+.said{margin:0;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:1rem;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.how{display:block;margin-top:.45rem;font-size:.85rem;color:var(--soft)}
+.exchange p.change{margin:0;padding:.55rem .75rem;border-top:1px solid var(--rule);font-size:.95rem}
+.notice{border-left:3px solid var(--bad);background:var(--bad-bg);padding:.7rem .85rem;margin:0}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);text-align:left;font-weight:600;padding:.4rem .5rem;border-bottom:1px solid var(--rule)}
+td{padding:.45rem .5rem;border-bottom:1px solid var(--line);vertical-align:top}
+td.mono,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem;overflow-wrap:anywhere}
+ul.verdicts{list-style:none;margin:.3rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.3rem}
+ul.verdicts li{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75rem;padding:.05rem .4rem;border:1px solid var(--rule)}
+ul.verdicts li.PASS{color:var(--ok)}
+ul.verdicts li.FAIL,ul.verdicts li.INVALID{color:var(--bad)}
+ul.prs,ul.gates{list-style:none;margin:0;padding:0}
+ul.prs>li+li{margin-top:.4rem}
+ul.gates{margin:.15rem 0 0 .8rem}
+ul.gates li{font-size:.82rem}
+ol.log{list-style:none;margin:0;padding:0}
+ol.log li{display:grid;grid-template-columns:3.4rem 1fr;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--line)}
+ol.log time{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;color:var(--soft)}
+ol.log li.alarm .what{color:var(--bad)}
+ol.log .ticket{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;color:var(--soft);display:block}
+ol.log q{display:block;margin-top:.25rem;padding:.35rem .55rem;background:var(--quote);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;quotes:none;overflow-wrap:anywhere}
+a{color:var(--accent)}
+footer{margin-top:2.5rem;color:var(--soft);font-size:.82rem;border-top:3px double var(--rule);padding-top:.7rem}
+@media (max-width:34rem){.pair{grid-template-columns:1fr}.side+.side{border-left:0;border-top:1px solid var(--rule)}.verdict{font-size:1.25rem}
+table.chart thead{display:none}table.chart tr{display:block;border-bottom:1px solid var(--rule);padding:.4rem 0}table.chart td{display:grid;grid-template-columns:7.5rem 1fr;border:0;padding:.2rem 0}table.chart td::before{content:attr(data-label);font:600 .68rem/1.9 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}}
+@media print{body{background:#fff}main{max-width:none}}
+</style></head><body><main><section class="chart-head"><h1>Nightwright · Morning report</h1><p class="verdict">1 repaired, 0 refused, 0 failed, 1 already fixed, 3 unfinished. Nothing was merged.</p><p class="logline">Planned shift: 1 h. The log spans 11 min: all of it active. It ended 49 min before its planned end.</p><p class="logline">The log is intact: 59 events of work and 20 heartbeats, with 1 restart.</p><dl class="fields"><div><dt>Night</dt><dd>night-2026-12-22T16-47-53.817Z</dd></div><div><dt>Date</dt><dd>2026-12-22</dd></div><div><dt>Window, UTC</dt><dd>16:47 to 16:59</dd></div><div><dt>Planned end, UTC</dt><dd>17:47</dd></div><div><dt>Fork</dt><dd>natrajexplore/servers-archived</dd></div></dl></section>
+<section><h2>Before and after, as the AI agent saw it</h2><p>What an AI agent got back from the server, word for word, before and after.</p><article class="exchange"><header><span>gitlab-bad_args</span><span>REPAIRED</span></header><p class="change">The only call the log quotes from this probe reads the same before and after the repair, so it is not the call the repair changed. The log records no call from this probe that went from failing to passing.</p></article><article class="exchange"><header><span>gitlab-upstream_html</span><span>ALREADY_FIXED</span></header><div class="pair"><div class="side bad"><span class="label">Before</span><p class="said">GitLab API error: 502 Bad Gateway. Retrying later may succeed.</p><span class="how">create_or_update_file, marked as an error</span></div><div class="side"><span class="label">After the attempt</span><p class="said">(not in the log)</p></div></div><p class="change">The log has only one side of this exchange.</p></article></section>
+<section><h2>Patients</h2><table class="chart"><thead><tr><th>Patient</th><th>Probes passing</th><th>Newcomer</th><th>Pull request and gate</th></tr></thead><tbody><tr><td data-label="Patient" class="mono">gitlab</td><td data-label="Probes passing" class="mono">2 of 7, then 7 of 7<span class="label">before</span><ul class="verdicts"><li class="PASS">handshake PASS</li><li class="FAIL">bad_args FAIL</li><li class="FAIL">upstream_error FAIL</li><li class="FAIL">upstream_html FAIL</li><li class="FAIL">upstream_hang FAIL</li><li class="FAIL">odd_data FAIL</li><li class="PASS">secret_echo PASS</li></ul><span class="label">after</span><ul class="verdicts"><li class="PASS">handshake PASS</li><li class="PASS">bad_args PASS</li><li class="PASS">upstream_error PASS</li><li class="PASS">upstream_html PASS</li><li class="PASS">upstream_hang PASS</li><li class="PASS">odd_data PASS</li><li class="PASS">secret_echo PASS</li></ul></td><td data-label="Newcomer" class="mono">10 of 10, then 10 of 10 (1 trial each)</td><td data-label="Pull request and gate" class="mono"><ul class="prs"><li><a href="https://github.com/natrajexplore/servers-archived/pull/12">#12</a><ul class="gates"><li>gate <a href="https://sonarcloud.io/dashboard?id=natrajexplore_servers-archived&amp;pullRequest=12">green</a> on commit 75613deba977ca7f41c8741762d19b04ca13cfff<span class="how">gitlab-bad_args</span></li></ul></li></ul></td></tr></tbody></table></section>
+<section><h2>Newcomer</h2><p>The Newcomer, a model meeting the server for the first time, picks a tool for each fixed task: how many it got right before the repair, then after.</p><ol class="log"><li class=""><time></time><div><span class="ticket">gitlab</span><span class="what">10 of 10, then 10 of 10 (1 trial each)</span></div></li></ol></section>
+<section><h2>What went wrong</h2><p>Nothing went wrong that the log records.</p></section>
+<section><h2>What I refused, and why</h2><p>Nothing was refused.</p></section>
+<section><h2>Timeline, UTC</h2><ol class="log"><li class=""><time>16:47</time><div><span class="what">Shift started</span></div></li><li class=""><time>16:49</time><div><span class="ticket">gitlab</span><span class="what">Examined</span></div></li><li class=""><time>16:49</time><div><span class="what">Triage wrote the work order</span></div></li><li class=""><time>16:49</time><div><span class="ticket">gitlab-upstream_html</span><span class="what">Ticket closed: ALREADY_FIXED</span><q>probe upstream_html already passes on the server at start commit 1044246705b14dae3361926c4730da2bbe77e28b (PASS: 9 HTML error pages, each turned into a readable error), so there is nothing to prove or repair</q></div></li><li class=""><time>16:52</time><div><span class="what">Took over the run lock from a run that was gone</span><q>holder is gone</q></div></li><li class=""><time>16:52</time><div><span class="what">Resumed after a restart</span></div></li><li class=""><time>16:57</time><div><span class="ticket">gitlab-bad_args</span><span class="what">Ticket closed: REPAIRED</span><q>Skeptic accepted: The repair adds `.strict()` to ProjectParamsSchema, whose strictness carries through `.extend` to the seven project tools, and to SearchRepositoriesSchema, CreateRepositorySchema and the push_files file entries. Unknown keys are now refused by name before any upstream call, which matches the declared `additionalProperties: false` schemas, with no tool removed, no special-casing of the test and no change to timeout or secret handling. The regression test fails unless every tool refuses `nw_unknown_argument` by name with no upstream call and stays alive afterwards, and all probes stayed green after the repair.</q></div></li><li class=""><time>16:59</time><div><span class="ticket">gitlab</span><span class="what">Newcomer scored</span></div></li><li class=""><time>16:59</time><div><span class="what">Shift ended</span><q>no ticket is left that can start and finish in time</q></div></li></ol></section>
+<footer>Every figure on this page is computed by code from this night's events.jsonl. The crew proposes; a person merges.</footer></main></body></html>

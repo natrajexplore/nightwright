@@ -1,0 +1,21 @@
+exit 0 after 429 ms
+
+blocked host programs: 0
+
+TAP version 13
+# Subtest: missing, wrong-typed and unknown arguments get an isError result naming the field, and the server stays alive
+ok 1 - missing, wrong-typed and unknown arguments get an isError result naming the field, and the server stays alive
+  ---
+  duration_ms: 193.231229
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 370.439504
+

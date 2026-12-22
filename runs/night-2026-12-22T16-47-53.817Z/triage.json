@@ -1,0 +1,37 @@
+{
+  "valid": true,
+  "order": {
+    "tickets": [
+      {
+        "server": "gitlab",
+        "probe": "upstream_hang",
+        "failure": "All 9 tools hang with no answer within 30 s when the upstream never responds. There is no timeout and no isError result saying the upstream timed out."
+      },
+      {
+        "server": "gitlab",
+        "probe": "odd_data",
+        "failure": "Large bodies return 1.8-3.3M chars, far over the 50000 limit, with no truncation label. Missing fields fail response-schema validation as protocol error -32603."
+      },
+      {
+        "server": "gitlab",
+        "probe": "upstream_error",
+        "failure": "Upstream 401/404/429/500 surface as protocol error -32603, not an isError result. They give no guidance on whether a retry makes sense, for example after a 429."
+      },
+      {
+        "server": "gitlab",
+        "probe": "upstream_html",
+        "failure": "An upstream 502 HTML page is thrown as protocol error -32603 'GitLab API error: Bad Gateway' instead of an isError tool result."
+      },
+      {
+        "server": "gitlab",
+        "probe": "bad_args",
+        "failure": "Unknown arguments are silently accepted, with success, by 8 tools. create_or_update_file returns protocol error -32603 citing an unrelated 'commit_id' field."
+      }
+    ],
+    "refusals": []
+  },
+  "answers": [
+    "{\"tickets\": [{\"server\": \"gitlab\", \"probe\": \"upstream_hang\", \"failure\": \"All 9 tools hang with no answer within 30 s when the upstream never responds. There is no timeout and no isError result saying the upstream timed out.\"}, {\"server\": \"gitlab\", \"probe\": \"odd_data\", \"failure\": \"Large bodies return 1.8-3.3M chars, far over the 50000 limit, with no truncation label. Missing fields fail response-schema validation as protocol error -32603.\"}, {\"server\": \"gitlab\", \"probe\": \"upstream_error\", \"failure\": \"Upstream 401/404/429/500 surface as protocol error -32603, not an isError result. They give no guidance on whether a retry makes sense, for example after a 429.\"}, {\"server\": \"gitlab\", \"probe\": \"upstream_html\", \"failure\": \"An upstream 502 HTML page is thrown as protocol error -32603 'GitLab API error: Bad Gateway' instead of an isError tool result.\"}, {\"server\": \"gitlab\", \"probe\": \"bad_args\", \"failure\": \"Unknown arguments are silently accepted, with success, by 8 tools. create_or_update_file returns protocol error -32603 citing an unrelated 'commit_id' field.\"}], \"refusals\": []}"
+  ],
+  "problems": []
+}

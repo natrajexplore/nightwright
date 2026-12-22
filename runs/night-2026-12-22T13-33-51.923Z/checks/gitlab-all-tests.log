@@ -1,0 +1,155 @@
+exit 0 after 25309 ms
+
+blocked host programs: 0
+
+TAP version 13
+# Subtest: missing upstream fields give a tool result, not a -32603 'Invalid arguments' protocol error
+ok 1 - missing upstream fields give a tool result, not a -32603 'Invalid arguments' protocol error
+  ---
+  duration_ms: 185.018841
+  type: 'test'
+  ...
+# Subtest: very large upstream bodies are limited and labelled
+ok 2 - very large upstream bodies are limited and labelled
+  ---
+  duration_ms: 230.145471
+  type: 'test'
+  ...
+# Subtest: parseArgs returns valid arguments and rejects invalid ones
+ok 3 - parseArgs returns valid arguments and rejects invalid ones
+  ---
+  duration_ms: 1.966036
+  type: 'test'
+  ...
+# Subtest: upstreamDataError is an isError result that does not blame the arguments
+ok 4 - upstreamDataError is an isError result that does not blame the arguments
+  ---
+  duration_ms: 0.280352
+  type: 'test'
+  ...
+# Subtest: limitOutput keeps short text from a short reply unchanged
+ok 5 - limitOutput keeps short text from a short reply unchanged
+  ---
+  duration_ms: 0.249142
+  type: 'test'
+  ...
+# Subtest: limitOutput cuts long text with a label
+ok 6 - limitOutput cuts long text with a label
+  ---
+  duration_ms: 0.160209
+  type: 'test'
+  ...
+# Subtest: limitOutput labels short text drawn from a very large reply
+ok 7 - limitOutput labels short text drawn from a very large reply
+  ---
+  duration_ms: 0.117535
+  type: 'test'
+  ...
+# Subtest: fetch counts reply characters within a call and keeps status and body
+ok 8 - fetch counts reply characters within a call and keeps status and body
+  ---
+  duration_ms: 2.941499
+  type: 'test'
+  ...
+# Subtest: fetch outside a call and with an empty reply still answers
+ok 9 - fetch outside a call and with an empty reply still answers
+  ---
+  duration_ms: 0.233852
+  type: 'test'
+  ...
+# GitLab MCP Server running on stdio
+# Subtest: a server fed missing fields answers every tool, then exits on stdin close
+ok 10 - a server fed missing fields answers every tool, then exits on stdin close
+  ---
+  duration_ms: 212.441212
+  type: 'test'
+  ...
+# Subtest: the deadline stays below the client's 30 s
+ok 11 - the deadline stays below the client's 30 s
+  ---
+  duration_ms: 1.069117
+  type: 'test'
+  ...
+# Subtest: a hung upstream becomes an isError timeout result
+ok 12 - a hung upstream becomes an isError timeout result
+  ---
+  duration_ms: 51.081718
+  type: 'test'
+  ...
+# Subtest: a call that finishes in time returns its own result
+ok 13 - a call that finishes in time returns its own result
+  ---
+  duration_ms: 0.363358
+  type: 'test'
+  ...
+# Subtest: other errors pass through unchanged
+ok 14 - other errors pass through unchanged
+  ---
+  duration_ms: 0.437823
+  type: 'test'
+  ...
+# Subtest: upstream 401 gives an isError result saying what happened and whether to retry
+ok 15 - upstream 401 gives an isError result saying what happened and whether to retry
+  ---
+  duration_ms: 171.28559
+  type: 'test'
+  ...
+# Subtest: upstream 404 gives an isError result saying what happened and whether to retry
+ok 16 - upstream 404 gives an isError result saying what happened and whether to retry
+  ---
+  duration_ms: 144.832808
+  type: 'test'
+  ...
+# Subtest: upstream 429 gives an isError result saying what happened and whether to retry
+ok 17 - upstream 429 gives an isError result saying what happened and whether to retry
+  ---
+  duration_ms: 139.339312
+  type: 'test'
+  ...
+# Subtest: upstream 500 gives an isError result saying what happened and whether to retry
+ok 18 - upstream 500 gives an isError result saying what happened and whether to retry
+  ---
+  duration_ms: 131.050054
+  type: 'test'
+  ...
+# Subtest: all tools answer a hung upstream with an isError timeout result within 30 s
+ok 19 - all tools answer a hung upstream with an isError timeout result within 30 s
+  ---
+  duration_ms: 25166.632159
+  type: 'test'
+  ...
+# Subtest: checkResponse lets a success status through
+ok 20 - checkResponse lets a success status through
+  ---
+  duration_ms: 1.32454
+  type: 'test'
+  ...
+# Subtest: client errors say that retrying will not help
+ok 21 - client errors say that retrying will not help
+  ---
+  duration_ms: 0.65243
+  type: 'test'
+  ...
+# Subtest: rate limits, timeouts and server errors say a retry may succeed
+ok 22 - rate limits, timeouts and server errors say a retry may succeed
+  ---
+  duration_ms: 0.467646
+  type: 'test'
+  ...
+# GitLab MCP Server running on stdio
+# Subtest: a server answers an upstream 429 with an isError result, then exits on stdin close
+ok 23 - a server answers an upstream 429 with an isError result, then exits on stdin close
+  ---
+  duration_ms: 211.245786
+  type: 'test'
+  ...
+1..23
+# tests 23
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 25283.354477
+

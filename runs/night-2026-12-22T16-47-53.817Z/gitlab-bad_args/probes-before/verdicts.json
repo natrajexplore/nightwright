@@ -1,0 +1,57 @@
+{
+  "server": "gitlab",
+  "verdicts": [
+    {
+      "probe": "handshake",
+      "status": "PASS",
+      "summary": "9 tools, all described with valid schemas",
+      "findings": []
+    },
+    {
+      "probe": "bad_args",
+      "status": "FAIL",
+      "summary": "create_or_update_file: unknown argument 'nw_unknown_argument' gave an error: \"GitLab API returned unexpected data: commit_id: Required\" (and 8 more)",
+      "findings": [
+        "create_or_update_file: unknown argument 'nw_unknown_argument' gave an error: \"GitLab API returned unexpected data: commit_id: Required\"",
+        "search_repositories: unknown argument 'nw_unknown_argument' gave a success: \"{ \"count\": 0, \"items\": [ { \"id\": 4821, \"name\": \"backend\", \"path_with_namespace\": \"acme/backend\", \"visibility\": \"private\"…\"",
+        "create_repository: unknown argument 'nw_unknown_argument' gave a success: \"{ \"id\": 4821, \"name\": \"backend\", \"path_with_namespace\": \"acme/backend\", \"visibility\": \"private\", \"owner\": { \"username\": …\"",
+        "get_file_contents: unknown argument 'nw_unknown_argument' gave a success: \"{ \"file_name\": \"main.py\", \"file_path\": \"src/main.py\", \"size\": 22, \"encoding\": \"base64\", \"content\": \"print(\\\"hello world\\…\"",
+        "push_files: unknown argument 'nw_unknown_argument' gave a success: \"{ \"id\": \"ed899a2f4b50b4370feeea94676502b42383c746\", \"short_id\": \"ed899a2f\", \"title\": \"Add docs\", \"author_name\": \"GitLab …\"",
+        "create_issue: unknown argument 'nw_unknown_argument' gave a success: \"{ \"id\": 76, \"iid\": 6, \"project_id\": 4821, \"title\": \"Crash on startup\", \"description\": \"The service exits at once on a co…\"",
+        "create_merge_request: unknown argument 'nw_unknown_argument' gave a success: \"{ \"id\": 99, \"iid\": 12, \"project_id\": 4821, \"title\": \"Fix login\", \"description\": \"Fixes the blank login page.\", \"state\": …\"",
+        "fork_repository: unknown argument 'nw_unknown_argument' gave a success: \"{ \"id\": 4822, \"name\": \"backend-2\", \"path_with_namespace\": \"acme/backend-2\", \"visibility\": \"private\", \"owner\": { \"usernam…\"",
+        "create_branch: unknown argument 'nw_unknown_argument' gave a success: \"{ \"name\": \"release-2.0\", \"commit\": { \"id\": \"ed899a2f4b50b4370feeea94676502b42383c746\", \"web_url\": \"https://gitlab.com/ac…\""
+      ]
+    },
+    {
+      "probe": "upstream_error",
+      "status": "PASS",
+      "summary": "36 upstream errors, each explained with retry advice",
+      "findings": []
+    },
+    {
+      "probe": "upstream_html",
+      "status": "PASS",
+      "summary": "9 HTML error pages, each turned into a readable error",
+      "findings": []
+    },
+    {
+      "probe": "upstream_hang",
+      "status": "PASS",
+      "summary": "8 hung calls, each given up within 30 s",
+      "findings": []
+    },
+    {
+      "probe": "odd_data",
+      "status": "PASS",
+      "summary": "27 odd replies, each answered sensibly",
+      "findings": []
+    },
+    {
+      "probe": "secret_echo",
+      "status": "PASS",
+      "summary": "the fake token never appeared in 6 recordings",
+      "findings": []
+    }
+  ]
+}

@@ -1,0 +1,266 @@
+{
+  "before": {
+    "server": "slack",
+    "label": "before",
+    "total": 10,
+    "trials": [
+      {
+        "correct": 10,
+        "outcomes": [
+          {
+            "id": "slack-01",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_get_channel_history",
+              "arguments": {
+                "channel_id": "C01GENERAL",
+                "limit": 5
+              }
+            }
+          },
+          {
+            "id": "slack-02",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_post_message",
+              "arguments": {
+                "channel_id": "C02DEPLOYS",
+                "text": "Deploy finished"
+              }
+            }
+          },
+          {
+            "id": "slack-03",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_list_channels",
+              "arguments": {
+                "limit": 20
+              }
+            }
+          },
+          {
+            "id": "slack-04",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_reply_to_thread",
+              "arguments": {
+                "channel_id": "C03SUPPORT",
+                "thread_ts": "1712345678.000100",
+                "text": "On it"
+              }
+            }
+          },
+          {
+            "id": "slack-05",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_add_reaction",
+              "arguments": {
+                "channel_id": "C01GENERAL",
+                "timestamp": "1712345678.000200",
+                "reaction": "thumbsup"
+              }
+            }
+          },
+          {
+            "id": "slack-06",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_get_thread_replies",
+              "arguments": {
+                "channel_id": "C04RANDOM",
+                "thread_ts": "1712345678.000300"
+              }
+            }
+          },
+          {
+            "id": "slack-07",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_get_users",
+              "arguments": {
+                "limit": 50
+              }
+            }
+          },
+          {
+            "id": "slack-08",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_get_user_profile",
+              "arguments": {
+                "user_id": "U05ALICE"
+              }
+            }
+          },
+          {
+            "id": "slack-09",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_get_channel_history",
+              "arguments": {
+                "channel_id": "C02DEPLOYS",
+                "limit": 10
+              }
+            }
+          },
+          {
+            "id": "slack-10",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_post_message",
+              "arguments": {
+                "channel_id": "C01GENERAL",
+                "text": "Standup in 5 minutes"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "median": 10
+  },
+  "after": {
+    "server": "slack",
+    "label": "after",
+    "total": 10,
+    "trials": [
+      {
+        "correct": 10,
+        "outcomes": [
+          {
+            "id": "slack-01",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_get_channel_history",
+              "arguments": {
+                "channel_id": "C01GENERAL",
+                "limit": 5
+              }
+            }
+          },
+          {
+            "id": "slack-02",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_post_message",
+              "arguments": {
+                "channel_id": "C02DEPLOYS",
+                "text": "Deploy finished"
+              }
+            }
+          },
+          {
+            "id": "slack-03",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_list_channels",
+              "arguments": {
+                "limit": 20
+              }
+            }
+          },
+          {
+            "id": "slack-04",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_reply_to_thread",
+              "arguments": {
+                "channel_id": "C03SUPPORT",
+                "thread_ts": "1712345678.000100",
+                "text": "On it"
+              }
+            }
+          },
+          {
+            "id": "slack-05",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_add_reaction",
+              "arguments": {
+                "channel_id": "C01GENERAL",
+                "timestamp": "1712345678.000200",
+                "reaction": "thumbsup"
+              }
+            }
+          },
+          {
+            "id": "slack-06",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_get_thread_replies",
+              "arguments": {
+                "channel_id": "C04RANDOM",
+                "thread_ts": "1712345678.000300"
+              }
+            }
+          },
+          {
+            "id": "slack-07",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_get_users",
+              "arguments": {
+                "limit": 50
+              }
+            }
+          },
+          {
+            "id": "slack-08",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_get_user_profile",
+              "arguments": {
+                "user_id": "U05ALICE"
+              }
+            }
+          },
+          {
+            "id": "slack-09",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_get_channel_history",
+              "arguments": {
+                "channel_id": "C02DEPLOYS",
+                "limit": 10
+              }
+            }
+          },
+          {
+            "id": "slack-10",
+            "correct": true,
+            "why": "right tool and arguments",
+            "choice": {
+              "tool": "slack_post_message",
+              "arguments": {
+                "channel_id": "C01GENERAL",
+                "text": "Standup in 5 minutes"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "median": 10
+  }
+}

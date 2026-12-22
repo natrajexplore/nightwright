@@ -1,0 +1,127 @@
+Morning report: night-2026-12-22T10-48-22.058Z
+2026-12-22 10:48 to 11:46 UTC, planned to end at 12:18
+
+7 repaired, 1 refused, 1 failed, 1 already fixed. Nothing was merged.
+Planned shift: 1 h 30 min. The log spans 58 min: all of it active. It ended 32 min before its planned end.
+The log is intact: 306 events of work and 115 heartbeats, with no restarts.
+
+BEFORE AND AFTER, AS THE AI AGENT SAW IT
+  What an AI agent got back from the server, word for word, before and after.
+  slack-upstream_hang (REPAIRED)
+  Before: slack_list_channels answered as if it worked:
+      (no answer at all)
+  After : slack_list_channels said it failed:
+      {"error":"Slack API did not respond within 25 s (timed out)"}
+  Before, a failure looked like an answer. Now the agent is told it failed.
+
+  slack-odd_data (REPAIRED)
+  The only call the log quotes from this probe reads the same before and after the repair, so it is not the call the repair changed. The log records no call from this probe that went from failing to passing.
+
+  slack-upstream_error (REPAIRED)
+  Before: slack_list_channels answered as if it worked:
+      {"ok":false,"error":"unauthorized"}
+  After : slack_list_channels said it failed:
+      {"error":"Slack API answered HTTP 401; a retry will not help until the request or credentials change"}
+  Before, a failure looked like an answer. Now the agent is told it failed.
+
+  slack-bad_args (REPAIRED)
+  Before: slack_list_channels answered as if it worked:
+      {"ok":true}
+  After : slack_list_channels said it failed:
+      {"error":"Argument limit must be of type number"}
+  Before, a failure looked like an answer. Now the agent is told it failed.
+
+  everart-odd_data (REPAIRED)
+  Before: generate_image said it failed:
+      Error: Cannot read properties of undefined (reading 'id')
+  After : generate_image said it failed:
+      Error: EverArt returned no generations for this request; nothing was generated. Try again or use a different prompt or model.
+  The repair was accepted; the agent now sees this instead.
+
+  everart-upstream_error (REPAIRED)
+  Before: generate_image said it failed:
+      Error: Failed to create generations: {"message":"Unauthorized: invalid API key"}
+  After : generate_image said it failed:
+      Error: EverArt rejected the API key (HTTP 401 Unauthorized). Check EVERART_API_KEY; retrying will not help. Details: Failed to create generations: {"message":"Unauthorized: invalid API key"}
+  The repair was accepted; the agent now sees this instead.
+
+  everart-upstream_html (REPAIRED)
+  Before: generate_image said it failed:
+      Error: EverArt had a server error (HTTP 502). This is usually temporary; retry in a moment. Details: Failed to create generations: "<!DOCTYPE html>\n<html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1><p>The upstr […]
+  After : generate_image said it failed:
+      Error: EverArt had a server error (HTTP 502). This is usually temporary; retry in a moment. Details: the upstream gateway returned an HTML error page instead of an EverArt API response.
+  The repair was accepted; the agent now sees this instead.
+
+  everart-upstream_hang (NO_PROOF)
+  Before: generate_image answered as if it worked:
+      (no answer at all)
+  After : (not in the log)
+  The log has only one side of this exchange.
+
+  slack-upstream_html (ALREADY_FIXED)
+  Before: slack_list_channels said it failed:
+      {"error":"Slack API answered HTTP 502; a retry later may succeed"}
+  After : (not in the log)
+  The log has only one side of this exchange.
+
+PATIENTS
+  slack
+    probes passing  2 of 7, then 7 of 7
+    Newcomer        10 of 10, then 10 of 10 (1 trial each)
+    pull request    #10  https://github.com/natrajexplore/servers-archived/pull/10
+      gate green on commit 74c35a2613dd26059078f028ff2a993b370c8d74  (slack-upstream_hang)
+      gate green on commit 6c102f4fb2b710cde87b86f92009908bb2d8aa89  (slack-odd_data)
+      gate green on commit 57b72306e201e17d2e2c8603edd68e2ea2b88ce2  (slack-upstream_error)
+      gate green on commit 9a3109cacb1a04d22401de6ce239696f2213b7ed  (slack-bad_args)
+  everart
+    probes passing  2 of 7, then 5 of 7
+    Newcomer        10 of 10, then 10 of 10 (1 trial each)
+    pull request    #11  https://github.com/natrajexplore/servers-archived/pull/11
+      gate green on commit 16b3ab969d533f6d539cc698625400086b9d9c07  (everart-odd_data)
+      gate green on commit 00c225f0583be86289cf8abc3f89ba0a9dfed0b2  (everart-upstream_error)
+      gate green on commit 8a0a22403022cec3280134d184b542d3eaf20463  (everart-upstream_html)
+
+NEWCOMER
+  The Newcomer, a model meeting the server for the first time, picks a tool for each fixed task: how many it got right before the repair, then after.
+  slack  10 of 10, then 10 of 10 (1 trial each)
+  everart  10 of 10, then 10 of 10 (1 trial each)
+
+WHAT WENT WRONG
+  Every failure the log records, in the order it happened. None is left out.
+  11:02  everart-upstream_hang  No proof: the Prover could not write a regression test that fails on the original server, so nothing was repaired.
+      "Prover ended FAILED (exit 1)"
+
+WHAT I REFUSED, AND WHY
+  Symptoms the crew chose not to work on, with the reason it gave.
+  everart-bad_args  Refused, because:
+      "All three findings show the Nightwright sandbox refusing to start powershell, not the server's own response to bad arguments. The probe never saw how the server validates arguments, so the evidence is too thin to act on."
+
+TIMELINE (UTC)
+  10:48  Shift started
+  10:49  slack  Examined
+  10:49  everart  Examined
+  10:49  Triage wrote the work order
+  11:01  slack-upstream_hang  Ticket closed: REPAIRED
+      "Skeptic accepted: Each tool call gets one `AbortSignal.timeout(25_000)`, shared by every request in that call, including the sequential `conversations.info` loop for predefined channels. So the whole call ends within 30 s, and `errorResult` returns `isError: true` with a 'did not respond … (timed out)' message, which the upstream_hang probe confirms. I found no removed or renamed tools, no lost headers (`init` never overrides `headers`), no test-specific branches and no token [REDACTED]; changing other caught errors to `isError: true` is a correct tightening, not a regression."
+  11:02  everart-upstream_hang  Ticket closed: NO_PROOF
+      "Prover ended FAILED (exit 1)"
+  11:10  slack-odd_data  Ticket closed: REPAIRED
+      "Skeptic accepted: The new textResult helper caps every tool's output at 40000 characters and appends an explicit '[output truncated: showing N of M characters…]' label; small responses pass through unchanged, and error handling, timeouts, tool names and arguments are untouched. The regression test spawns the real built server against a 2.8M-char fake upstream and asserts both the length limit and a truncation label, so it fails on the original code. The repair has no environment or test special-casing and no path for the token to leak; the remaining failing probes (bad_args, upstream_error, upstream_html) were failing before and are outside this ticket."
+  11:18  slack-upstream_error  Ticket closed: REPAIRED
+      "Skeptic accepted: fetchJson now throws on any status >= 400 with a message that names the HTTP status and gives retry advice: 429 and 5xx may succeed later, 401 and 404 will not. The existing handler turns the throw into an isError result, and the after-probe shows this for all 32 status cases across the 8 tools. The change does not special-case the test, remove or rename a tool, put the token in the message (only the status number appears) or touch the 25 s timeout, and the regression test's isError, status and retry assertions can genuinely fail, as they did on the original server."
+  11:27  slack-bad_args  Ticket closed: REPAIRED
+      "Skeptic accepted: validateToolArgs runs before the tool switch and throws errors naming the missing, unknown or wrong-typed field, and the existing handler turns them into isError results. probesAfter shows bad_args passing 22 cases and every baseline probe, including upstream_hang at 25 s, still passing. I found no special-casing of the test, no removed tools, and no token in the messages; the only gaps are minor edges, such as unknown fields named like Object.prototype keys (e.g. 'constructor') slipping through, and the Sonar S2699 note on the Surgeon's extra validate.test.mjs, not the regression test."
+  11:27  slack-upstream_html  Ticket closed: ALREADY_FIXED
+      "probe upstream_html already passes on the server at start commit 9a3109cacb1a04d22401de6ce239696f2213b7ed (PASS: 8 HTML error pages, each turned into a readable error), so there is nothing to prove or repair"
+  11:32  everart-odd_data  Ticket closed: REPAIRED
+      "Skeptic accepted: The repair replaces the unguarded `generation[0].id` with `firstGenerationId`, which throws a clear 'returned no generations' error that the existing handler reports with isError true (odd_data after the repair shows isError:true with that message). The regression test exercises the empty-list path through a fake upstream and would fail on the original TypeError text. No tool or argument is removed, nothing special-cases the test, the change stays within the ticket, and the probes that failed before (bad_args, upstream_*) are unchanged and not made worse."
+  11:38  everart-upstream_error  Ticket closed: REPAIRED
+      "Skeptic accepted: describeUpstreamError keeps isError: true. It names the status with correct retry advice (no retry for 401/403/404/4xx, retry for 429/5xx) and returns non-status errors unchanged. The status is recovered by subclassing the SDK's EverArtError, which the after-probe confirms works on the real code path. Nothing detects the test or the fake upstream, no tool or argument is removed, only the env var name (not the token) appears in messages, and secret_echo still passes; upstream_html and upstream_hang remain failing but are separate tickets and are not made worse."
+  11:43  everart-upstream_html  Ticket closed: REPAIRED
+      "Skeptic accepted: The repair only changes describeUpstreamError: when the message holds HTML markup (a doctype or html/head/body tags), the markup is replaced with a plain sentence that the upstream gateway returned an HTML error page. The result keeps isError true and the 'HTTP 502' retry advice, as the after-probe shows, and non-HTML errors are untouched. The proof test spawns the real server against a fake that always returns the 502 page and asserts isError, no raw HTML and a mention of 502 and gateway, so it can fail and did fail before the repair; nothing special-cases the fake, no tool or argument is removed, and the still-failing upstream_hang and bad_args probes failed before the repair too, so they are not regressions."
+  11:43  everart-bad_args  Ticket closed: REFUSED
+      "All three findings show the Nightwright sandbox refusing to start powershell, not the server's own response to bad arguments. The probe never saw how the server validates arguments, so the evidence is too thin to act on."
+  11:45  slack  Newcomer scored
+  11:46  everart  Newcomer scored
+  11:46  Shift ended
+      "no ticket is left that can start and finish in time"
