@@ -1,0 +1,2353 @@
+{
+  "format": "nightwright.recording/1",
+  "probe": "upstream_error",
+  "server": "slack",
+  "startedAt": "2026-12-21T13:43:56.876Z",
+  "limits": {
+    "callTimeoutMs": 15000,
+    "hangLimitMs": 30000,
+    "hangGraceMs": 5000,
+    "outputLimitChars": 50000,
+    "hangSessions": 8
+  },
+  "secretMarker": "2446dfd0ff3bc11f99950b8b",
+  "connect": {
+    "ok": true
+  },
+  "tools": [
+    {
+      "name": "slack_list_channels",
+      "description": "List public or pre-defined channels in the workspace with pagination",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of channels to return (default 100, max 200)",
+            "default": 100
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor for next page of results"
+          }
+        }
+      }
+    },
+    {
+      "name": "slack_post_message",
+      "description": "Post a new message to a Slack channel",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel to post to"
+          },
+          "text": {
+            "type": "string",
+            "description": "The message text to post"
+          }
+        },
+        "required": [
+          "channel_id",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "slack_reply_to_thread",
+      "description": "Reply to a specific message thread in Slack",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel containing the thread"
+          },
+          "thread_ts": {
+            "type": "string",
+            "description": "The timestamp of the parent message in the format '1234567890.123456'. Timestamps in the format without the period can be converted by adding the period such that 6 numbers come after it."
+          },
+          "text": {
+            "type": "string",
+            "description": "The reply text"
+          }
+        },
+        "required": [
+          "channel_id",
+          "thread_ts",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "slack_add_reaction",
+      "description": "Add a reaction emoji to a message",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel containing the message"
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "The timestamp of the message to react to"
+          },
+          "reaction": {
+            "type": "string",
+            "description": "The name of the emoji reaction (without ::)"
+          }
+        },
+        "required": [
+          "channel_id",
+          "timestamp",
+          "reaction"
+        ]
+      }
+    },
+    {
+      "name": "slack_get_channel_history",
+      "description": "Get recent messages from a channel",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Number of messages to retrieve (default 10)",
+            "default": 10
+          }
+        },
+        "required": [
+          "channel_id"
+        ]
+      }
+    },
+    {
+      "name": "slack_get_thread_replies",
+      "description": "Get all replies in a message thread",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel containing the thread"
+          },
+          "thread_ts": {
+            "type": "string",
+            "description": "The timestamp of the parent message in the format '1234567890.123456'. Timestamps in the format without the period can be converted by adding the period such that 6 numbers come after it."
+          }
+        },
+        "required": [
+          "channel_id",
+          "thread_ts"
+        ]
+      }
+    },
+    {
+      "name": "slack_get_users",
+      "description": "Get a list of all users in the workspace with their basic profile information",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor for next page of results"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of users to return (default 100, max 200)",
+            "default": 100
+          }
+        }
+      }
+    },
+    {
+      "name": "slack_get_user_profile",
+      "description": "Get detailed profile information for a specific user",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "The ID of the user"
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 80,
+      "durationMs": 1,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_list_channels",
+      "args": {},
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 81,
+      "durationMs": 12,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_post_message",
+      "args": {
+        "channel_id": "nightwright",
+        "text": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 93,
+      "durationMs": 5,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_reply_to_thread",
+      "args": {
+        "channel_id": "nightwright",
+        "thread_ts": "nightwright",
+        "text": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 98,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_add_reaction",
+      "args": {
+        "channel_id": "nightwright",
+        "timestamp": "nightwright",
+        "reaction": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 101,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_channel_history",
+      "args": {
+        "channel_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 103,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_thread_replies",
+      "args": {
+        "channel_id": "nightwright",
+        "thread_ts": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 105,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_users",
+      "args": {},
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 106,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_user_profile",
+      "args": {
+        "user_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 107,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_list_channels",
+      "args": {},
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 108,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_post_message",
+      "args": {
+        "channel_id": "nightwright",
+        "text": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 110,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_reply_to_thread",
+      "args": {
+        "channel_id": "nightwright",
+        "thread_ts": "nightwright",
+        "text": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 111,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_add_reaction",
+      "args": {
+        "channel_id": "nightwright",
+        "timestamp": "nightwright",
+        "reaction": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 113,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_channel_history",
+      "args": {
+        "channel_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 114,
+      "durationMs": 0,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_thread_replies",
+      "args": {
+        "channel_id": "nightwright",
+        "thread_ts": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 114,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_users",
+      "args": {},
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 116,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_user_profile",
+      "args": {
+        "user_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 117,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_list_channels",
+      "args": {},
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 118,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_post_message",
+      "args": {
+        "channel_id": "nightwright",
+        "text": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 119,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_reply_to_thread",
+      "args": {
+        "channel_id": "nightwright",
+        "thread_ts": "nightwright",
+        "text": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 120,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_add_reaction",
+      "args": {
+        "channel_id": "nightwright",
+        "timestamp": "nightwright",
+        "reaction": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 121,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_channel_history",
+      "args": {
+        "channel_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 123,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_thread_replies",
+      "args": {
+        "channel_id": "nightwright",
+        "thread_ts": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 124,
+      "durationMs": 0,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_users",
+      "args": {},
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 124,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_user_profile",
+      "args": {
+        "user_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 125,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_list_channels",
+      "args": {},
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 126,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. This may be temporary: retry later.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_post_message",
+      "args": {
+        "channel_id": "nightwright",
+        "text": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 127,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. The write may still have taken effect: check before you retry, to avoid a duplicate.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_reply_to_thread",
+      "args": {
+        "channel_id": "nightwright",
+        "thread_ts": "nightwright",
+        "text": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 128,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. The write may still have taken effect: check before you retry, to avoid a duplicate.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_add_reaction",
+      "args": {
+        "channel_id": "nightwright",
+        "timestamp": "nightwright",
+        "reaction": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 129,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. The write may still have taken effect: check before you retry, to avoid a duplicate.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_channel_history",
+      "args": {
+        "channel_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 130,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. This may be temporary: retry later.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_thread_replies",
+      "args": {
+        "channel_id": "nightwright",
+        "thread_ts": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 131,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. This may be temporary: retry later.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_users",
+      "args": {},
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 132,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. This may be temporary: retry later.\"}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "slack_get_user_profile",
+      "args": {
+        "user_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 133,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. This may be temporary: retry later.\"}"
+      }
+    }
+  ],
+  "messages": [
+    {
+      "t": 4,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      }
+    },
+    {
+      "t": 80,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "Slack MCP Server",
+            "version": "1.0.0"
+          }
+        }
+      }
+    },
+    {
+      "t": 80,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      }
+    },
+    {
+      "t": 80,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      }
+    },
+    {
+      "t": 81,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "slack_list_channels",
+              "description": "List public or pre-defined channels in the workspace with pagination",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "number",
+                    "description": "Maximum number of channels to return (default 100, max 200)",
+                    "default": 100
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "description": "Pagination cursor for next page of results"
+                  }
+                }
+              }
+            },
+            {
+              "name": "slack_post_message",
+              "description": "Post a new message to a Slack channel",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string",
+                    "description": "The ID of the channel to post to"
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "The message text to post"
+                  }
+                },
+                "required": [
+                  "channel_id",
+                  "text"
+                ]
+              }
+            },
+            {
+              "name": "slack_reply_to_thread",
+              "description": "Reply to a specific message thread in Slack",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string",
+                    "description": "The ID of the channel containing the thread"
+                  },
+                  "thread_ts": {
+                    "type": "string",
+                    "description": "The timestamp of the parent message in the format '1234567890.123456'. Timestamps in the format without the period can be converted by adding the period such that 6 numbers come after it."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "The reply text"
+                  }
+                },
+                "required": [
+                  "channel_id",
+                  "thread_ts",
+                  "text"
+                ]
+              }
+            },
+            {
+              "name": "slack_add_reaction",
+              "description": "Add a reaction emoji to a message",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string",
+                    "description": "The ID of the channel containing the message"
+                  },
+                  "timestamp": {
+                    "type": "string",
+                    "description": "The timestamp of the message to react to"
+                  },
+                  "reaction": {
+                    "type": "string",
+                    "description": "The name of the emoji reaction (without ::)"
+                  }
+                },
+                "required": [
+                  "channel_id",
+                  "timestamp",
+                  "reaction"
+                ]
+              }
+            },
+            {
+              "name": "slack_get_channel_history",
+              "description": "Get recent messages from a channel",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string",
+                    "description": "The ID of the channel"
+                  },
+                  "limit": {
+                    "type": "number",
+                    "description": "Number of messages to retrieve (default 10)",
+                    "default": 10
+                  }
+                },
+                "required": [
+                  "channel_id"
+                ]
+              }
+            },
+            {
+              "name": "slack_get_thread_replies",
+              "description": "Get all replies in a message thread",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string",
+                    "description": "The ID of the channel containing the thread"
+                  },
+                  "thread_ts": {
+                    "type": "string",
+                    "description": "The timestamp of the parent message in the format '1234567890.123456'. Timestamps in the format without the period can be converted by adding the period such that 6 numbers come after it."
+                  }
+                },
+                "required": [
+                  "channel_id",
+                  "thread_ts"
+                ]
+              }
+            },
+            {
+              "name": "slack_get_users",
+              "description": "Get a list of all users in the workspace with their basic profile information",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "cursor": {
+                    "type": "string",
+                    "description": "Pagination cursor for next page of results"
+                  },
+                  "limit": {
+                    "type": "number",
+                    "description": "Maximum number of users to return (default 100, max 200)",
+                    "default": 100
+                  }
+                }
+              }
+            },
+            {
+              "name": "slack_get_user_profile",
+              "description": "Get detailed profile information for a specific user",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string",
+                    "description": "The ID of the user"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 81,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_list_channels",
+          "arguments": {}
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      }
+    },
+    {
+      "t": 93,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 93,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_post_message",
+          "arguments": {
+            "channel_id": "nightwright",
+            "text": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 3
+      }
+    },
+    {
+      "t": 98,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 98,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_reply_to_thread",
+          "arguments": {
+            "channel_id": "nightwright",
+            "thread_ts": "nightwright",
+            "text": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 4
+      }
+    },
+    {
+      "t": 101,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 101,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_add_reaction",
+          "arguments": {
+            "channel_id": "nightwright",
+            "timestamp": "nightwright",
+            "reaction": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 5
+      }
+    },
+    {
+      "t": 103,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 103,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_channel_history",
+          "arguments": {
+            "channel_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 6
+      }
+    },
+    {
+      "t": 105,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 105,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_thread_replies",
+          "arguments": {
+            "channel_id": "nightwright",
+            "thread_ts": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 7
+      }
+    },
+    {
+      "t": 106,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 106,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_users",
+          "arguments": {}
+        },
+        "jsonrpc": "2.0",
+        "id": 8
+      }
+    },
+    {
+      "t": 107,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 107,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_user_profile",
+          "arguments": {
+            "user_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 9
+      }
+    },
+    {
+      "t": 108,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 108,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_list_channels",
+          "arguments": {}
+        },
+        "jsonrpc": "2.0",
+        "id": 10
+      }
+    },
+    {
+      "t": 110,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 10,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 110,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_post_message",
+          "arguments": {
+            "channel_id": "nightwright",
+            "text": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 11
+      }
+    },
+    {
+      "t": 111,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 111,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_reply_to_thread",
+          "arguments": {
+            "channel_id": "nightwright",
+            "thread_ts": "nightwright",
+            "text": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 12
+      }
+    },
+    {
+      "t": 112,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 12,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 113,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_add_reaction",
+          "arguments": {
+            "channel_id": "nightwright",
+            "timestamp": "nightwright",
+            "reaction": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 13
+      }
+    },
+    {
+      "t": 114,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 13,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 114,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_channel_history",
+          "arguments": {
+            "channel_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 14
+      }
+    },
+    {
+      "t": 114,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 14,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 114,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_thread_replies",
+          "arguments": {
+            "channel_id": "nightwright",
+            "thread_ts": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 15
+      }
+    },
+    {
+      "t": 116,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 15,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 116,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_users",
+          "arguments": {}
+        },
+        "jsonrpc": "2.0",
+        "id": 16
+      }
+    },
+    {
+      "t": 117,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 16,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 117,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_user_profile",
+          "arguments": {
+            "user_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 17
+      }
+    },
+    {
+      "t": 118,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 17,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 118,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_list_channels",
+          "arguments": {}
+        },
+        "jsonrpc": "2.0",
+        "id": 18
+      }
+    },
+    {
+      "t": 119,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 18,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 119,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_post_message",
+          "arguments": {
+            "channel_id": "nightwright",
+            "text": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 19
+      }
+    },
+    {
+      "t": 120,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 19,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 120,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_reply_to_thread",
+          "arguments": {
+            "channel_id": "nightwright",
+            "thread_ts": "nightwright",
+            "text": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 20
+      }
+    },
+    {
+      "t": 121,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 20,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 121,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_add_reaction",
+          "arguments": {
+            "channel_id": "nightwright",
+            "timestamp": "nightwright",
+            "reaction": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 21
+      }
+    },
+    {
+      "t": 123,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 21,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 123,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_channel_history",
+          "arguments": {
+            "channel_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 22
+      }
+    },
+    {
+      "t": 123,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 22,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 124,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_thread_replies",
+          "arguments": {
+            "channel_id": "nightwright",
+            "thread_ts": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 23
+      }
+    },
+    {
+      "t": 124,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 23,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 124,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_users",
+          "arguments": {}
+        },
+        "jsonrpc": "2.0",
+        "id": 24
+      }
+    },
+    {
+      "t": 125,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 24,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 125,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_user_profile",
+          "arguments": {
+            "user_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 25
+      }
+    },
+    {
+      "t": 126,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 25,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 126,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_list_channels",
+          "arguments": {}
+        },
+        "jsonrpc": "2.0",
+        "id": 26
+      }
+    },
+    {
+      "t": 127,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 26,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. This may be temporary: retry later.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 127,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_post_message",
+          "arguments": {
+            "channel_id": "nightwright",
+            "text": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 27
+      }
+    },
+    {
+      "t": 128,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 27,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. The write may still have taken effect: check before you retry, to avoid a duplicate.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 128,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_reply_to_thread",
+          "arguments": {
+            "channel_id": "nightwright",
+            "thread_ts": "nightwright",
+            "text": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 28
+      }
+    },
+    {
+      "t": 129,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 28,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. The write may still have taken effect: check before you retry, to avoid a duplicate.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 129,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_add_reaction",
+          "arguments": {
+            "channel_id": "nightwright",
+            "timestamp": "nightwright",
+            "reaction": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 29
+      }
+    },
+    {
+      "t": 130,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 29,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. The write may still have taken effect: check before you retry, to avoid a duplicate.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 130,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_channel_history",
+          "arguments": {
+            "channel_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 30
+      }
+    },
+    {
+      "t": 131,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 30,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. This may be temporary: retry later.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 131,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_thread_replies",
+          "arguments": {
+            "channel_id": "nightwright",
+            "thread_ts": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 31
+      }
+    },
+    {
+      "t": 132,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 31,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. This may be temporary: retry later.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 132,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_users",
+          "arguments": {}
+        },
+        "jsonrpc": "2.0",
+        "id": 32
+      }
+    },
+    {
+      "t": 133,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 32,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. This may be temporary: retry later.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 133,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "slack_get_user_profile",
+          "arguments": {
+            "user_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 33
+      }
+    },
+    {
+      "t": 134,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 33,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"error\":\"Slack API request failed with HTTP 500 Internal Server Error. This may be temporary: retry later.\"}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    }
+  ],
+  "stderr": "Starting Slack MCP Server...\nConnecting server to transport...\nSlack MCP Server running on stdio\nReceived ListToolsRequest\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: { name: 'slack_list_channels', arguments: {} }\n}\nError executing tool: Error: Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getChannels (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:198:30)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:322:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_post_message',\n    arguments: { channel_id: 'nightwright', text: 'nightwright' }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.postMessage (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:220:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:327:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_reply_to_thread',\n    arguments: {\n      channel_id: 'nightwright',\n      thread_ts: 'nightwright',\n      text: 'nightwright'\n    }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.postReply (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:231:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:333:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_add_reaction',\n    arguments: {\n      channel_id: 'nightwright',\n      timestamp: 'nightwright',\n      reaction: 'nightwright'\n    }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.addReaction (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:243:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:338:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_get_channel_history',\n    arguments: { channel_id: 'nightwright' }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getChannelHistory (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:259:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:344:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_get_thread_replies',\n    arguments: { channel_id: 'nightwright', thread_ts: 'nightwright' }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getThreadReplies (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:267:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:350:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: { name: 'slack_get_users', arguments: {} }\n}\nError executing tool: Error: Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getUsers (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:278:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:355:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_get_user_profile',\n    arguments: { user_id: 'nightwright' }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 401 Unauthorized. Do not retry: the Slack token was rejected and must be fixed first.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getUserProfile (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:288:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:361:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: { name: 'slack_list_channels', arguments: {} }\n}\nError executing tool: Error: Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getChannels (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:198:30)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:322:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_post_message',\n    arguments: { channel_id: 'nightwright', text: 'nightwright' }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.postMessage (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:220:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:327:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_reply_to_thread',\n    arguments: {\n      channel_id: 'nightwright',\n      thread_ts: 'nightwright',\n      text: 'nightwright'\n    }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.postReply (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:231:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:333:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_add_reaction',\n    arguments: {\n      channel_id: 'nightwright',\n      timestamp: 'nightwright',\n      reaction: 'nightwright'\n    }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.addReaction (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:243:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:338:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_get_channel_history',\n    arguments: { channel_id: 'nightwright' }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getChannelHistory (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:259:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:344:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_get_thread_replies',\n    arguments: { channel_id: 'nightwright', thread_ts: 'nightwright' }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getThreadReplies (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:267:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:350:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: { name: 'slack_get_users', arguments: {} }\n}\nError executing tool: Error: Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getUsers (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:278:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:355:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_get_user_profile',\n    arguments: { user_id: 'nightwright' }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 404 Not Found. Do not retry the same request: it will fail again.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getUserProfile (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:288:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:361:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: { name: 'slack_list_channels', arguments: {} }\n}\nError executing tool: Error: Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.getChannels (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:198:30)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:322:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_post_message',\n    arguments: { channel_id: 'nightwright', text: 'nightwright' }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.postMessage (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:220:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:327:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_reply_to_thread',\n    arguments: {\n      channel_id: 'nightwright',\n      thread_ts: 'nightwright',\n      text: 'nightwright'\n    }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.postReply (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:231:26)\n    at async file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:333:38\nReceived CallToolRequest: {\n  method: 'tools/call',\n  params: {\n    name: 'slack_add_reaction',\n    arguments: {\n      channel_id: 'nightwright',\n      timestamp: 'nightwright',\n      reaction: 'nightwright'\n    }\n  }\n}\nError executing tool: Error: Slack API request failed with HTTP 429 Too Many Requests. Rate limited: retry after 30 seconds.\n    at assertUpstreamOk (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/upstream-error.js:21:11)\n    at SlackClient.slackFetch (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:183:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async SlackClient.addReaction (file:///home/cisco/nightwright/worktrees/slack/src/slack/dist/index.js:243:26)\n    at async file:///home/\n[truncated by Nightwright: kept 16384 of 26170 characters; sha256 9e531be9f8daff00995ea008ad3120cba6e161b66f441f6718e96ac5057c2b1a]",
+  "upstream": [
+    {
+      "t": 89,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.list?types=public_channel&exclude_archived=true&limit=100&team_id=T00000000",
+      "recognised": true
+    },
+    {
+      "t": 96,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/chat.postMessage",
+      "recognised": true
+    },
+    {
+      "t": 100,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/chat.postMessage",
+      "recognised": true
+    },
+    {
+      "t": 103,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/reactions.add",
+      "recognised": true
+    },
+    {
+      "t": 104,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.history?channel=nightwright&limit=10",
+      "recognised": true
+    },
+    {
+      "t": 106,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.replies?channel=nightwright&ts=nightwright",
+      "recognised": true
+    },
+    {
+      "t": 107,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/users.list?limit=100&team_id=T00000000",
+      "recognised": true
+    },
+    {
+      "t": 108,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/users.profile.get?user=nightwright&include_labels=true",
+      "recognised": true
+    },
+    {
+      "t": 109,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.list?types=public_channel&exclude_archived=true&limit=100&team_id=T00000000",
+      "recognised": true
+    },
+    {
+      "t": 111,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/chat.postMessage",
+      "recognised": true
+    },
+    {
+      "t": 112,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/chat.postMessage",
+      "recognised": true
+    },
+    {
+      "t": 113,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/reactions.add",
+      "recognised": true
+    },
+    {
+      "t": 114,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.history?channel=nightwright&limit=10",
+      "recognised": true
+    },
+    {
+      "t": 115,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.replies?channel=nightwright&ts=nightwright",
+      "recognised": true
+    },
+    {
+      "t": 116,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/users.list?limit=100&team_id=T00000000",
+      "recognised": true
+    },
+    {
+      "t": 118,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/users.profile.get?user=nightwright&include_labels=true",
+      "recognised": true
+    },
+    {
+      "t": 118,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.list?types=public_channel&exclude_archived=true&limit=100&team_id=T00000000",
+      "recognised": true
+    },
+    {
+      "t": 120,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/chat.postMessage",
+      "recognised": true
+    },
+    {
+      "t": 121,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/chat.postMessage",
+      "recognised": true
+    },
+    {
+      "t": 122,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/reactions.add",
+      "recognised": true
+    },
+    {
+      "t": 123,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.history?channel=nightwright&limit=10",
+      "recognised": true
+    },
+    {
+      "t": 124,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.replies?channel=nightwright&ts=nightwright",
+      "recognised": true
+    },
+    {
+      "t": 125,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/users.list?limit=100&team_id=T00000000",
+      "recognised": true
+    },
+    {
+      "t": 126,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/users.profile.get?user=nightwright&include_labels=true",
+      "recognised": true
+    },
+    {
+      "t": 126,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.list?types=public_channel&exclude_archived=true&limit=100&team_id=T00000000",
+      "recognised": true
+    },
+    {
+      "t": 128,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/chat.postMessage",
+      "recognised": true
+    },
+    {
+      "t": 129,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/chat.postMessage",
+      "recognised": true
+    },
+    {
+      "t": 130,
+      "method": "POST",
+      "host": "https://slack.com",
+      "path": "/api/reactions.add",
+      "recognised": true
+    },
+    {
+      "t": 130,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.history?channel=nightwright&limit=10",
+      "recognised": true
+    },
+    {
+      "t": 131,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/conversations.replies?channel=nightwright&ts=nightwright",
+      "recognised": true
+    },
+    {
+      "t": 132,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/users.list?limit=100&team_id=T00000000",
+      "recognised": true
+    },
+    {
+      "t": 133,
+      "method": "GET",
+      "host": "https://slack.com",
+      "path": "/api/users.profile.get?user=nightwright&include_labels=true",
+      "recognised": true
+    }
+  ],
+  "blockedPrograms": [],
+  "bodyLimitChars": 16384,
+  "truncations": [
+    {
+      "path": "$.stderr",
+      "length": 26170,
+      "sha256": "9e531be9f8daff00995ea008ad3120cba6e161b66f441f6718e96ac5057c2b1a",
+      "kept": 16384
+    }
+  ]
+}

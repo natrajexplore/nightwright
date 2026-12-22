@@ -1,0 +1,53 @@
+exit 0 after 20478 ms
+
+blocked host programs: 0
+
+✔ a tool call answers an upstream error with its message as an isError result (220.657943ms)
+✔ 408 is reported as worth a later retry (0.364423ms)
+✔ 429 is reported as worth a later retry (0.086404ms)
+✔ 500 is reported as worth a later retry (0.070475ms)
+✔ 503 is reported as worth a later retry (0.104538ms)
+✔ 400 is reported as not worth a plain retry (0.118317ms)
+✔ 401 is reported as not worth a plain retry (0.061012ms)
+✔ 403 is reported as not worth a plain retry (0.096672ms)
+✔ 404 is reported as not worth a plain retry (0.063254ms)
+✔ every tool answers bad arguments with an error naming the field (218.41403ms)
+✔ create_or_update_file does not blame the response field commit_id on the caller (172.507797ms)
+✔ bad arguments give a readable error with the path to the field (220.016173ms)
+✔ valid calls with optional arguments still succeed (199.755387ms)
+✔ every tool answers an upstream 401 with an isError result with retry advice (185.646885ms)
+✔ every tool answers an upstream 404 with an isError result with retry advice (170.217154ms)
+✔ every tool answers an upstream 429 with an isError result with retry advice (158.925534ms)
+✔ every tool answers an upstream 500 with an isError result with retry advice (149.934668ms)
+✔ every tool gives up on a hung upstream with an isError result within 30 s (20185.437507ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20323.529467
+ℹ start of coverage report
+ℹ ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ file                 | line % | branch % | funcs % | uncovered lines
+ℹ ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ ..                   |        |          |         | 
+ℹ  ..                  |        |          |         | 
+ℹ   ..                 |        |          |         | 
+ℹ    ..                |        |          |         | 
+ℹ     src              |        |          |         | 
+ℹ      upstream        |        |          |         | 
+ℹ       headers.ts     | 100.00 |    66.67 |  100.00 | 
+ℹ       host-guard.ts  |  53.29 |    33.33 |    8.33 | 66-68 72-73 75-77 81-83 85-89 91-99 103-107 111-120 122-124 128-158 162-165
+ℹ       preload.ts     |  80.49 |   100.00 |    0.00 | 17 22-28
+ℹ       redirect.ts    |  57.60 |    80.00 |   37.50 | 66-68 70-72 74-77 81-91 94-101 103-106 108-110 114-126 128-130 138-144 150-156 163-165 171-190 196-205 209-213 229-230
+ℹ       spawn-guard.ts |  90.63 |    84.62 |   57.14 | 50-58 93-95
+ℹ errors.ts            | 100.00 |   100.00 |  100.00 | 
+ℹ index.ts             |  78.53 |    79.07 |   85.71 | 1 63-65 223-237 240-264 339-387 393-394 421-422 475 484-491 501-502
+ℹ schemas.ts           |  94.17 |   100.00 |  100.00 | 308-326
+ℹ ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ all files            |  77.06 |    78.65 |   51.32 | 
+ℹ ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ end of coverage report
+

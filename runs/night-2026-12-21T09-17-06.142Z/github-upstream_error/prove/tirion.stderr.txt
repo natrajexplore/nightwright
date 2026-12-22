@@ -1,0 +1,2 @@
+tirion: session sess_c70f0eaa133e8c3b
+warning: stopped early because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file changed since. The check `node --test test/upstream-error.test.mjs` still fails, continue it in the session with `tirion --resume sess_c70f0eaa133e8c3b`

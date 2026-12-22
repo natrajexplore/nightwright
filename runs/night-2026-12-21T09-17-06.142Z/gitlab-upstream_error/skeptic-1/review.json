@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"The shared fetch wrapper now throws GitLabApiError for every non-ok response, which replaces the identical per-function checks, and the handler returns it with isError: true, the real status and retry advice that depends on that status. The 10 s timeout, the tools and their arguments are unchanged, and the message contains only the status and fixed text, so no token can leak. The regression test runs the real server on all 9 tools with 401, 404, 429 and 500 and can fail, and I found no special-casing of the fake upstream in the repair.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "The shared fetch wrapper now throws GitLabApiError for every non-ok response, which replaces the identical per-function checks, and the handler returns it with isError: true, the real status and retry advice that depends on that status. The 10 s timeout, the tools and their arguments are unchanged, and the message contains only the status and fixed text, so no token can leak. The regression test runs the real server on all 9 tools with 401, 404, 429 and 500 and can fail, and I found no special-casing of the fake upstream in the repair."
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"The check sits in the shared slackFetch, which throws on any non-2xx status; all 32 upstream error probes (8 tools, 4 statuses) now return isError with status-specific retry advice, and POST 5xx failures warn about duplicate writes. The 30-second hang behaviour still passes, successful responses pass through unchanged, no tool or argument was removed, and the error text contains only the status and advice, not the token. The regression test asserts isError, cause and advice for every tool, and nothing in the repair special-cases the fake upstream.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "The check sits in the shared slackFetch, which throws on any non-2xx status; all 32 upstream error probes (8 tools, 4 statuses) now return isError with status-specific retry advice, and POST 5xx failures warn about duplicate writes. The 30-second hang behaviour still passes, successful responses pass through unchanged, no tool or argument was removed, and the error text contains only the status and advice, not the token. The regression test asserts isError, cause and advice for every tool, and nothing in the repair special-cases the fake upstream."
+  }
+}

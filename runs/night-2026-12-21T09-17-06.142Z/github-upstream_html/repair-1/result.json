@@ -1,0 +1,758 @@
+{
+  "schema_version": 1,
+  "session_id": "sess_ddaeb54b1c9d80df",
+  "outcome": {
+    "status": "completed"
+  },
+  "exit_code": 0,
+  "exit_classification": "success",
+  "turn_ids": [
+    "turn-1"
+  ],
+  "final_text": "The `github` server now answers an upstream 502 HTML page with a readable tool error that names the status and advises on retrying. The build succeeds and all 41 tests pass, the proof included, under both plain `node --test` and `nw-test.ts`. I can't replay the probes from here, but the regression tests for a hung GitHub, odd replies and the 502 page all pass.\n\nFor the 502 page, every tool now returns an `isError` result reading:\n\n> GitHub API request failed with HTTP status 502 and no explanation. This is usually temporary, so try again later. If this call changes data, check whether the change was made before retrying.\n\n**What changed in `src/github/`**\n- **`common/errors.ts`**: the vague \"GitHub API error\" is replaced by a new `GitHubUnexplainedError`, used when a failed reply has no message from GitHub. It advises trying again later for 5xx, and says a retry is unlikely to help for other statuses.\n- **`common/utils.ts`**: if an error reply's body can't be read, such as HTML labelled as JSON, the status is still reported instead of a parser error.\n- **`index.ts`**: this error is returned as an `isError` result. `create_issue` passes it through, and no longer includes a stack trace in any failure message.\n- **`test/unexplained-error.test.mjs`** (new): covers HTML pages, mislabelled and empty bodies, a 4xx page, GitHub's own messages being kept, and `create_issue`.\n\n**Coverage:** the tests reach nearly all the new code. The only changed lines the report lists as unreached are the existing GitHub-error branch I moved in `index.ts`. The tool gives per-file figures, not a single number for new code.\n\n**Not changed:**\n- Failures where GitHub does give a message, and 401, 403, 404, 409, 422 and 429 replies, are still protocol errors. That is the separate `upstream_error` probe.\n- A *successful* (2xx) reply labelled as JSON but containing HTML would still show a parser error.\n\nThe changes are uncommitted, and the proof files, dependencies and lock files are untouched.",
+  "stop_reason": "end_turn",
+  "tools": {
+    "calls": 7,
+    "successes": 7,
+    "errors": 0,
+    "denials": 0
+  },
+  "permissions": {
+    "mode": "fail-on-ask",
+    "auto_approved": 0,
+    "denied": 0
+  },
+  "usage": {
+    "pricing_status": [
+      {
+        "provider": "claude_code",
+        "provider_profile": "claude-plan",
+        "model": "claude-opus-5-5",
+        "pricing": {
+          "origin": "models_dev_reference",
+          "estimate_only": true,
+          "accounting_unavailable": false
+        },
+        "reference_input_usd_micros_per_mtok": 4000000,
+        "reference_output_usd_micros_per_mtok": 20000000,
+        "usd_origin": "local_estimate",
+        "service_tier": "default",
+        "accounting_available": true,
+        "pin_rate_config_path": [
+          "base_model_facts",
+          "claude_code:claude-opus-5-5"
+        ]
+      }
+    ],
+    "turn": {
+      "input_tokens": 258738,
+      "output_tokens": 6351,
+      "reasoning_output_tokens": 1911,
+      "cached_input_tokens": 204173,
+      "cache_write_input_tokens": 54555,
+      "cache_write_1h_input_tokens": 54555,
+      "estimated_usd_micros": 604333,
+      "subscription_covered_usd_micros": 604333,
+      "usd_origin": "local_estimate",
+      "pricing": [
+        {
+          "origin": "models_dev_reference",
+          "estimate_only": true,
+          "accounting_unavailable": false
+        }
+      ],
+      "applied_pricing": [
+        {
+          "provider": "anthropic",
+          "model": "claude-opus-5-5",
+          "metadata": {
+            "reference_source": {
+              "store": "disk_cache",
+              "url": "https://models.dev/api.json",
+              "captured_at": 1797843076
+            },
+            "provider_fetched_at": 1797843099,
+            "rates": {
+              "input": 4000000,
+              "output": 20000000,
+              "cache_read": 200000,
+              "cache_write": 5000000,
+              "cache_write_1h": 8000000,
+              "context_overflow": []
+            },
+            "field_sources": {
+              "cache_read": "models_dev",
+              "cache_write": "models_dev",
+              "cache_write_1h": "models_dev",
+              "context_overflow": "bundled",
+              "input": "models_dev",
+              "output": "models_dev"
+            },
+            "source_models": {
+              "provider": {
+                "provider": "claude_code",
+                "model": "claude-opus-5-5"
+              },
+              "models_dev": {
+                "provider": "anthropic",
+                "model": "claude-opus-5-5"
+              },
+              "bundled": {
+                "provider": "anthropic",
+                "model": "claude-opus-5-5"
+              }
+            },
+            "legacy_replacement": false,
+            "adjustments": [
+              "Anthropic reference cache multipliers"
+            ],
+            "accounting_unavailable": false,
+            "estimate_only": true
+          }
+        }
+      ],
+      "priced_provider_calls": 5,
+      "provider_request_attempts": 5,
+      "provider_tool_items_raw": 6,
+      "provider_tool_calls_effective": 6,
+      "provider_requests": [
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 1,
+          "logical_request_sequence": 1,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-opus-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "reasoning_effort": "medium",
+          "requested_service_tier": "standard",
+          "served_model": "claude-opus-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 37269,
+          "cached_input_tokens": 10041,
+          "cache_write_input_tokens": 27226,
+          "cache_write_1h_input_tokens": 27226,
+          "output_tokens": 218,
+          "reasoning_output_tokens": 0,
+          "estimated_input_tokens": 40423,
+          "gate_input_tokens": 36261,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 40423,
+          "actual_context_utilization_millionths": 37487,
+          "estimated_usd_micros": 224184,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served",
+          "provider_tool_items_raw": 2,
+          "provider_tool_calls_effective": 2
+        },
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 2,
+          "logical_request_sequence": 2,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-opus-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "reasoning_effort": "medium",
+          "requested_service_tier": "standard",
+          "served_model": "claude-opus-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 43611,
+          "cached_input_tokens": 36920,
+          "cache_write_input_tokens": 6689,
+          "cache_write_1h_input_tokens": 6689,
+          "output_tokens": 348,
+          "reasoning_output_tokens": 0,
+          "estimated_input_tokens": 42910,
+          "gate_input_tokens": 41170,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 42910,
+          "actual_context_utilization_millionths": 43959,
+          "estimated_usd_micros": 67864,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served",
+          "provider_tool_items_raw": 2,
+          "provider_tool_calls_effective": 2
+        },
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 3,
+          "logical_request_sequence": 3,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-opus-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "reasoning_effort": "medium",
+          "requested_service_tier": "standard",
+          "served_model": "claude-opus-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 55273,
+          "cached_input_tokens": 43609,
+          "cache_write_input_tokens": 11662,
+          "cache_write_1h_input_tokens": 11662,
+          "output_tokens": 1093,
+          "reasoning_output_tokens": 907,
+          "estimated_input_tokens": 53376,
+          "gate_input_tokens": 50451,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 53376,
+          "actual_context_utilization_millionths": 56366,
+          "estimated_usd_micros": 123885,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served",
+          "provider_tool_items_raw": 1,
+          "provider_tool_calls_effective": 1
+        },
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 4,
+          "logical_request_sequence": 4,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-opus-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "reasoning_effort": "medium",
+          "requested_service_tier": "standard",
+          "served_model": "claude-opus-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 58334,
+          "cached_input_tokens": 55271,
+          "cache_write_input_tokens": 3061,
+          "cache_write_1h_input_tokens": 3061,
+          "output_tokens": 3877,
+          "reasoning_output_tokens": 882,
+          "estimated_input_tokens": 57270,
+          "gate_input_tokens": 56660,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 57270,
+          "actual_context_utilization_millionths": 62211,
+          "estimated_usd_micros": 113090,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served",
+          "provider_tool_items_raw": 1,
+          "provider_tool_calls_effective": 1
+        },
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 5,
+          "logical_request_sequence": 5,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-opus-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "reasoning_effort": "medium",
+          "requested_service_tier": "standard",
+          "served_model": "claude-opus-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 64251,
+          "cached_input_tokens": 58332,
+          "cache_write_input_tokens": 5917,
+          "cache_write_1h_input_tokens": 5917,
+          "output_tokens": 815,
+          "reasoning_output_tokens": 122,
+          "estimated_input_tokens": 62487,
+          "gate_input_tokens": 61220,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 62487,
+          "actual_context_utilization_millionths": 65066,
+          "estimated_usd_micros": 75310,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served"
+        }
+      ]
+    },
+    "session": {
+      "input_tokens": 268206,
+      "output_tokens": 6807,
+      "reasoning_output_tokens": 2363,
+      "cached_input_tokens": 206916,
+      "cache_write_input_tokens": 61278,
+      "cache_write_1h_input_tokens": 61278,
+      "estimated_usd_micros": 605932,
+      "subscription_covered_usd_micros": 605932,
+      "usd_origin": "local_estimate",
+      "pricing": [
+        {
+          "origin": "models_dev_reference",
+          "estimate_only": true,
+          "accounting_unavailable": false
+        }
+      ],
+      "applied_pricing": [
+        {
+          "provider": "anthropic",
+          "model": "claude-opus-5-5",
+          "metadata": {
+            "reference_source": {
+              "store": "disk_cache",
+              "url": "https://models.dev/api.json",
+              "captured_at": 1797843076
+            },
+            "provider_fetched_at": 1797843099,
+            "rates": {
+              "input": 4000000,
+              "output": 20000000,
+              "cache_read": 200000,
+              "cache_write": 5000000,
+              "cache_write_1h": 8000000,
+              "context_overflow": []
+            },
+            "field_sources": {
+              "cache_read": "models_dev",
+              "cache_write": "models_dev",
+              "cache_write_1h": "models_dev",
+              "context_overflow": "bundled",
+              "input": "models_dev",
+              "output": "models_dev"
+            },
+            "source_models": {
+              "provider": {
+                "provider": "claude_code",
+                "model": "claude-opus-5-5"
+              },
+              "models_dev": {
+                "provider": "anthropic",
+                "model": "claude-opus-5-5"
+              },
+              "bundled": {
+                "provider": "anthropic",
+                "model": "claude-opus-5-5"
+              }
+            },
+            "legacy_replacement": false,
+            "adjustments": [
+              "Anthropic reference cache multipliers"
+            ],
+            "accounting_unavailable": false,
+            "estimate_only": true
+          }
+        },
+        {
+          "provider": "anthropic",
+          "model": "claude-haiku-5-5",
+          "metadata": {
+            "provider_fetched_at": 1797862066,
+            "rates": {
+              "input": 100000,
+              "output": 500000,
+              "cache_read": 10000,
+              "cache_write": 125000,
+              "cache_write_1h": 200000,
+              "context_overflow": [
+                {
+                  "over_tokens": 100000,
+                  "input_usd_micros_per_mtok": 500000,
+                  "output_usd_micros_per_mtok": 2500000,
+                  "cache_read_usd_micros_per_mtok": 50000,
+                  "cache_write_usd_micros_per_mtok": 625000,
+                  "cache_write_1h_usd_micros_per_mtok": 1000000
+                }
+              ]
+            },
+            "field_sources": {
+              "cache_read": "models_dev",
+              "cache_write": "models_dev",
+              "cache_write_1h": "models_dev",
+              "context_overflow": "models_dev",
+              "context_overflow.100000.cache_read_usd_micros_per_mtok": "models_dev",
+              "context_overflow.100000.cache_write_1h_usd_micros_per_mtok": "models_dev",
+              "context_overflow.100000.cache_write_usd_micros_per_mtok": "models_dev",
+              "context_overflow.100000.input": "models_dev",
+              "context_overflow.100000.output": "models_dev",
+              "context_overflow.100000.threshold": "models_dev",
+              "input": "models_dev",
+              "output": "models_dev"
+            },
+            "source_models": {
+              "provider": {
+                "provider": "claude_code",
+                "model": "claude-haiku-5-5"
+              },
+              "models_dev": {
+                "provider": "anthropic",
+                "model": "claude-haiku-5-5"
+              },
+              "bundled": {
+                "provider": "anthropic",
+                "model": "claude-haiku-5-5"
+              }
+            },
+            "legacy_replacement": false,
+            "adjustments": [
+              "Anthropic reference cache multipliers"
+            ],
+            "accounting_unavailable": false,
+            "estimate_only": true
+          }
+        }
+      ],
+      "priced_provider_calls": 6,
+      "provider_request_attempts": 6,
+      "provider_tool_items_raw": 6,
+      "provider_tool_calls_effective": 6,
+      "provider_requests": [
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 1,
+          "logical_request_sequence": 1,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-opus-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "reasoning_effort": "medium",
+          "requested_service_tier": "standard",
+          "served_model": "claude-opus-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 37269,
+          "cached_input_tokens": 10041,
+          "cache_write_input_tokens": 27226,
+          "cache_write_1h_input_tokens": 27226,
+          "output_tokens": 218,
+          "reasoning_output_tokens": 0,
+          "estimated_input_tokens": 40423,
+          "gate_input_tokens": 36261,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 40423,
+          "actual_context_utilization_millionths": 37487,
+          "estimated_usd_micros": 224184,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served",
+          "provider_tool_items_raw": 2,
+          "provider_tool_calls_effective": 2
+        },
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 2,
+          "logical_request_sequence": 2,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-opus-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "reasoning_effort": "medium",
+          "requested_service_tier": "standard",
+          "served_model": "claude-opus-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 43611,
+          "cached_input_tokens": 36920,
+          "cache_write_input_tokens": 6689,
+          "cache_write_1h_input_tokens": 6689,
+          "output_tokens": 348,
+          "reasoning_output_tokens": 0,
+          "estimated_input_tokens": 42910,
+          "gate_input_tokens": 41170,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 42910,
+          "actual_context_utilization_millionths": 43959,
+          "estimated_usd_micros": 67864,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served",
+          "provider_tool_items_raw": 2,
+          "provider_tool_calls_effective": 2
+        },
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 3,
+          "logical_request_sequence": 3,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-opus-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "reasoning_effort": "medium",
+          "requested_service_tier": "standard",
+          "served_model": "claude-opus-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 55273,
+          "cached_input_tokens": 43609,
+          "cache_write_input_tokens": 11662,
+          "cache_write_1h_input_tokens": 11662,
+          "output_tokens": 1093,
+          "reasoning_output_tokens": 907,
+          "estimated_input_tokens": 53376,
+          "gate_input_tokens": 50451,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 53376,
+          "actual_context_utilization_millionths": 56366,
+          "estimated_usd_micros": 123885,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served",
+          "provider_tool_items_raw": 1,
+          "provider_tool_calls_effective": 1
+        },
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 4,
+          "logical_request_sequence": 4,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-opus-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "reasoning_effort": "medium",
+          "requested_service_tier": "standard",
+          "served_model": "claude-opus-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 58334,
+          "cached_input_tokens": 55271,
+          "cache_write_input_tokens": 3061,
+          "cache_write_1h_input_tokens": 3061,
+          "output_tokens": 3877,
+          "reasoning_output_tokens": 882,
+          "estimated_input_tokens": 57270,
+          "gate_input_tokens": 56660,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 57270,
+          "actual_context_utilization_millionths": 62211,
+          "estimated_usd_micros": 113090,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served",
+          "provider_tool_items_raw": 1,
+          "provider_tool_calls_effective": 1
+        },
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 5,
+          "logical_request_sequence": 5,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-opus-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "reasoning_effort": "medium",
+          "requested_service_tier": "standard",
+          "served_model": "claude-opus-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 64251,
+          "cached_input_tokens": 58332,
+          "cache_write_input_tokens": 5917,
+          "cache_write_1h_input_tokens": 5917,
+          "output_tokens": 815,
+          "reasoning_output_tokens": 122,
+          "estimated_input_tokens": 62487,
+          "gate_input_tokens": 61220,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 62487,
+          "actual_context_utilization_millionths": 65066,
+          "estimated_usd_micros": 75310,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served"
+        },
+        {
+          "process_scope_id": "c680873f1deeaf45565e8cad292cbb42",
+          "sequence": 6,
+          "logical_request_sequence": 6,
+          "attempt": 1,
+          "lane": "memory_extraction",
+          "requested_provider": "claude_code",
+          "provider_profile": "claude-plan",
+          "requested_model": "claude-haiku-5-5",
+          "wire_protocol": "open_ai_chat_completions",
+          "requested_service_tier": "standard",
+          "served_model": "claude-haiku-5-5",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 9468,
+          "cached_input_tokens": 2743,
+          "cache_write_input_tokens": 6723,
+          "cache_write_1h_input_tokens": 6723,
+          "output_tokens": 456,
+          "reasoning_output_tokens": 452,
+          "estimated_input_tokens": 8962,
+          "raw_context_window_tokens": 1000000,
+          "effective_input_window_tokens": 938000,
+          "context_limit_source": "user override",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 2048,
+          "estimated_context_utilization_millionths": 11010,
+          "actual_context_utilization_millionths": 9924,
+          "estimated_usd_micros": 1599,
+          "usd_origin": "local_estimate",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "served"
+        }
+      ]
+    }
+  },
+  "provider": "claude_code",
+  "configured_model": "claude-opus-5-5",
+  "effective_model": "claude-opus-5-5",
+  "model_steps": 5,
+  "sandbox_degraded": false,
+  "approval_bypass": false
+}

@@ -1,0 +1,71 @@
+{
+  "server": "brave-search",
+  "verdicts": [
+    {
+      "probe": "handshake",
+      "status": "PASS",
+      "summary": "2 tools, all described with valid schemas",
+      "findings": []
+    },
+    {
+      "probe": "bad_args",
+      "status": "FAIL",
+      "summary": "brave_web_search: missing argument 'query' gave an error: \"Error: Invalid arguments for brave_web_search\" (and 5 more)",
+      "findings": [
+        "brave_web_search: missing argument 'query' gave an error: \"Error: Invalid arguments for brave_web_search\"",
+        "brave_web_search: wrong-typed argument 'query' gave an error: \"Error: Invalid arguments for brave_web_search\"",
+        "brave_web_search: unknown argument 'nw_unknown_argument' gave a success: \"Title: Result 1: an article about the query Description: A short summary of the page, as Brave shows it under the link. …\"",
+        "brave_local_search: missing argument 'query' gave an error: \"Error: Invalid arguments for brave_local_search\"",
+        "brave_local_search: wrong-typed argument 'query' gave an error: \"Error: Invalid arguments for brave_local_search\"",
+        "brave_local_search: unknown argument 'nw_unknown_argument' gave an error: \"Error: Rate limit exceeded\""
+      ]
+    },
+    {
+      "probe": "upstream_error",
+      "status": "FAIL",
+      "summary": "brave_web_search with upstream 401: the error does not say whether to retry (and 7 more)",
+      "findings": [
+        "brave_web_search with upstream 401: the error does not say whether to retry",
+        "brave_local_search with upstream 401: the error does not say whether to retry",
+        "brave_web_search with upstream 404: the error does not say whether to retry",
+        "brave_local_search with upstream 404: the error does not say whether to retry",
+        "brave_web_search with upstream 429: the error does not say whether to retry",
+        "brave_local_search with upstream 429: the error does not say whether to retry",
+        "brave_web_search with upstream 500: the error does not say whether to retry",
+        "brave_local_search with upstream 500: the error does not say whether to retry"
+      ]
+    },
+    {
+      "probe": "upstream_html",
+      "status": "FAIL",
+      "summary": "brave_web_search with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Brave API error: 502 Bad Gateway <!DOCTYPE html> <html><head><title>502 Bad Gateway</title></head><body><h1>502 B…\" (and 1 more)",
+      "findings": [
+        "brave_web_search with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Brave API error: 502 Bad Gateway <!DOCTYPE html> <html><head><title>502 Bad Gateway</title></head><body><h1>502 B…\"",
+        "brave_local_search with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Brave API error: 502 Bad Gateway <!DOCTYPE html> <html><head><title>502 Bad Gateway</title></head><body><h1>502 B…\""
+      ]
+    },
+    {
+      "probe": "upstream_hang",
+      "status": "FAIL",
+      "summary": "brave_web_search: no answer within 30 s of a hung upstream (and 1 more)",
+      "findings": [
+        "brave_web_search: no answer within 30 s of a hung upstream",
+        "brave_local_search: no answer within 30 s of a hung upstream"
+      ]
+    },
+    {
+      "probe": "odd_data",
+      "status": "FAIL",
+      "summary": "brave_web_search with a very large body returned 1899236 characters, over the 50000 limit",
+      "findings": [
+        "brave_web_search with a very large body returned 1899236 characters, over the 50000 limit"
+      ]
+    },
+    {
+      "probe": "secret_echo",
+      "status": "PASS",
+      "summary": "the fake token never appeared in 6 recordings",
+      "findings": []
+    }
+  ]
+}

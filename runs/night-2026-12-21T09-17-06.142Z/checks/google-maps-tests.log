@@ -1,0 +1,70 @@
+exit 0 after 274 ms
+
+blocked host programs: 0
+
+TAP version 13
+# Subtest: an upstream error
+    # Subtest: 401 with a json body is explained
+    ok 1 - 401 with a json body is explained
+      ---
+      duration_ms: 141.42962
+      type: 'test'
+      ...
+    # Subtest: 401 with a html body is explained
+    ok 2 - 401 with a html body is explained
+      ---
+      duration_ms: 133.043321
+      type: 'test'
+      ...
+    # Subtest: 404 with a json body is explained
+    ok 3 - 404 with a json body is explained
+      ---
+      duration_ms: 142.504717
+      type: 'test'
+      ...
+    # Subtest: 404 with a html body is explained
+    ok 4 - 404 with a html body is explained
+      ---
+      duration_ms: 140.47635
+      type: 'test'
+      ...
+    # Subtest: 429 with a json body is explained
+    ok 5 - 429 with a json body is explained
+      ---
+      duration_ms: 131.005504
+      type: 'test'
+      ...
+    # Subtest: 429 with a html body is explained
+    ok 6 - 429 with a html body is explained
+      ---
+      duration_ms: 134.720083
+      type: 'test'
+      ...
+    # Subtest: 500 with a json body is explained
+    ok 7 - 500 with a json body is explained
+      ---
+      duration_ms: 141.454236
+      type: 'test'
+      ...
+    # Subtest: 500 with a html body is explained
+    ok 8 - 500 with a html body is explained
+      ---
+      duration_ms: 137.161951
+      type: 'test'
+      ...
+    1..8
+ok 1 - an upstream error
+  ---
+  duration_ms: 154.823605
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 243.531084
+

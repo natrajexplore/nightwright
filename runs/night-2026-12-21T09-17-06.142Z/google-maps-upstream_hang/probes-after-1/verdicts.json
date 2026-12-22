@@ -1,0 +1,117 @@
+{
+  "server": "google-maps",
+  "verdicts": [
+    {
+      "probe": "handshake",
+      "status": "PASS",
+      "summary": "7 tools, all described with valid schemas",
+      "findings": []
+    },
+    {
+      "probe": "bad_args",
+      "status": "FAIL",
+      "summary": "maps_geocode: missing argument 'address' gave a success: \"{ \"location\": { \"lat\": 37.4224764, \"lng\": -122.0842499 }, \"formatted_address\": \"1600 Amphitheatre Pkwy, Mountain View, C…\" (and 18 more)",
+      "findings": [
+        "maps_geocode: missing argument 'address' gave a success: \"{ \"location\": { \"lat\": 37.4224764, \"lng\": -122.0842499 }, \"formatted_address\": \"1600 Amphitheatre Pkwy, Mountain View, C…\"",
+        "maps_geocode: wrong-typed argument 'address' gave a success: \"{ \"location\": { \"lat\": 37.4224764, \"lng\": -122.0842499 }, \"formatted_address\": \"1600 Amphitheatre Pkwy, Mountain View, C…\"",
+        "maps_geocode: unknown argument 'nw_unknown_argument' gave a success: \"{ \"location\": { \"lat\": 37.4224764, \"lng\": -122.0842499 }, \"formatted_address\": \"1600 Amphitheatre Pkwy, Mountain View, C…\"",
+        "maps_reverse_geocode: missing argument 'latitude' gave a success: \"{ \"formatted_address\": \"1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA\", \"place_id\": \"ChIJ2eUgeAK6j4ARbn5u_wAGqWA1…\"",
+        "maps_reverse_geocode: wrong-typed argument 'latitude' gave a success: \"{ \"formatted_address\": \"1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA\", \"place_id\": \"ChIJ2eUgeAK6j4ARbn5u_wAGqWA1…\"",
+        "maps_reverse_geocode: unknown argument 'nw_unknown_argument' gave a success: \"{ \"formatted_address\": \"1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA\", \"place_id\": \"ChIJ2eUgeAK6j4ARbn5u_wAGqWA1…\"",
+        "maps_search_places: missing argument 'query' gave a success: \"{ \"places\": [ { \"name\": \"Blue Bottle Coffee 1\", \"formatted_address\": \"1 Market St, San Francisco, CA 94103, USA\", \"locat…\"",
+        "maps_search_places: wrong-typed argument 'query' gave a success: \"{ \"places\": [ { \"name\": \"Blue Bottle Coffee 1\", \"formatted_address\": \"1 Market St, San Francisco, CA 94103, USA\", \"locat…\"",
+        "maps_search_places: unknown argument 'nw_unknown_argument' gave a success: \"{ \"places\": [ { \"name\": \"Blue Bottle Coffee 1\", \"formatted_address\": \"1 Market St, San Francisco, CA 94103, USA\", \"locat…\"",
+        "maps_place_details: missing argument 'place_id' gave a success: \"{ \"name\": \"Blue Bottle Coffee\", \"formatted_address\": \"66 Mint St, San Francisco, CA 94103, USA\", \"location\": { \"lat\": 37…\"",
+        "maps_place_details: wrong-typed argument 'place_id' gave a success: \"{ \"name\": \"Blue Bottle Coffee\", \"formatted_address\": \"66 Mint St, San Francisco, CA 94103, USA\", \"location\": { \"lat\": 37…\"",
+        "maps_place_details: unknown argument 'nw_unknown_argument' gave a success: \"{ \"name\": \"Blue Bottle Coffee\", \"formatted_address\": \"66 Mint St, San Francisco, CA 94103, USA\", \"location\": { \"lat\": 37…\"",
+        "maps_distance_matrix: missing argument 'origins' gave an error: \"Error: Cannot read properties of undefined (reading 'join')\"",
+        "maps_distance_matrix: unknown argument 'nw_unknown_argument' gave a success: \"{ \"origin_addresses\": [ \"Seattle, WA, USA\" ], \"destination_addresses\": [ \"Vancouver, BC, Canada\" ], \"results\": [ { \"elem…\"",
+        "maps_elevation: missing argument 'locations' gave an error: \"Error: Cannot read properties of undefined (reading 'map')\"",
+        "maps_elevation: unknown argument 'nw_unknown_argument' gave a success: \"{ \"results\": [ { \"elevation\": 8730.5, \"location\": { \"lat\": 27.9881, \"lng\": 86.925 }, \"resolution\": 152.7 }, { \"elevation…\"",
+        "maps_directions: missing argument 'origin' gave a success: \"{ \"routes\": [ { \"summary\": \"I-95 S (1)\", \"distance\": { \"text\": \"346 km\", \"value\": 346000 }, \"duration\": { \"text\": \"3 hou…\"",
+        "maps_directions: wrong-typed argument 'origin' gave a success: \"{ \"routes\": [ { \"summary\": \"I-95 S (1)\", \"distance\": { \"text\": \"346 km\", \"value\": 346000 }, \"duration\": { \"text\": \"3 hou…\"",
+        "maps_directions: unknown argument 'nw_unknown_argument' gave a success: \"{ \"routes\": [ { \"summary\": \"I-95 S (1)\", \"distance\": { \"text\": \"346 km\", \"value\": 346000 }, \"duration\": { \"text\": \"3 hou…\""
+      ]
+    },
+    {
+      "probe": "upstream_error",
+      "status": "FAIL",
+      "summary": "maps_geocode with upstream 401: the error does not say what happened (401) (and 27 more)",
+      "findings": [
+        "maps_geocode with upstream 401: the error does not say what happened (401)",
+        "maps_reverse_geocode with upstream 401: the error does not say what happened (401)",
+        "maps_search_places with upstream 401: the error does not say what happened (401)",
+        "maps_place_details with upstream 401: the error does not say what happened (401)",
+        "maps_distance_matrix with upstream 401: the error does not say what happened (401)",
+        "maps_elevation with upstream 401: the error does not say what happened (401)",
+        "maps_directions with upstream 401: the error does not say what happened (401)",
+        "maps_geocode with upstream 404: the error does not say what happened (404)",
+        "maps_reverse_geocode with upstream 404: the error does not say what happened (404)",
+        "maps_search_places with upstream 404: the error does not say what happened (404)",
+        "maps_place_details with upstream 404: the error does not say what happened (404)",
+        "maps_distance_matrix with upstream 404: the error does not say what happened (404)",
+        "maps_elevation with upstream 404: the error does not say what happened (404)",
+        "maps_directions with upstream 404: the error does not say what happened (404)",
+        "maps_geocode with upstream 429: the error does not say what happened (429)",
+        "maps_reverse_geocode with upstream 429: the error does not say what happened (429)",
+        "maps_search_places with upstream 429: the error does not say what happened (429)",
+        "maps_place_details with upstream 429: the error does not say what happened (429)",
+        "maps_distance_matrix with upstream 429: the error does not say what happened (429)",
+        "maps_elevation with upstream 429: the error does not say what happened (429)",
+        "maps_directions with upstream 429: the error does not say what happened (429)",
+        "maps_geocode with upstream 500: the error does not say what happened (500)",
+        "maps_reverse_geocode with upstream 500: the error does not say what happened (500)",
+        "maps_search_places with upstream 500: the error does not say what happened (500)",
+        "maps_place_details with upstream 500: the error does not say what happened (500)",
+        "maps_distance_matrix with upstream 500: the error does not say what happened (500)",
+        "maps_elevation with upstream 500: the error does not say what happened (500)",
+        "maps_directions with upstream 500: the error does not say what happened (500)"
+      ]
+    },
+    {
+      "probe": "upstream_html",
+      "status": "FAIL",
+      "summary": "maps_geocode with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\" (and 6 more)",
+      "findings": [
+        "maps_geocode with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\"",
+        "maps_reverse_geocode with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\"",
+        "maps_search_places with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\"",
+        "maps_place_details with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\"",
+        "maps_distance_matrix with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\"",
+        "maps_elevation with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\"",
+        "maps_directions with a 502 HTML page gave a raw parse error or HTML: an error: \"Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON\""
+      ]
+    },
+    {
+      "probe": "upstream_hang",
+      "status": "PASS",
+      "summary": "7 hung calls, each given up within 30 s",
+      "findings": []
+    },
+    {
+      "probe": "odd_data",
+      "status": "FAIL",
+      "summary": "maps_geocode with missing fields gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading 'location')\" (and 11 more)",
+      "findings": [
+        "maps_geocode with missing fields gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading 'location')\"",
+        "maps_search_places with missing fields gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading 'location')\"",
+        "maps_place_details with missing fields gave a broken answer: an error: \"Place details request failed: undefined\"",
+        "maps_distance_matrix with missing fields gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading 'map')\"",
+        "maps_directions with missing fields gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading '0')\"",
+        "maps_geocode with a very large body: the output is not labelled as limited",
+        "maps_reverse_geocode with a very large body: the output is not labelled as limited",
+        "maps_search_places with a very large body returned 3681322 characters, over the 50000 limit",
+        "maps_place_details with a very large body returned 3478588 characters, over the 50000 limit",
+        "maps_distance_matrix with a very large body returned 5708588 characters, over the 50000 limit",
+        "maps_elevation with a very large body returned 4492483 characters, over the 50000 limit",
+        "maps_directions with a very large body returned 3962362 characters, over the 50000 limit"
+      ]
+    },
+    {
+      "probe": "secret_echo",
+      "status": "PASS",
+      "summary": "the fake token never appeared in 6 recordings",
+      "findings": []
+    }
+  ]
+}

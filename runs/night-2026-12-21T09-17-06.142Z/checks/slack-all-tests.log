@@ -1,0 +1,245 @@
+exit 0 after 20358 ms
+
+blocked host programs: 0
+
+TAP version 13
+# Subtest: bad arguments
+    # Subtest: slack_list_channels rejects missing, wrong-typed and unknown arguments
+    ok 1 - slack_list_channels rejects missing, wrong-typed and unknown arguments
+      ---
+      duration_ms: 203.243018
+      type: 'test'
+      ...
+    # Subtest: slack_post_message rejects missing, wrong-typed and unknown arguments
+    ok 2 - slack_post_message rejects missing, wrong-typed and unknown arguments
+      ---
+      duration_ms: 210.768329
+      type: 'test'
+      ...
+    # Subtest: slack_reply_to_thread rejects missing, wrong-typed and unknown arguments
+    ok 3 - slack_reply_to_thread rejects missing, wrong-typed and unknown arguments
+      ---
+      duration_ms: 223.948295
+      type: 'test'
+      ...
+    # Subtest: slack_add_reaction rejects missing, wrong-typed and unknown arguments
+    ok 4 - slack_add_reaction rejects missing, wrong-typed and unknown arguments
+      ---
+      duration_ms: 202.800674
+      type: 'test'
+      ...
+    # Subtest: slack_get_channel_history rejects missing, wrong-typed and unknown arguments
+    ok 5 - slack_get_channel_history rejects missing, wrong-typed and unknown arguments
+      ---
+      duration_ms: 206.7694
+      type: 'test'
+      ...
+    # Subtest: slack_get_thread_replies rejects missing, wrong-typed and unknown arguments
+    ok 6 - slack_get_thread_replies rejects missing, wrong-typed and unknown arguments
+      ---
+      duration_ms: 196.79217
+      type: 'test'
+      ...
+    # Subtest: slack_get_users rejects missing, wrong-typed and unknown arguments
+    ok 7 - slack_get_users rejects missing, wrong-typed and unknown arguments
+      ---
+      duration_ms: 198.619414
+      type: 'test'
+      ...
+    # Subtest: slack_get_user_profile rejects missing, wrong-typed and unknown arguments
+    ok 8 - slack_get_user_profile rejects missing, wrong-typed and unknown arguments
+      ---
+      duration_ms: 209.647714
+      type: 'test'
+      ...
+    1..8
+ok 1 - bad arguments
+  ---
+  duration_ms: 233.67055
+  type: 'suite'
+  ...
+# Subtest: rejects a missing argument
+ok 2 - rejects a missing argument
+  ---
+  duration_ms: 1.282139
+  type: 'test'
+  ...
+# Subtest: rejects an empty required argument
+ok 3 - rejects an empty required argument
+  ---
+  duration_ms: 0.208924
+  type: 'test'
+  ...
+# Subtest: rejects a wrong-typed argument
+ok 4 - rejects a wrong-typed argument
+  ---
+  duration_ms: 0.094844
+  type: 'test'
+  ...
+# Subtest: rejects null
+ok 5 - rejects null
+  ---
+  duration_ms: 0.079923
+  type: 'test'
+  ...
+# Subtest: rejects an array
+ok 6 - rejects an array
+  ---
+  duration_ms: 0.086719
+  type: 'test'
+  ...
+# Subtest: rejects a name inherited from Object
+ok 7 - rejects a name inherited from Object
+  ---
+  duration_ms: 0.080717
+  type: 'test'
+  ...
+# Subtest: rejects a misspelt argument
+ok 8 - rejects a misspelt argument
+  ---
+  duration_ms: 0.092431
+  type: 'test'
+  ...
+# Subtest: accepts valid arguments, with or without the optional ones
+ok 9 - accepts valid arguments, with or without the optional ones
+  ---
+  duration_ms: 0.261928
+  type: 'test'
+  ...
+# Subtest: the server answers {"name":"slack_get_user_profile"} with an error
+ok 10 - the server answers {"name":"slack_get_user_profile"} with an error
+  ---
+  duration_ms: 197.420384
+  type: 'test'
+  ...
+# Subtest: the server answers {"name":"slack_list_channels"} with an error
+ok 11 - the server answers {"name":"slack_list_channels"} with an error
+  ---
+  duration_ms: 100.966199
+  type: 'test'
+  ...
+# Subtest: the server answers {"name":"no_such_tool","arguments":{}} with an error
+ok 12 - the server answers {"name":"no_such_tool","arguments":{}} with an error
+  ---
+  duration_ms: 89.397706
+  type: 'test'
+  ...
+# Subtest: every tool limits and labels a very large upstream body
+ok 13 - every tool limits and labels a very large upstream body
+  ---
+  duration_ms: 367.727501
+  type: 'test'
+  ...
+# Subtest: passes a small answer on unchanged
+ok 14 - passes a small answer on unchanged
+  ---
+  duration_ms: 1.470324
+  type: 'test'
+  ...
+# Subtest: cuts only answers over the limit
+ok 15 - cuts only answers over the limit
+  ---
+  duration_ms: 0.886664
+  type: 'test'
+  ...
+# Subtest: does not cut an emoji in half
+ok 16 - does not cut an emoji in half
+  ---
+  duration_ms: 0.908086
+  type: 'test'
+  ...
+# Subtest: explains an upstream 401
+ok 17 - explains an upstream 401
+  ---
+  duration_ms: 3.456965
+  type: 'test'
+  ...
+# Subtest: explains an upstream 404
+ok 18 - explains an upstream 404
+  ---
+  duration_ms: 0.277216
+  type: 'test'
+  ...
+# Subtest: explains an upstream 429 with Retry-After
+ok 19 - explains an upstream 429 with Retry-After
+  ---
+  duration_ms: 0.606714
+  type: 'test'
+  ...
+# Subtest: explains an upstream 429 without Retry-After
+ok 20 - explains an upstream 429 without Retry-After
+  ---
+  duration_ms: 0.192656
+  type: 'test'
+  ...
+# Subtest: explains an upstream 500 on a read
+ok 21 - explains an upstream 500 on a read
+  ---
+  duration_ms: 0.29736
+  type: 'test'
+  ...
+# Subtest: explains an upstream 503 on a write
+ok 22 - explains an upstream 503 on a write
+  ---
+  duration_ms: 0.239297
+  type: 'test'
+  ...
+# Subtest: accepts a successful response
+ok 23 - accepts a successful response
+  ---
+  duration_ms: 0.335848
+  type: 'test'
+  ...
+# Subtest: the server still passes a successful answer through
+ok 24 - the server still passes a successful answer through
+  ---
+  duration_ms: 205.237946
+  type: 'test'
+  ...
+# Subtest: upstream HTTP failures
+    # Subtest: every tool reports an upstream 401 as an isError result with retry advice
+    ok 1 - every tool reports an upstream 401 as an isError result with retry advice
+      ---
+      duration_ms: 207.727346
+      type: 'test'
+      ...
+    # Subtest: every tool reports an upstream 404 as an isError result with retry advice
+    ok 2 - every tool reports an upstream 404 as an isError result with retry advice
+      ---
+      duration_ms: 181.251752
+      type: 'test'
+      ...
+    # Subtest: every tool reports an upstream 429 as an isError result with retry advice
+    ok 3 - every tool reports an upstream 429 as an isError result with retry advice
+      ---
+      duration_ms: 197.946841
+      type: 'test'
+      ...
+    # Subtest: every tool reports an upstream 500 as an isError result with retry advice
+    ok 4 - every tool reports an upstream 500 as an isError result with retry advice
+      ---
+      duration_ms: 200.365543
+      type: 'test'
+      ...
+    1..4
+ok 25 - upstream HTTP failures
+  ---
+  duration_ms: 210.978368
+  type: 'suite'
+  ...
+# Subtest: every tool returns an isError result within 30 s when the Slack API hangs
+ok 26 - every tool returns an isError result within 30 s when the Slack API hangs
+  ---
+  duration_ms: 20194.510051
+  type: 'test'
+  ...
+1..26
+# tests 36
+# suites 2
+# pass 36
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 20326.784952
+

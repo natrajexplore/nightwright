@@ -1,0 +1,99 @@
+exit 0 after 668 ms
+
+blocked host programs: 0
+
+TAP version 13
+# Subtest: describes an upstream 400
+ok 1 - describes an upstream 400
+  ---
+  duration_ms: 0.756839
+  type: 'test'
+  ...
+# Subtest: describes an upstream 401
+ok 2 - describes an upstream 401
+  ---
+  duration_ms: 0.096875
+  type: 'test'
+  ...
+# Subtest: describes an upstream 403
+ok 3 - describes an upstream 403
+  ---
+  duration_ms: 0.062674
+  type: 'test'
+  ...
+# Subtest: describes an upstream 404
+ok 4 - describes an upstream 404
+  ---
+  duration_ms: 0.107205
+  type: 'test'
+  ...
+# Subtest: describes an upstream 408
+ok 5 - describes an upstream 408
+  ---
+  duration_ms: 0.178369
+  type: 'test'
+  ...
+# Subtest: describes an upstream 429
+ok 6 - describes an upstream 429
+  ---
+  duration_ms: 0.057877
+  type: 'test'
+  ...
+# Subtest: describes an upstream 500
+ok 7 - describes an upstream 500
+  ---
+  duration_ms: 0.13688
+  type: 'test'
+  ...
+# Subtest: describes an upstream 599
+ok 8 - describes an upstream 599
+  ---
+  duration_ms: 0.078763
+  type: 'test'
+  ...
+# Subtest: keeps JSON details and leaves out an HTML page
+ok 9 - keeps JSON details and leaves out an HTML page
+  ---
+  duration_ms: 0.324091
+  type: 'test'
+  ...
+# Subtest: the SDK reports upstream errors and still returns successes
+ok 10 - the SDK reports upstream errors and still returns successes
+  ---
+  duration_ms: 3.924512
+  type: 'test'
+  ...
+# Subtest: generate_image explains an upstream 401
+ok 11 - generate_image explains an upstream 401
+  ---
+  duration_ms: 140.623341
+  type: 'test'
+  ...
+# Subtest: generate_image explains an upstream 404
+ok 12 - generate_image explains an upstream 404
+  ---
+  duration_ms: 137.720483
+  type: 'test'
+  ...
+# Subtest: generate_image explains an upstream 429
+ok 13 - generate_image explains an upstream 429
+  ---
+  duration_ms: 134.930017
+  type: 'test'
+  ...
+# Subtest: generate_image explains an upstream 500
+ok 14 - generate_image explains an upstream 500
+  ---
+  duration_ms: 137.763058
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 637.244161
+

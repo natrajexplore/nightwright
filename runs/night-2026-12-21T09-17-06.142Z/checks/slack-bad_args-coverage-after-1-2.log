@@ -1,0 +1,71 @@
+exit 0 after 20744 ms
+
+blocked host programs: 0
+
+▶ bad arguments
+  ✔ slack_list_channels rejects missing, wrong-typed and unknown arguments (336.001693ms)
+  ✔ slack_post_message rejects missing, wrong-typed and unknown arguments (349.30733ms)
+  ✔ slack_reply_to_thread rejects missing, wrong-typed and unknown arguments (351.154799ms)
+  ✔ slack_add_reaction rejects missing, wrong-typed and unknown arguments (310.619624ms)
+  ✔ slack_get_channel_history rejects missing, wrong-typed and unknown arguments (353.47176ms)
+  ✔ slack_get_thread_replies rejects missing, wrong-typed and unknown arguments (365.828475ms)
+  ✔ slack_get_users rejects missing, wrong-typed and unknown arguments (349.942152ms)
+  ✔ slack_get_user_profile rejects missing, wrong-typed and unknown arguments (346.812814ms)
+✔ bad arguments (386.573694ms)
+✔ rejects a missing argument (1.755899ms)
+✔ rejects an empty required argument (0.19275ms)
+✔ rejects a wrong-typed argument (0.104565ms)
+✔ rejects null (0.084393ms)
+✔ rejects an array (0.074894ms)
+✔ rejects a name inherited from Object (0.077174ms)
+✔ rejects a misspelt argument (0.075249ms)
+✔ accepts valid arguments, with or without the optional ones (0.241336ms)
+✔ the server answers {"name":"slack_get_user_profile"} with an error (364.192441ms)
+✔ the server answers {"name":"slack_list_channels"} with an error (151.275035ms)
+✔ the server answers {"name":"no_such_tool","arguments":{}} with an error (139.327654ms)
+✔ explains an upstream 401 (4.952088ms)
+✔ explains an upstream 404 (0.366854ms)
+✔ explains an upstream 429 with Retry-After (1.29154ms)
+✔ explains an upstream 429 without Retry-After (0.325175ms)
+✔ explains an upstream 500 on a read (0.353861ms)
+✔ explains an upstream 503 on a write (0.251954ms)
+✔ accepts a successful response (0.374355ms)
+✔ the server still passes a successful answer through (381.5023ms)
+▶ upstream HTTP failures
+  ✔ every tool reports an upstream 401 as an isError result with retry advice (337.724576ms)
+  ✔ every tool reports an upstream 404 as an isError result with retry advice (335.671248ms)
+  ✔ every tool reports an upstream 429 as an isError result with retry advice (363.280375ms)
+  ✔ every tool reports an upstream 500 as an isError result with retry advice (349.447713ms)
+✔ upstream HTTP failures (371.711782ms)
+✔ every tool returns an isError result within 30 s when the Slack API hangs (20314.457138ms)
+ℹ tests 32
+ℹ suites 2
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20506.707183
+ℹ start of coverage report
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ file                     | line % | branch % | funcs % | uncovered lines
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ ..                       |        |          |         | 
+ℹ  ..                      |        |          |         | 
+ℹ   ..                     |        |          |         | 
+ℹ    ..                    |        |          |         | 
+ℹ     src                  |        |          |         | 
+ℹ      upstream            |        |          |         | 
+ℹ       headers.ts         | 100.00 |    66.67 |  100.00 | 
+ℹ       host-guard.ts      |  53.29 |    33.33 |    8.33 | 66-68 72-73 75-77 81-83 85-89 91-99 103-107 111-120 122-124 128-158 162-165
+ℹ       preload.ts         |  80.49 |   100.00 |    0.00 | 17 22-28
+ℹ       redirect.ts        |  57.60 |    80.00 |   37.50 | 66-68 70-72 74-77 81-91 94-101 103-106 108-110 114-126 128-130 138-144 150-156 163-165 171-190 196-205 209-213 229-230
+ℹ       spawn-guard.ts     |  90.63 |    84.62 |   57.14 | 50-58 93-95
+ℹ check-arguments.ts       |  85.71 |   100.00 |  100.00 | 1 3-6
+ℹ index.ts                 |  90.58 |    67.65 |   82.35 | 1 259-260 266-293 323-324 341-342 358-359 372-373 383-384 389-390 403-404 413-417 559-560 571-572
+ℹ upstream-error.ts        | 100.00 |   100.00 |  100.00 | 
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ all files                |  78.65 |    78.79 |   52.56 | 
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ end of coverage report
+

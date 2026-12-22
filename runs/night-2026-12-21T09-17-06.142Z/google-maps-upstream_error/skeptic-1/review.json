@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"I could not refute it: `fetchJson` now throws on any non-2xx status with the HTTP code, status-specific retry advice and the API's own reason, and the probes show this as `isError` results for all 28 upstream errors. The 20 s abort still covers reading the error body, because `signal.aborted` is still checked in the catch. The regression test asserts the status, the retry advice and `isError` for all 7 tools, and the diff has no test special-casing, removed behaviour or new key exposure.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "I could not refute it: `fetchJson` now throws on any non-2xx status with the HTTP code, status-specific retry advice and the API's own reason, and the probes show this as `isError` results for all 28 upstream errors. The 20 s abort still covers reading the error body, because `signal.aborted` is still checked in the catch. The regression test asserts the status, the retry advice and `isError` for all 7 tools, and the diff has no test special-casing, removed behaviour or new key exposure."
+  }
+}

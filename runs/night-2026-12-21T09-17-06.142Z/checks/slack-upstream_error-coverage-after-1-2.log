@@ -1,0 +1,49 @@
+exit 0 after 20587 ms
+
+blocked host programs: 0
+
+✔ explains an upstream 401 (6.122088ms)
+✔ explains an upstream 404 (0.267732ms)
+✔ explains an upstream 429 with Retry-After (0.635601ms)
+✔ explains an upstream 429 without Retry-After (0.162253ms)
+✔ explains an upstream 500 on a read (0.195309ms)
+✔ explains an upstream 503 on a write (0.169908ms)
+✔ accepts a successful response (0.365823ms)
+✔ the server still passes a successful answer through (198.897317ms)
+▶ upstream HTTP failures
+  ✔ every tool reports an upstream 401 as an isError result with retry advice (170.395916ms)
+  ✔ every tool reports an upstream 404 as an isError result with retry advice (173.089992ms)
+  ✔ every tool reports an upstream 429 as an isError result with retry advice (161.837091ms)
+  ✔ every tool reports an upstream 500 as an isError result with retry advice (179.078966ms)
+✔ upstream HTTP failures (189.308808ms)
+✔ every tool returns an isError result within 30 s when the Slack API hangs (20179.977017ms)
+ℹ tests 13
+ℹ suites 1
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20341.703526
+ℹ start of coverage report
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ file                    | line % | branch % | funcs % | uncovered lines
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ ..                      |        |          |         | 
+ℹ  ..                     |        |          |         | 
+ℹ   ..                    |        |          |         | 
+ℹ    ..                   |        |          |         | 
+ℹ     src                 |        |          |         | 
+ℹ      upstream           |        |          |         | 
+ℹ       headers.ts        | 100.00 |    66.67 |  100.00 | 
+ℹ       host-guard.ts     |  53.29 |    33.33 |    8.33 | 66-68 72-73 75-77 81-83 85-89 91-99 103-107 111-120 122-124 128-158 162-165
+ℹ       preload.ts        |  80.49 |   100.00 |    0.00 | 17 22-28
+ℹ       redirect.ts       |  57.60 |    80.00 |   37.50 | 66-68 70-72 74-77 81-91 94-101 103-106 108-110 114-126 128-130 138-144 150-156 163-165 171-190 196-205 209-213 229-230
+ℹ       spawn-guard.ts    |  85.16 |    84.62 |   57.14 | 50-58 93-95 107-113
+ℹ index.ts                |  85.74 |    61.11 |   81.25 | 1 247-248 254-281 311-312 329-330 346-347 360-361 371-372 377-378 391-392 401-405 428-429 447-450 551 554-566 571-583 594-595
+ℹ upstream-error.ts       | 100.00 |   100.00 |  100.00 | 
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ all files               |  75.74 |    72.73 |   47.89 | 
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ end of coverage report
+

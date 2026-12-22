@@ -1,0 +1,319 @@
+{
+  "format": "nightwright.recording/1",
+  "probe": "upstream_html",
+  "server": "brave-search",
+  "startedAt": "2026-12-21T09:52:49.819Z",
+  "limits": {
+    "callTimeoutMs": 15000,
+    "hangLimitMs": 30000,
+    "hangGraceMs": 5000,
+    "outputLimitChars": 50000,
+    "hangSessions": 8,
+    "callGapMs": 1100
+  },
+  "secretMarker": "aa1720404bd9e5220f80706b",
+  "connect": {
+    "ok": true
+  },
+  "tools": [
+    {
+      "name": "brave_web_search",
+      "description": "Performs a web search using the Brave Search API, ideal for general queries, news, articles, and online content. Use this for broad information gathering, recent events, or when you need diverse web sources. Supports pagination, content filtering, and freshness controls. Maximum 20 results per request, with offset for pagination. ",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query (max 400 chars, 50 words)"
+          },
+          "count": {
+            "type": "number",
+            "description": "Number of results (1-20, default 10)",
+            "default": 10
+          },
+          "offset": {
+            "type": "number",
+            "description": "Pagination offset (max 9, default 0)",
+            "default": 0
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "brave_local_search",
+      "description": "Searches for local businesses and places using Brave's Local Search API. Best for queries related to physical locations, businesses, restaurants, services, etc. Returns detailed information including:\n- Business names and addresses\n- Ratings and review counts\n- Phone numbers and opening hours\nUse this when the query implies 'near me' or mentions specific locations. Automatically falls back to web search if no local results are found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Local search query (e.g. 'pizza near Central Park')"
+          },
+          "count": {
+            "type": "number",
+            "description": "Number of results (1-20, default 5)",
+            "default": 5
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 169,
+      "durationMs": 2,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "brave_web_search",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 1272,
+      "durationMs": 30,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Brave API error: 502 Bad Gateway\n<!DOCTYPE html>\n<html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1><p>The upstream server is unavailable.</p></body></html>\n"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "brave_local_search",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 2403,
+      "durationMs": 8,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Brave API error: 502 Bad Gateway\n<!DOCTYPE html>\n<html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1><p>The upstream server is unavailable.</p></body></html>\n"
+      }
+    }
+  ],
+  "messages": [
+    {
+      "t": 7,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      }
+    },
+    {
+      "t": 169,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "example-servers/brave-search",
+            "version": "0.1.0"
+          }
+        }
+      }
+    },
+    {
+      "t": 169,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      }
+    },
+    {
+      "t": 169,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      }
+    },
+    {
+      "t": 171,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "brave_web_search",
+              "description": "Performs a web search using the Brave Search API, ideal for general queries, news, articles, and online content. Use this for broad information gathering, recent events, or when you need diverse web sources. Supports pagination, content filtering, and freshness controls. Maximum 20 results per request, with offset for pagination. ",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query (max 400 chars, 50 words)"
+                  },
+                  "count": {
+                    "type": "number",
+                    "description": "Number of results (1-20, default 10)",
+                    "default": 10
+                  },
+                  "offset": {
+                    "type": "number",
+                    "description": "Pagination offset (max 9, default 0)",
+                    "default": 0
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "brave_local_search",
+              "description": "Searches for local businesses and places using Brave's Local Search API. Best for queries related to physical locations, businesses, restaurants, services, etc. Returns detailed information including:\n- Business names and addresses\n- Ratings and review counts\n- Phone numbers and opening hours\nUse this when the query implies 'near me' or mentions specific locations. Automatically falls back to web search if no local results are found.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Local search query (e.g. 'pizza near Central Park')"
+                  },
+                  "count": {
+                    "type": "number",
+                    "description": "Number of results (1-20, default 5)",
+                    "default": 5
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 1272,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "brave_web_search",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      }
+    },
+    {
+      "t": 1301,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Brave API error: 502 Bad Gateway\n<!DOCTYPE html>\n<html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1><p>The upstream server is unavailable.</p></body></html>\n"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 2403,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "brave_local_search",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 3
+      }
+    },
+    {
+      "t": 2411,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Brave API error: 502 Bad Gateway\n<!DOCTYPE html>\n<html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1><p>The upstream server is unavailable.</p></body></html>\n"
+            }
+          ],
+          "isError": true
+        }
+      }
+    }
+  ],
+  "stderr": "Brave Search MCP Server running on stdio\n",
+  "upstream": [
+    {
+      "t": 1293,
+      "method": "GET",
+      "host": "https://api.search.brave.com",
+      "path": "/res/v1/web/search?q=nightwright&count=10&offset=0",
+      "recognised": true
+    },
+    {
+      "t": 2408,
+      "method": "GET",
+      "host": "https://api.search.brave.com",
+      "path": "/res/v1/web/search?q=nightwright&search_lang=en&result_filter=locations&count=5",
+      "recognised": true
+    }
+  ],
+  "blockedPrograms": [],
+  "bodyLimitChars": 16384,
+  "truncations": []
+}

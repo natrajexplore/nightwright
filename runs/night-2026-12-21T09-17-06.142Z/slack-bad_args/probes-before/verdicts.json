@@ -1,0 +1,73 @@
+{
+  "server": "slack",
+  "verdicts": [
+    {
+      "probe": "handshake",
+      "status": "PASS",
+      "summary": "8 tools, all described with valid schemas",
+      "findings": []
+    },
+    {
+      "probe": "bad_args",
+      "status": "FAIL",
+      "summary": "slack_list_channels: wrong-typed argument 'limit' gave a success: \"{\"ok\":true}\" (and 15 more)",
+      "findings": [
+        "slack_list_channels: wrong-typed argument 'limit' gave a success: \"{\"ok\":true}\"",
+        "slack_list_channels: unknown argument 'nw_unknown_argument' gave a success: \"{\"ok\":true}\"",
+        "slack_post_message: wrong-typed argument 'channel_id' gave a success: \"{\"ok\":true}\"",
+        "slack_post_message: unknown argument 'nw_unknown_argument' gave a success: \"{\"ok\":true}\"",
+        "slack_reply_to_thread: wrong-typed argument 'channel_id' gave a success: \"{\"ok\":true}\"",
+        "slack_reply_to_thread: unknown argument 'nw_unknown_argument' gave a success: \"{\"ok\":true}\"",
+        "slack_add_reaction: wrong-typed argument 'channel_id' gave a success: \"{\"ok\":true}\"",
+        "slack_add_reaction: unknown argument 'nw_unknown_argument' gave a success: \"{\"ok\":true}\"",
+        "slack_get_channel_history: wrong-typed argument 'channel_id' gave a success: \"{\"ok\":true}\"",
+        "slack_get_channel_history: unknown argument 'nw_unknown_argument' gave a success: \"{\"ok\":true}\"",
+        "slack_get_thread_replies: wrong-typed argument 'channel_id' gave a success: \"{\"ok\":true}\"",
+        "slack_get_thread_replies: unknown argument 'nw_unknown_argument' gave a success: \"{\"ok\":true}\"",
+        "slack_get_users: wrong-typed argument 'cursor' gave a success: \"{\"ok\":true}\"",
+        "slack_get_users: unknown argument 'nw_unknown_argument' gave a success: \"{\"ok\":true}\"",
+        "slack_get_user_profile: wrong-typed argument 'user_id' gave a success: \"{\"ok\":true}\"",
+        "slack_get_user_profile: unknown argument 'nw_unknown_argument' gave a success: \"{\"ok\":true}\""
+      ]
+    },
+    {
+      "probe": "upstream_error",
+      "status": "PASS",
+      "summary": "32 upstream errors, each explained with retry advice",
+      "findings": []
+    },
+    {
+      "probe": "upstream_html",
+      "status": "PASS",
+      "summary": "8 HTML error pages, each turned into a readable error",
+      "findings": []
+    },
+    {
+      "probe": "upstream_hang",
+      "status": "PASS",
+      "summary": "8 hung calls, each given up within 30 s",
+      "findings": []
+    },
+    {
+      "probe": "odd_data",
+      "status": "FAIL",
+      "summary": "slack_list_channels with a very large body returned 2877789 characters, over the 50000 limit (and 7 more)",
+      "findings": [
+        "slack_list_channels with a very large body returned 2877789 characters, over the 50000 limit",
+        "slack_post_message with a very large body returned 2877789 characters, over the 50000 limit",
+        "slack_reply_to_thread with a very large body returned 2877789 characters, over the 50000 limit",
+        "slack_add_reaction with a very large body returned 2877789 characters, over the 50000 limit",
+        "slack_get_channel_history with a very large body returned 2877789 characters, over the 50000 limit",
+        "slack_get_thread_replies with a very large body returned 2877789 characters, over the 50000 limit",
+        "slack_get_users with a very large body returned 2877789 characters, over the 50000 limit",
+        "slack_get_user_profile with a very large body returned 2877789 characters, over the 50000 limit"
+      ]
+    },
+    {
+      "probe": "secret_echo",
+      "status": "PASS",
+      "summary": "the fake token never appeared in 6 recordings",
+      "findings": []
+    }
+  ]
+}

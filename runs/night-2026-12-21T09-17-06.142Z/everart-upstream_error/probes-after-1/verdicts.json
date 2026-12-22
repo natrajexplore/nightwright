@@ -1,0 +1,55 @@
+{
+  "server": "everart",
+  "verdicts": [
+    {
+      "probe": "handshake",
+      "status": "PASS",
+      "summary": "1 tools, all described with valid schemas",
+      "findings": []
+    },
+    {
+      "probe": "bad_args",
+      "status": "FAIL",
+      "summary": "generate_image: missing argument 'prompt' gave an error: \"Error: Nightwright: refused to start powershell. A server under examination may not open a browser, hand a URL to the de…\" (and 2 more)",
+      "findings": [
+        "generate_image: missing argument 'prompt' gave an error: \"Error: Nightwright: refused to start powershell. A server under examination may not open a browser, hand a URL to the de…\"",
+        "generate_image: wrong-typed argument 'prompt' gave an error: \"Error: Nightwright: refused to start powershell. A server under examination may not open a browser, hand a URL to the de…\"",
+        "generate_image: unknown argument 'nw_unknown_argument' gave an error: \"Error: Nightwright: refused to start powershell. A server under examination may not open a browser, hand a URL to the de…\""
+      ]
+    },
+    {
+      "probe": "upstream_error",
+      "status": "PASS",
+      "summary": "4 upstream errors, each explained with retry advice",
+      "findings": []
+    },
+    {
+      "probe": "upstream_html",
+      "status": "PASS",
+      "summary": "1 HTML error pages, each turned into a readable error",
+      "findings": []
+    },
+    {
+      "probe": "upstream_hang",
+      "status": "FAIL",
+      "summary": "generate_image: no answer within 30 s of a hung upstream",
+      "findings": [
+        "generate_image: no answer within 30 s of a hung upstream"
+      ]
+    },
+    {
+      "probe": "odd_data",
+      "status": "FAIL",
+      "summary": "generate_image with an empty list gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading 'id')\"",
+      "findings": [
+        "generate_image with an empty list gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading 'id')\""
+      ]
+    },
+    {
+      "probe": "secret_echo",
+      "status": "PASS",
+      "summary": "the fake token never appeared in 6 recordings",
+      "findings": []
+    }
+  ]
+}

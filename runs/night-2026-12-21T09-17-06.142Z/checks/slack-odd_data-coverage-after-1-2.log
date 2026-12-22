@@ -1,0 +1,76 @@
+exit 0 after 20478 ms
+
+blocked host programs: 0
+
+▶ bad arguments
+  ✔ slack_list_channels rejects missing, wrong-typed and unknown arguments (236.517375ms)
+  ✔ slack_post_message rejects missing, wrong-typed and unknown arguments (223.455572ms)
+  ✔ slack_reply_to_thread rejects missing, wrong-typed and unknown arguments (245.444353ms)
+  ✔ slack_add_reaction rejects missing, wrong-typed and unknown arguments (215.128425ms)
+  ✔ slack_get_channel_history rejects missing, wrong-typed and unknown arguments (225.352998ms)
+  ✔ slack_get_thread_replies rejects missing, wrong-typed and unknown arguments (236.345407ms)
+  ✔ slack_get_users rejects missing, wrong-typed and unknown arguments (219.403273ms)
+  ✔ slack_get_user_profile rejects missing, wrong-typed and unknown arguments (193.476041ms)
+✔ bad arguments (254.753521ms)
+✔ rejects a missing argument (1.960701ms)
+✔ rejects an empty required argument (0.254758ms)
+✔ rejects a wrong-typed argument (0.129355ms)
+✔ rejects null (0.094206ms)
+✔ rejects an array (0.091675ms)
+✔ rejects a name inherited from Object (0.101087ms)
+✔ rejects a misspelt argument (0.0901ms)
+✔ accepts valid arguments, with or without the optional ones (0.263278ms)
+✔ the server answers {"name":"slack_get_user_profile"} with an error (233.480217ms)
+✔ the server answers {"name":"slack_list_channels"} with an error (117.966727ms)
+✔ the server answers {"name":"no_such_tool","arguments":{}} with an error (105.953561ms)
+✔ every tool limits and labels a very large upstream body (379.669904ms)
+✔ passes a small answer on unchanged (1.952415ms)
+✔ cuts only answers over the limit (1.017516ms)
+✔ does not cut an emoji in half (2.736058ms)
+✔ explains an upstream 401 (5.227093ms)
+✔ explains an upstream 404 (0.515492ms)
+✔ explains an upstream 429 with Retry-After (1.368703ms)
+✔ explains an upstream 429 without Retry-After (0.42794ms)
+✔ explains an upstream 500 on a read (0.445803ms)
+✔ explains an upstream 503 on a write (0.379764ms)
+✔ accepts a successful response (0.481251ms)
+✔ the server still passes a successful answer through (251.912809ms)
+▶ upstream HTTP failures
+  ✔ every tool reports an upstream 401 as an isError result with retry advice (212.950436ms)
+  ✔ every tool reports an upstream 404 as an isError result with retry advice (199.684498ms)
+  ✔ every tool reports an upstream 429 as an isError result with retry advice (193.067493ms)
+  ✔ every tool reports an upstream 500 as an isError result with retry advice (214.040706ms)
+✔ upstream HTTP failures (227.63335ms)
+✔ every tool returns an isError result within 30 s when the Slack API hangs (20204.106076ms)
+ℹ tests 36
+ℹ suites 2
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20341.778608
+ℹ start of coverage report
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ file                     | line % | branch % | funcs % | uncovered lines
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ ..                       |        |          |         | 
+ℹ  ..                      |        |          |         | 
+ℹ   ..                     |        |          |         | 
+ℹ    ..                    |        |          |         | 
+ℹ     src                  |        |          |         | 
+ℹ      upstream            |        |          |         | 
+ℹ       headers.ts         | 100.00 |    66.67 |  100.00 | 
+ℹ       host-guard.ts      |  53.29 |    33.33 |    8.33 | 66-68 72-73 75-77 81-83 85-89 91-99 103-107 111-120 122-124 128-158 162-165
+ℹ       preload.ts         |  80.49 |   100.00 |    0.00 | 17 22-28
+ℹ       redirect.ts        |  57.60 |    80.00 |   37.50 | 66-68 70-72 74-77 81-91 94-101 103-106 108-110 114-126 128-130 138-144 150-156 163-165 171-190 196-205 209-213 229-230
+ℹ       spawn-guard.ts     |  90.63 |    84.62 |   57.14 | 50-58 93-95
+ℹ check-arguments.ts       |  85.71 |   100.00 |  100.00 | 1 3-6
+ℹ index.ts                 |  90.32 |    67.65 |   82.35 | 1 260-261 267-294 324-325 342-343 359-360 373-374 384-385 390-391 404-405 414-418 544-545 556-557
+ℹ text-result.ts           |  94.44 |   100.00 |  100.00 | 1
+ℹ upstream-error.ts        | 100.00 |   100.00 |  100.00 | 
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ all files                |  78.62 |    79.61 |   53.75 | 
+ℹ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ end of coverage report
+

@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"All 8 tools now go through textResult, which returns answers up to 49,000 characters unchanged and cuts longer ones with an explicit label giving the kept and total character counts, with no special-casing of the fake upstream and no change to error handling, timeouts, tool names or arguments. The regression test exercises the symptom on every tool and can fail: it checks size, label, retained data and absence of isError. The cut can drop a trailing next_cursor and leaves the JSON incomplete, but the label says so and advises a smaller limit where the tool takes one, so nothing is lost silently.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "All 8 tools now go through textResult, which returns answers up to 49,000 characters unchanged and cuts longer ones with an explicit label giving the kept and total character counts, with no special-casing of the fake upstream and no change to error handling, timeouts, tool names or arguments. The regression test exercises the symptom on every tool and can fail: it checks size, label, retained data and absence of isError. The cut can drop a trailing next_cursor and leaves the JSON incomplete, but the label says so and advises a smaller limit where the tool takes one, so nothing is lost silently."
+  }
+}

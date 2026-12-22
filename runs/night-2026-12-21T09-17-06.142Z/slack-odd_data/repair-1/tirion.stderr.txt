@@ -1,0 +1,2 @@
+tirion: session sess_0abd83e8cee111dd
+tirion: Waiting for the memory pass to end; ctrl+c stops waiting and closes the session

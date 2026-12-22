@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"The interceptor on the SDK's own axios instance throws for every status >= 400, so failures still surface as isError results, now naming the HTTP status and giving sensible retry advice (probe upstream_error went from FAIL to PASS, and upstream_html also passes). The regression test asserts isError, the status code, retry wording and that the fake API was really called; the repair has no test or probe special-casing, leaves the tool and its arguments unchanged, and adds no new secret exposure, since the upstream body was already echoed before. The remaining upstream_hang, odd_data and bad_args failures existed before the repair and are outside this ticket.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "The interceptor on the SDK's own axios instance throws for every status >= 400, so failures still surface as isError results, now naming the HTTP status and giving sensible retry advice (probe upstream_error went from FAIL to PASS, and upstream_html also passes). The regression test asserts isError, the status code, retry wording and that the fake API was really called; the repair has no test or probe special-casing, leaves the tool and its arguments unchanged, and adds no new secret exposure, since the upstream body was already echoed before. The remaining upstream_hang, odd_data and bad_args failures existed before the repair and are outside this ticket."
+  }
+}

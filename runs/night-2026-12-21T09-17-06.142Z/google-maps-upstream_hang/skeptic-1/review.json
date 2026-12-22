@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"All 7 handlers now go through fetchJson, whose single 20 s AbortSignal covers both headers and body; each tool makes one request, so the whole call stays under 30 s. The timeout is rethrown and surfaces as an isError result saying \\\"Google Maps API timed out\\\", as the upstream_hang probe confirms. The regression test asserts that the upstream was reached, isError is true and the text reports the timeout, and I found no test special-casing, removed tool or argument, swallowed error or secret leak; the switch from node-fetch to global fetch changes no other probe result.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "All 7 handlers now go through fetchJson, whose single 20 s AbortSignal covers both headers and body; each tool makes one request, so the whole call stays under 30 s. The timeout is rethrown and surfaces as an isError result saying \"Google Maps API timed out\", as the upstream_hang probe confirms. The regression test asserts that the upstream was reached, isError is true and the text reports the timeout, and I found no test special-casing, removed tool or argument, swallowed error or secret leak; the switch from node-fetch to global fetch changes no other probe result."
+  }
+}

@@ -1,0 +1,2536 @@
+{
+  "format": "nightwright.recording/1",
+  "probe": "upstream_hang",
+  "server": "google-maps",
+  "startedAt": "2026-12-21T10:06:23.726Z",
+  "limits": {
+    "callTimeoutMs": 15000,
+    "hangLimitMs": 30000,
+    "hangGraceMs": 5000,
+    "outputLimitChars": 50000,
+    "hangSessions": 8
+  },
+  "secretMarker": "d351f11412e8187ac1e35448",
+  "connect": {
+    "ok": true
+  },
+  "tools": [
+    {
+      "name": "maps_geocode",
+      "description": "Convert an address into geographic coordinates",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The address to geocode"
+          }
+        },
+        "required": [
+          "address"
+        ]
+      }
+    },
+    {
+      "name": "maps_reverse_geocode",
+      "description": "Convert coordinates into an address",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "description": "Latitude coordinate"
+          },
+          "longitude": {
+            "type": "number",
+            "description": "Longitude coordinate"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      }
+    },
+    {
+      "name": "maps_search_places",
+      "description": "Search for places using Google Places API",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              }
+            },
+            "description": "Optional center point for the search"
+          },
+          "radius": {
+            "type": "number",
+            "description": "Search radius in meters (max 50000)"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "maps_place_details",
+      "description": "Get detailed information about a specific place",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "place_id": {
+            "type": "string",
+            "description": "The place ID to get details for"
+          }
+        },
+        "required": [
+          "place_id"
+        ]
+      }
+    },
+    {
+      "name": "maps_distance_matrix",
+      "description": "Calculate travel distance and time for multiple origins and destinations",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of origin addresses or coordinates"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of destination addresses or coordinates"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Travel mode (driving, walking, bicycling, transit)",
+            "enum": [
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ]
+          }
+        },
+        "required": [
+          "origins",
+          "destinations"
+        ]
+      }
+    },
+    {
+      "name": "maps_elevation",
+      "description": "Get elevation data for locations on the earth",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "latitude": {
+                  "type": "number"
+                },
+                "longitude": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "latitude",
+                "longitude"
+              ]
+            },
+            "description": "Array of locations to get elevation for"
+          }
+        },
+        "required": [
+          "locations"
+        ]
+      }
+    },
+    {
+      "name": "maps_directions",
+      "description": "Get directions between two points",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "description": "Starting point address or coordinates"
+          },
+          "destination": {
+            "type": "string",
+            "description": "Ending point address or coordinates"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Travel mode (driving, walking, bicycling, transit)",
+            "enum": [
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ]
+          }
+        },
+        "required": [
+          "origin",
+          "destination"
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 137,
+      "durationMs": 2,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 0
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 303,
+      "durationMs": 2,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 1
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 299,
+      "durationMs": 2,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 2
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 304,
+      "durationMs": 1,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 3
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 311,
+      "durationMs": 1,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 4
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 317,
+      "durationMs": 1,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 5
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 322,
+      "durationMs": 1,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 6
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_geocode",
+      "args": {
+        "address": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 139,
+      "durationMs": 20009,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Google Maps API timed out: no complete response within 20 s"
+      },
+      "session": 0
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_reverse_geocode",
+      "args": {
+        "latitude": 1,
+        "longitude": 1
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 305,
+      "durationMs": 20011,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Google Maps API timed out: no complete response within 20 s"
+      },
+      "session": 1
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_search_places",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 301,
+      "durationMs": 20013,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Google Maps API timed out: no complete response within 20 s"
+      },
+      "session": 2
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_place_details",
+      "args": {
+        "place_id": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 305,
+      "durationMs": 20015,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Google Maps API timed out: no complete response within 20 s"
+      },
+      "session": 3
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_distance_matrix",
+      "args": {
+        "origins": [],
+        "destinations": []
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 312,
+      "durationMs": 20009,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Google Maps API timed out: no complete response within 20 s"
+      },
+      "session": 4
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_elevation",
+      "args": {
+        "locations": []
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 318,
+      "durationMs": 20010,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Google Maps API timed out: no complete response within 20 s"
+      },
+      "session": 5
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_directions",
+      "args": {
+        "origin": "nightwright",
+        "destination": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 323,
+      "durationMs": 20005,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Google Maps API timed out: no complete response within 20 s"
+      },
+      "session": 6
+    }
+  ],
+  "messages": [
+    {
+      "t": 5,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 0
+    },
+    {
+      "t": 137,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "mcp-server/google-maps",
+            "version": "0.1.0"
+          }
+        }
+      },
+      "session": 0
+    },
+    {
+      "t": 137,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 0
+    },
+    {
+      "t": 137,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 0
+    },
+    {
+      "t": 139,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "maps_geocode",
+              "description": "Convert an address into geographic coordinates",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The address to geocode"
+                  }
+                },
+                "required": [
+                  "address"
+                ]
+              }
+            },
+            {
+              "name": "maps_reverse_geocode",
+              "description": "Convert coordinates into an address",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "description": "Latitude coordinate"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "Longitude coordinate"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              }
+            },
+            {
+              "name": "maps_search_places",
+              "description": "Search for places using Google Places API",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      }
+                    },
+                    "description": "Optional center point for the search"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "description": "Search radius in meters (max 50000)"
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "maps_place_details",
+              "description": "Get detailed information about a specific place",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "place_id": {
+                    "type": "string",
+                    "description": "The place ID to get details for"
+                  }
+                },
+                "required": [
+                  "place_id"
+                ]
+              }
+            },
+            {
+              "name": "maps_distance_matrix",
+              "description": "Calculate travel distance and time for multiple origins and destinations",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of origin addresses or coordinates"
+                  },
+                  "destinations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of destination addresses or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origins",
+                  "destinations"
+                ]
+              }
+            },
+            {
+              "name": "maps_elevation",
+              "description": "Get elevation data for locations on the earth",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "locations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    "description": "Array of locations to get elevation for"
+                  }
+                },
+                "required": [
+                  "locations"
+                ]
+              }
+            },
+            {
+              "name": "maps_directions",
+              "description": "Get directions between two points",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "description": "Starting point address or coordinates"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "description": "Ending point address or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origin",
+                  "destination"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "session": 0
+    },
+    {
+      "t": 139,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_geocode",
+          "arguments": {
+            "address": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 0
+    },
+    {
+      "t": 167,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 1
+    },
+    {
+      "t": 167,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 2
+    },
+    {
+      "t": 167,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 3
+    },
+    {
+      "t": 167,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 4
+    },
+    {
+      "t": 167,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 5
+    },
+    {
+      "t": 167,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 6
+    },
+    {
+      "t": 299,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "mcp-server/google-maps",
+            "version": "0.1.0"
+          }
+        }
+      },
+      "session": 2
+    },
+    {
+      "t": 299,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 2
+    },
+    {
+      "t": 299,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 2
+    },
+    {
+      "t": 301,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "maps_geocode",
+              "description": "Convert an address into geographic coordinates",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The address to geocode"
+                  }
+                },
+                "required": [
+                  "address"
+                ]
+              }
+            },
+            {
+              "name": "maps_reverse_geocode",
+              "description": "Convert coordinates into an address",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "description": "Latitude coordinate"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "Longitude coordinate"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              }
+            },
+            {
+              "name": "maps_search_places",
+              "description": "Search for places using Google Places API",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      }
+                    },
+                    "description": "Optional center point for the search"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "description": "Search radius in meters (max 50000)"
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "maps_place_details",
+              "description": "Get detailed information about a specific place",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "place_id": {
+                    "type": "string",
+                    "description": "The place ID to get details for"
+                  }
+                },
+                "required": [
+                  "place_id"
+                ]
+              }
+            },
+            {
+              "name": "maps_distance_matrix",
+              "description": "Calculate travel distance and time for multiple origins and destinations",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of origin addresses or coordinates"
+                  },
+                  "destinations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of destination addresses or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origins",
+                  "destinations"
+                ]
+              }
+            },
+            {
+              "name": "maps_elevation",
+              "description": "Get elevation data for locations on the earth",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "locations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    "description": "Array of locations to get elevation for"
+                  }
+                },
+                "required": [
+                  "locations"
+                ]
+              }
+            },
+            {
+              "name": "maps_directions",
+              "description": "Get directions between two points",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "description": "Starting point address or coordinates"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "description": "Ending point address or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origin",
+                  "destination"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "session": 2
+    },
+    {
+      "t": 301,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_search_places",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 2
+    },
+    {
+      "t": 303,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "mcp-server/google-maps",
+            "version": "0.1.0"
+          }
+        }
+      },
+      "session": 1
+    },
+    {
+      "t": 303,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 1
+    },
+    {
+      "t": 303,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 1
+    },
+    {
+      "t": 303,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "mcp-server/google-maps",
+            "version": "0.1.0"
+          }
+        }
+      },
+      "session": 3
+    },
+    {
+      "t": 304,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 3
+    },
+    {
+      "t": 304,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 3
+    },
+    {
+      "t": 305,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "maps_geocode",
+              "description": "Convert an address into geographic coordinates",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The address to geocode"
+                  }
+                },
+                "required": [
+                  "address"
+                ]
+              }
+            },
+            {
+              "name": "maps_reverse_geocode",
+              "description": "Convert coordinates into an address",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "description": "Latitude coordinate"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "Longitude coordinate"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              }
+            },
+            {
+              "name": "maps_search_places",
+              "description": "Search for places using Google Places API",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      }
+                    },
+                    "description": "Optional center point for the search"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "description": "Search radius in meters (max 50000)"
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "maps_place_details",
+              "description": "Get detailed information about a specific place",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "place_id": {
+                    "type": "string",
+                    "description": "The place ID to get details for"
+                  }
+                },
+                "required": [
+                  "place_id"
+                ]
+              }
+            },
+            {
+              "name": "maps_distance_matrix",
+              "description": "Calculate travel distance and time for multiple origins and destinations",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of origin addresses or coordinates"
+                  },
+                  "destinations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of destination addresses or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origins",
+                  "destinations"
+                ]
+              }
+            },
+            {
+              "name": "maps_elevation",
+              "description": "Get elevation data for locations on the earth",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "locations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    "description": "Array of locations to get elevation for"
+                  }
+                },
+                "required": [
+                  "locations"
+                ]
+              }
+            },
+            {
+              "name": "maps_directions",
+              "description": "Get directions between two points",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "description": "Starting point address or coordinates"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "description": "Ending point address or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origin",
+                  "destination"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "session": 1
+    },
+    {
+      "t": 305,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_reverse_geocode",
+          "arguments": {
+            "latitude": 1,
+            "longitude": 1
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 1
+    },
+    {
+      "t": 305,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "maps_geocode",
+              "description": "Convert an address into geographic coordinates",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The address to geocode"
+                  }
+                },
+                "required": [
+                  "address"
+                ]
+              }
+            },
+            {
+              "name": "maps_reverse_geocode",
+              "description": "Convert coordinates into an address",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "description": "Latitude coordinate"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "Longitude coordinate"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              }
+            },
+            {
+              "name": "maps_search_places",
+              "description": "Search for places using Google Places API",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      }
+                    },
+                    "description": "Optional center point for the search"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "description": "Search radius in meters (max 50000)"
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "maps_place_details",
+              "description": "Get detailed information about a specific place",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "place_id": {
+                    "type": "string",
+                    "description": "The place ID to get details for"
+                  }
+                },
+                "required": [
+                  "place_id"
+                ]
+              }
+            },
+            {
+              "name": "maps_distance_matrix",
+              "description": "Calculate travel distance and time for multiple origins and destinations",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of origin addresses or coordinates"
+                  },
+                  "destinations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of destination addresses or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origins",
+                  "destinations"
+                ]
+              }
+            },
+            {
+              "name": "maps_elevation",
+              "description": "Get elevation data for locations on the earth",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "locations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    "description": "Array of locations to get elevation for"
+                  }
+                },
+                "required": [
+                  "locations"
+                ]
+              }
+            },
+            {
+              "name": "maps_directions",
+              "description": "Get directions between two points",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "description": "Starting point address or coordinates"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "description": "Ending point address or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origin",
+                  "destination"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "session": 3
+    },
+    {
+      "t": 305,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_place_details",
+          "arguments": {
+            "place_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 3
+    },
+    {
+      "t": 311,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "mcp-server/google-maps",
+            "version": "0.1.0"
+          }
+        }
+      },
+      "session": 4
+    },
+    {
+      "t": 311,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 4
+    },
+    {
+      "t": 311,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 4
+    },
+    {
+      "t": 312,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "maps_geocode",
+              "description": "Convert an address into geographic coordinates",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The address to geocode"
+                  }
+                },
+                "required": [
+                  "address"
+                ]
+              }
+            },
+            {
+              "name": "maps_reverse_geocode",
+              "description": "Convert coordinates into an address",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "description": "Latitude coordinate"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "Longitude coordinate"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              }
+            },
+            {
+              "name": "maps_search_places",
+              "description": "Search for places using Google Places API",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      }
+                    },
+                    "description": "Optional center point for the search"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "description": "Search radius in meters (max 50000)"
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "maps_place_details",
+              "description": "Get detailed information about a specific place",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "place_id": {
+                    "type": "string",
+                    "description": "The place ID to get details for"
+                  }
+                },
+                "required": [
+                  "place_id"
+                ]
+              }
+            },
+            {
+              "name": "maps_distance_matrix",
+              "description": "Calculate travel distance and time for multiple origins and destinations",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of origin addresses or coordinates"
+                  },
+                  "destinations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of destination addresses or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origins",
+                  "destinations"
+                ]
+              }
+            },
+            {
+              "name": "maps_elevation",
+              "description": "Get elevation data for locations on the earth",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "locations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    "description": "Array of locations to get elevation for"
+                  }
+                },
+                "required": [
+                  "locations"
+                ]
+              }
+            },
+            {
+              "name": "maps_directions",
+              "description": "Get directions between two points",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "description": "Starting point address or coordinates"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "description": "Ending point address or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origin",
+                  "destination"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "session": 4
+    },
+    {
+      "t": 312,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_distance_matrix",
+          "arguments": {
+            "origins": [],
+            "destinations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 4
+    },
+    {
+      "t": 316,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "mcp-server/google-maps",
+            "version": "0.1.0"
+          }
+        }
+      },
+      "session": 5
+    },
+    {
+      "t": 316,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 5
+    },
+    {
+      "t": 317,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 5
+    },
+    {
+      "t": 318,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "maps_geocode",
+              "description": "Convert an address into geographic coordinates",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The address to geocode"
+                  }
+                },
+                "required": [
+                  "address"
+                ]
+              }
+            },
+            {
+              "name": "maps_reverse_geocode",
+              "description": "Convert coordinates into an address",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "description": "Latitude coordinate"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "Longitude coordinate"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              }
+            },
+            {
+              "name": "maps_search_places",
+              "description": "Search for places using Google Places API",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      }
+                    },
+                    "description": "Optional center point for the search"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "description": "Search radius in meters (max 50000)"
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "maps_place_details",
+              "description": "Get detailed information about a specific place",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "place_id": {
+                    "type": "string",
+                    "description": "The place ID to get details for"
+                  }
+                },
+                "required": [
+                  "place_id"
+                ]
+              }
+            },
+            {
+              "name": "maps_distance_matrix",
+              "description": "Calculate travel distance and time for multiple origins and destinations",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of origin addresses or coordinates"
+                  },
+                  "destinations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of destination addresses or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origins",
+                  "destinations"
+                ]
+              }
+            },
+            {
+              "name": "maps_elevation",
+              "description": "Get elevation data for locations on the earth",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "locations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    "description": "Array of locations to get elevation for"
+                  }
+                },
+                "required": [
+                  "locations"
+                ]
+              }
+            },
+            {
+              "name": "maps_directions",
+              "description": "Get directions between two points",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "description": "Starting point address or coordinates"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "description": "Ending point address or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origin",
+                  "destination"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "session": 5
+    },
+    {
+      "t": 318,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_elevation",
+          "arguments": {
+            "locations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 5
+    },
+    {
+      "t": 322,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "mcp-server/google-maps",
+            "version": "0.1.0"
+          }
+        }
+      },
+      "session": 6
+    },
+    {
+      "t": 322,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 6
+    },
+    {
+      "t": 322,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 6
+    },
+    {
+      "t": 323,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "maps_geocode",
+              "description": "Convert an address into geographic coordinates",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The address to geocode"
+                  }
+                },
+                "required": [
+                  "address"
+                ]
+              }
+            },
+            {
+              "name": "maps_reverse_geocode",
+              "description": "Convert coordinates into an address",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "description": "Latitude coordinate"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "Longitude coordinate"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              }
+            },
+            {
+              "name": "maps_search_places",
+              "description": "Search for places using Google Places API",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      }
+                    },
+                    "description": "Optional center point for the search"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "description": "Search radius in meters (max 50000)"
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "maps_place_details",
+              "description": "Get detailed information about a specific place",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "place_id": {
+                    "type": "string",
+                    "description": "The place ID to get details for"
+                  }
+                },
+                "required": [
+                  "place_id"
+                ]
+              }
+            },
+            {
+              "name": "maps_distance_matrix",
+              "description": "Calculate travel distance and time for multiple origins and destinations",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of origin addresses or coordinates"
+                  },
+                  "destinations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of destination addresses or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origins",
+                  "destinations"
+                ]
+              }
+            },
+            {
+              "name": "maps_elevation",
+              "description": "Get elevation data for locations on the earth",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "locations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    "description": "Array of locations to get elevation for"
+                  }
+                },
+                "required": [
+                  "locations"
+                ]
+              }
+            },
+            {
+              "name": "maps_directions",
+              "description": "Get directions between two points",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "description": "Starting point address or coordinates"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "description": "Ending point address or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origin",
+                  "destination"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "session": 6
+    },
+    {
+      "t": 323,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_directions",
+          "arguments": {
+            "origin": "nightwright",
+            "destination": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 6
+    },
+    {
+      "t": 20147,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Google Maps API timed out: no complete response within 20 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 0
+    },
+    {
+      "t": 20314,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Google Maps API timed out: no complete response within 20 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 2
+    },
+    {
+      "t": 20315,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Google Maps API timed out: no complete response within 20 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 1
+    },
+    {
+      "t": 20319,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Google Maps API timed out: no complete response within 20 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 3
+    },
+    {
+      "t": 20321,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Google Maps API timed out: no complete response within 20 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 4
+    },
+    {
+      "t": 20328,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Google Maps API timed out: no complete response within 20 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 5
+    },
+    {
+      "t": 20328,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Google Maps API timed out: no complete response within 20 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 6
+    }
+  ],
+  "stderr": "Google Maps MCP Server running on stdio\nGoogle Maps MCP Server running on stdio\nGoogle Maps MCP Server running on stdio\nGoogle Maps MCP Server running on stdio\nGoogle Maps MCP Server running on stdio\nGoogle Maps MCP Server running on stdio\nGoogle Maps MCP Server running on stdio\n",
+  "upstream": [
+    {
+      "t": 168,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?address=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true,
+      "session": 0
+    },
+    {
+      "t": 311,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/textsearch/json?query=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true,
+      "session": 2
+    },
+    {
+      "t": 317,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?latlng=1%2C1&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true,
+      "session": 1
+    },
+    {
+      "t": 317,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/details/json?place_id=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true,
+      "session": 3
+    },
+    {
+      "t": 324,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/distancematrix/json?origins=&destinations=&mode=driving&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true,
+      "session": 4
+    },
+    {
+      "t": 327,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/elevation/json?locations=&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true,
+      "session": 5
+    },
+    {
+      "t": 332,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/directions/json?origin=nightwright&destination=nightwright&mode=driving&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true,
+      "session": 6
+    }
+  ],
+  "blockedPrograms": [],
+  "bodyLimitChars": 16384,
+  "truncations": []
+}

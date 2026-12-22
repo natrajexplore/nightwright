@@ -1,0 +1,7 @@
+exit 0 after 1084 ms
+
+
+> @modelcontextprotocol/server-slack@0.6.2 build
+> tsc && shx chmod +x dist/*.js
+
+

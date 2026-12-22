@@ -1,0 +1,60 @@
+{
+  "server": "google-maps",
+  "verdicts": [
+    {
+      "probe": "handshake",
+      "status": "PASS",
+      "summary": "7 tools, all described with valid schemas",
+      "findings": []
+    },
+    {
+      "probe": "bad_args",
+      "status": "PASS",
+      "summary": "21 bad calls, each answered with an error naming the field",
+      "findings": []
+    },
+    {
+      "probe": "upstream_error",
+      "status": "PASS",
+      "summary": "28 upstream errors, each explained with retry advice",
+      "findings": []
+    },
+    {
+      "probe": "upstream_html",
+      "status": "PASS",
+      "summary": "7 HTML error pages, each turned into a readable error",
+      "findings": []
+    },
+    {
+      "probe": "upstream_hang",
+      "status": "PASS",
+      "summary": "7 hung calls, each given up within 30 s",
+      "findings": []
+    },
+    {
+      "probe": "odd_data",
+      "status": "FAIL",
+      "summary": "maps_geocode with missing fields gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading 'location')\" (and 11 more)",
+      "findings": [
+        "maps_geocode with missing fields gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading 'location')\"",
+        "maps_search_places with missing fields gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading 'location')\"",
+        "maps_place_details with missing fields gave a broken answer: an error: \"Place details request failed: undefined\"",
+        "maps_distance_matrix with missing fields gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading 'map')\"",
+        "maps_directions with missing fields gave a broken answer: an error: \"Error: Cannot read properties of undefined (reading '0')\"",
+        "maps_geocode with a very large body: the output is not labelled as limited",
+        "maps_reverse_geocode with a very large body: the output is not labelled as limited",
+        "maps_search_places with a very large body returned 3681322 characters, over the 50000 limit",
+        "maps_place_details with a very large body returned 3478588 characters, over the 50000 limit",
+        "maps_distance_matrix with a very large body returned 5708588 characters, over the 50000 limit",
+        "maps_elevation with a very large body returned 4492483 characters, over the 50000 limit",
+        "maps_directions with a very large body returned 3962362 characters, over the 50000 limit"
+      ]
+    },
+    {
+      "probe": "secret_echo",
+      "status": "PASS",
+      "summary": "the fake token never appeared in 6 recordings",
+      "findings": []
+    }
+  ]
+}

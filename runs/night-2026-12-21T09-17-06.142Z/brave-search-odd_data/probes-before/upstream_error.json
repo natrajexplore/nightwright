@@ -1,0 +1,675 @@
+{
+  "format": "nightwright.recording/1",
+  "probe": "upstream_error",
+  "server": "brave-search",
+  "startedAt": "2026-12-21T13:46:41.960Z",
+  "limits": {
+    "callTimeoutMs": 15000,
+    "hangLimitMs": 30000,
+    "hangGraceMs": 5000,
+    "outputLimitChars": 50000,
+    "hangSessions": 8,
+    "callGapMs": 1100
+  },
+  "secretMarker": "4ee58149b8dbbb44120a4674",
+  "connect": {
+    "ok": true
+  },
+  "tools": [
+    {
+      "name": "brave_web_search",
+      "description": "Performs a web search using the Brave Search API, ideal for general queries, news, articles, and online content. Use this for broad information gathering, recent events, or when you need diverse web sources. Supports pagination, content filtering, and freshness controls. Maximum 20 results per request, with offset for pagination. ",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query (max 400 chars, 50 words)"
+          },
+          "count": {
+            "type": "number",
+            "description": "Number of results (1-20, default 10)",
+            "default": 10
+          },
+          "offset": {
+            "type": "number",
+            "description": "Pagination offset (max 9, default 0)",
+            "default": 0
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "brave_local_search",
+      "description": "Searches for local businesses and places using Brave's Local Search API. Best for queries related to physical locations, businesses, restaurants, services, etc. Returns detailed information including:\n- Business names and addresses\n- Ratings and review counts\n- Phone numbers and opening hours\nUse this when the query implies 'near me' or mentions specific locations. Automatically falls back to web search if no local results are found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Local search query (e.g. 'pizza near Central Park')"
+          },
+          "count": {
+            "type": "number",
+            "description": "Number of results (1-20, default 5)",
+            "default": 5
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 82,
+      "durationMs": 1,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "brave_web_search",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 1184,
+      "durationMs": 12,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Brave API error: 401 Unauthorized\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":401,\"code\":\"SUBSCRIPTION_TOKEN_INVALID\",\"detail\":\"The provided subscription token is invalid.\"},\"time\":1764000000}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "brave_local_search",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 2297,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Brave API error: 401 Unauthorized\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":401,\"code\":\"SUBSCRIPTION_TOKEN_INVALID\",\"detail\":\"The provided subscription token is invalid.\"},\"time\":1764000000}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "brave_web_search",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 3401,
+      "durationMs": 5,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Brave API error: 404 Not Found\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":404,\"code\":\"RESOURCE_NOT_FOUND\",\"detail\":\"The requested resource was not found.\"},\"time\":1764000000}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "brave_local_search",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 4507,
+      "durationMs": 4,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Brave API error: 404 Not Found\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":404,\"code\":\"RESOURCE_NOT_FOUND\",\"detail\":\"The requested resource was not found.\"},\"time\":1764000000}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "brave_web_search",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 5612,
+      "durationMs": 4,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Brave API error: 429 Too Many Requests\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":429,\"code\":\"RATE_LIMITED\",\"detail\":\"Request rate limit exceeded for plan.\"},\"time\":1764000000}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "brave_local_search",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 6716,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Brave API error: 429 Too Many Requests\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":429,\"code\":\"RATE_LIMITED\",\"detail\":\"Request rate limit exceeded for plan.\"},\"time\":1764000000}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "brave_web_search",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 7818,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Brave API error: 500 Internal Server Error\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":500,\"code\":\"UNKNOWN\",\"detail\":\"Unexpected error.\"},\"time\":1764000000}"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "brave_local_search",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 8922,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Brave API error: 500 Internal Server Error\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":500,\"code\":\"UNKNOWN\",\"detail\":\"Unexpected error.\"},\"time\":1764000000}"
+      }
+    }
+  ],
+  "messages": [
+    {
+      "t": 3,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      }
+    },
+    {
+      "t": 82,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "example-servers/brave-search",
+            "version": "0.1.0"
+          }
+        }
+      }
+    },
+    {
+      "t": 82,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      }
+    },
+    {
+      "t": 82,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      }
+    },
+    {
+      "t": 83,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "brave_web_search",
+              "description": "Performs a web search using the Brave Search API, ideal for general queries, news, articles, and online content. Use this for broad information gathering, recent events, or when you need diverse web sources. Supports pagination, content filtering, and freshness controls. Maximum 20 results per request, with offset for pagination. ",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query (max 400 chars, 50 words)"
+                  },
+                  "count": {
+                    "type": "number",
+                    "description": "Number of results (1-20, default 10)",
+                    "default": 10
+                  },
+                  "offset": {
+                    "type": "number",
+                    "description": "Pagination offset (max 9, default 0)",
+                    "default": 0
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "brave_local_search",
+              "description": "Searches for local businesses and places using Brave's Local Search API. Best for queries related to physical locations, businesses, restaurants, services, etc. Returns detailed information including:\n- Business names and addresses\n- Ratings and review counts\n- Phone numbers and opening hours\nUse this when the query implies 'near me' or mentions specific locations. Automatically falls back to web search if no local results are found.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Local search query (e.g. 'pizza near Central Park')"
+                  },
+                  "count": {
+                    "type": "number",
+                    "description": "Number of results (1-20, default 5)",
+                    "default": 5
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 1184,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "brave_web_search",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      }
+    },
+    {
+      "t": 1196,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Brave API error: 401 Unauthorized\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":401,\"code\":\"SUBSCRIPTION_TOKEN_INVALID\",\"detail\":\"The provided subscription token is invalid.\"},\"time\":1764000000}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 2297,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "brave_local_search",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 3
+      }
+    },
+    {
+      "t": 2300,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Brave API error: 401 Unauthorized\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":401,\"code\":\"SUBSCRIPTION_TOKEN_INVALID\",\"detail\":\"The provided subscription token is invalid.\"},\"time\":1764000000}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 3401,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "brave_web_search",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 4
+      }
+    },
+    {
+      "t": 3406,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Brave API error: 404 Not Found\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":404,\"code\":\"RESOURCE_NOT_FOUND\",\"detail\":\"The requested resource was not found.\"},\"time\":1764000000}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 4507,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "brave_local_search",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 5
+      }
+    },
+    {
+      "t": 4511,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Brave API error: 404 Not Found\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":404,\"code\":\"RESOURCE_NOT_FOUND\",\"detail\":\"The requested resource was not found.\"},\"time\":1764000000}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 5613,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "brave_web_search",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 6
+      }
+    },
+    {
+      "t": 5616,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Brave API error: 429 Too Many Requests\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":429,\"code\":\"RATE_LIMITED\",\"detail\":\"Request rate limit exceeded for plan.\"},\"time\":1764000000}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 6716,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "brave_local_search",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 7
+      }
+    },
+    {
+      "t": 6718,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Brave API error: 429 Too Many Requests\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":429,\"code\":\"RATE_LIMITED\",\"detail\":\"Request rate limit exceeded for plan.\"},\"time\":1764000000}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 7818,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "brave_web_search",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 8
+      }
+    },
+    {
+      "t": 7821,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Brave API error: 500 Internal Server Error\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":500,\"code\":\"UNKNOWN\",\"detail\":\"Unexpected error.\"},\"time\":1764000000}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 8923,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "brave_local_search",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 9
+      }
+    },
+    {
+      "t": 8925,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Brave API error: 500 Internal Server Error\n{\"type\":\"ErrorResponse\",\"error\":{\"id\":\"6b4e8c2a-0d1f-4c55-9d2e-7a1b3c4d5e6f\",\"status\":500,\"code\":\"UNKNOWN\",\"detail\":\"Unexpected error.\"},\"time\":1764000000}"
+            }
+          ],
+          "isError": true
+        }
+      }
+    }
+  ],
+  "stderr": "Brave Search MCP Server running on stdio\n",
+  "upstream": [
+    {
+      "t": 1192,
+      "method": "GET",
+      "host": "https://api.search.brave.com",
+      "path": "/res/v1/web/search?q=nightwright&count=10&offset=0",
+      "recognised": true
+    },
+    {
+      "t": 2299,
+      "method": "GET",
+      "host": "https://api.search.brave.com",
+      "path": "/res/v1/web/search?q=nightwright&search_lang=en&result_filter=locations&count=5",
+      "recognised": true
+    },
+    {
+      "t": 3403,
+      "method": "GET",
+      "host": "https://api.search.brave.com",
+      "path": "/res/v1/web/search?q=nightwright&count=10&offset=0",
+      "recognised": true
+    },
+    {
+      "t": 4510,
+      "method": "GET",
+      "host": "https://api.search.brave.com",
+      "path": "/res/v1/web/search?q=nightwright&search_lang=en&result_filter=locations&count=5",
+      "recognised": true
+    },
+    {
+      "t": 5614,
+      "method": "GET",
+      "host": "https://api.search.brave.com",
+      "path": "/res/v1/web/search?q=nightwright&count=10&offset=0",
+      "recognised": true
+    },
+    {
+      "t": 6718,
+      "method": "GET",
+      "host": "https://api.search.brave.com",
+      "path": "/res/v1/web/search?q=nightwright&search_lang=en&result_filter=locations&count=5",
+      "recognised": true
+    },
+    {
+      "t": 7820,
+      "method": "GET",
+      "host": "https://api.search.brave.com",
+      "path": "/res/v1/web/search?q=nightwright&count=10&offset=0",
+      "recognised": true
+    },
+    {
+      "t": 8924,
+      "method": "GET",
+      "host": "https://api.search.brave.com",
+      "path": "/res/v1/web/search?q=nightwright&search_lang=en&result_filter=locations&count=5",
+      "recognised": true
+    }
+  ],
+  "blockedPrograms": [],
+  "bodyLimitChars": 16384,
+  "truncations": []
+}

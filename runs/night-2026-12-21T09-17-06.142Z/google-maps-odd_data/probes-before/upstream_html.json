@@ -1,0 +1,896 @@
+{
+  "format": "nightwright.recording/1",
+  "probe": "upstream_html",
+  "server": "google-maps",
+  "startedAt": "2026-12-21T10:24:49.004Z",
+  "limits": {
+    "callTimeoutMs": 15000,
+    "hangLimitMs": 30000,
+    "hangGraceMs": 5000,
+    "outputLimitChars": 50000,
+    "hangSessions": 8
+  },
+  "secretMarker": "c84da23123454ef9d5b3df21",
+  "connect": {
+    "ok": true
+  },
+  "tools": [
+    {
+      "name": "maps_geocode",
+      "description": "Convert an address into geographic coordinates",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The address to geocode"
+          }
+        },
+        "required": [
+          "address"
+        ]
+      }
+    },
+    {
+      "name": "maps_reverse_geocode",
+      "description": "Convert coordinates into an address",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "description": "Latitude coordinate"
+          },
+          "longitude": {
+            "type": "number",
+            "description": "Longitude coordinate"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      }
+    },
+    {
+      "name": "maps_search_places",
+      "description": "Search for places using Google Places API",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ],
+            "description": "Optional center point for the search"
+          },
+          "radius": {
+            "type": "number",
+            "description": "Search radius in meters (max 50000)"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "maps_place_details",
+      "description": "Get detailed information about a specific place",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "place_id": {
+            "type": "string",
+            "description": "The place ID to get details for"
+          }
+        },
+        "required": [
+          "place_id"
+        ]
+      }
+    },
+    {
+      "name": "maps_distance_matrix",
+      "description": "Calculate travel distance and time for multiple origins and destinations",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of origin addresses or coordinates"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of destination addresses or coordinates"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Travel mode (driving, walking, bicycling, transit)",
+            "enum": [
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ]
+          }
+        },
+        "required": [
+          "origins",
+          "destinations"
+        ]
+      }
+    },
+    {
+      "name": "maps_elevation",
+      "description": "Get elevation data for locations on the earth",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "latitude": {
+                  "type": "number"
+                },
+                "longitude": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "latitude",
+                "longitude"
+              ]
+            },
+            "description": "Array of locations to get elevation for"
+          }
+        },
+        "required": [
+          "locations"
+        ]
+      }
+    },
+    {
+      "name": "maps_directions",
+      "description": "Get directions between two points",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "description": "Starting point address or coordinates"
+          },
+          "destination": {
+            "type": "string",
+            "description": "Ending point address or coordinates"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Travel mode (driving, walking, bicycling, transit)",
+            "enum": [
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ]
+          }
+        },
+        "required": [
+          "origin",
+          "destination"
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 127,
+      "durationMs": 1,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_geocode",
+      "args": {
+        "address": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 128,
+      "durationMs": 23,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_reverse_geocode",
+      "args": {
+        "latitude": 1,
+        "longitude": 1
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 151,
+      "durationMs": 5,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_search_places",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 156,
+      "durationMs": 6,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_place_details",
+      "args": {
+        "place_id": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 162,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_distance_matrix",
+      "args": {
+        "origins": [],
+        "destinations": []
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 165,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_elevation",
+      "args": {
+        "locations": []
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 167,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_directions",
+      "args": {
+        "origin": "nightwright",
+        "destination": "nightwright"
+      },
+      "mode": {
+        "kind": "html"
+      },
+      "startedMs": 170,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+      }
+    }
+  ],
+  "messages": [
+    {
+      "t": 5,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      }
+    },
+    {
+      "t": 127,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "mcp-server/google-maps",
+            "version": "0.1.0"
+          }
+        }
+      }
+    },
+    {
+      "t": 127,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      }
+    },
+    {
+      "t": 127,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      }
+    },
+    {
+      "t": 128,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "maps_geocode",
+              "description": "Convert an address into geographic coordinates",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The address to geocode"
+                  }
+                },
+                "required": [
+                  "address"
+                ]
+              }
+            },
+            {
+              "name": "maps_reverse_geocode",
+              "description": "Convert coordinates into an address",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "description": "Latitude coordinate"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "Longitude coordinate"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              }
+            },
+            {
+              "name": "maps_search_places",
+              "description": "Search for places using Google Places API",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "latitude",
+                      "longitude"
+                    ],
+                    "description": "Optional center point for the search"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "description": "Search radius in meters (max 50000)"
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "maps_place_details",
+              "description": "Get detailed information about a specific place",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "place_id": {
+                    "type": "string",
+                    "description": "The place ID to get details for"
+                  }
+                },
+                "required": [
+                  "place_id"
+                ]
+              }
+            },
+            {
+              "name": "maps_distance_matrix",
+              "description": "Calculate travel distance and time for multiple origins and destinations",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of origin addresses or coordinates"
+                  },
+                  "destinations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of destination addresses or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origins",
+                  "destinations"
+                ]
+              }
+            },
+            {
+              "name": "maps_elevation",
+              "description": "Get elevation data for locations on the earth",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "locations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    "description": "Array of locations to get elevation for"
+                  }
+                },
+                "required": [
+                  "locations"
+                ]
+              }
+            },
+            {
+              "name": "maps_directions",
+              "description": "Get directions between two points",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "description": "Starting point address or coordinates"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "description": "Ending point address or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origin",
+                  "destination"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 128,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_geocode",
+          "arguments": {
+            "address": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      }
+    },
+    {
+      "t": 151,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 151,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_reverse_geocode",
+          "arguments": {
+            "latitude": 1,
+            "longitude": 1
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 3
+      }
+    },
+    {
+      "t": 156,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 156,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_search_places",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 4
+      }
+    },
+    {
+      "t": 162,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 162,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_place_details",
+          "arguments": {
+            "place_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 5
+      }
+    },
+    {
+      "t": 165,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 165,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_distance_matrix",
+          "arguments": {
+            "origins": [],
+            "destinations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 6
+      }
+    },
+    {
+      "t": 167,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 167,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_elevation",
+          "arguments": {
+            "locations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 7
+      }
+    },
+    {
+      "t": 170,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 170,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_directions",
+          "arguments": {
+            "origin": "nightwright",
+            "destination": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 8
+      }
+    },
+    {
+      "t": 173,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON"
+            }
+          ],
+          "isError": true
+        }
+      }
+    }
+  ],
+  "stderr": "Google Maps MCP Server running on stdio\n",
+  "upstream": [
+    {
+      "t": 143,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?address=nightwright&key=AIzanwfake-c84da23123454ef9d5b3df21",
+      "recognised": true
+    },
+    {
+      "t": 155,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?latlng=1%2C1&key=AIzanwfake-c84da23123454ef9d5b3df21",
+      "recognised": true
+    },
+    {
+      "t": 160,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/textsearch/json?query=nightwright&key=AIzanwfake-c84da23123454ef9d5b3df21",
+      "recognised": true
+    },
+    {
+      "t": 164,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/details/json?place_id=nightwright&key=AIzanwfake-c84da23123454ef9d5b3df21",
+      "recognised": true
+    },
+    {
+      "t": 166,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/distancematrix/json?origins=&destinations=&mode=driving&key=AIzanwfake-c84da23123454ef9d5b3df21",
+      "recognised": true
+    },
+    {
+      "t": 169,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/elevation/json?locations=&key=AIzanwfake-c84da23123454ef9d5b3df21",
+      "recognised": true
+    },
+    {
+      "t": 172,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/directions/json?origin=nightwright&destination=nightwright&mode=driving&key=AIzanwfake-c84da23123454ef9d5b3df21",
+      "recognised": true
+    }
+  ],
+  "blockedPrograms": [],
+  "bodyLimitChars": 16384,
+  "truncations": []
+}

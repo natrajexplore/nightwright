@@ -1,0 +1,110 @@
+exit 0 after 25627 ms
+
+blocked host programs: 0
+
+▶ withDeadline
+  ✔ reports a request that is never answered (52.244392ms)
+  ✔ reports a response whose body never ends (51.394501ms)
+Note: File does not exist in branch, will create new file
+  ✔ does not start a write after the read before it timed out (51.82412ms)
+  ✔ reports a timeout that the tool wrapped in another error (50.337018ms)
+  ✔ returns the result of a call that finishes in time (2.651416ms)
+  ✔ rethrows an error that is not a timeout (1.135152ms)
+✔ withDeadline (211.515071ms)
+▶ GitHub answers with odd data
+  ✔ missing fields are not reported as a protocol error or as invalid input (219.598583ms)
+  ✔ large replies are limited and labelled (255.192966ms)
+✔ GitHub answers with odd data (475.95493ms)
+▶ limitOutput
+  ✔ leaves a result at the limit as it is (2.425562ms)
+  ✔ cuts a longer text and says how much is shown (0.800909ms)
+  ✔ does not cut a surrogate pair in half (0.392602ms)
+✔ limitOutput (5.448581ms)
+▶ update_pull_request_branch
+  ✔ passes on GitHub's reply (211.47135ms)
+  ✔ limits and labels a very large reply (171.954456ms)
+✔ update_pull_request_branch (383.740956ms)
+Note: File does not exist in branch, will create new file
+▶ replies from GitHub that lack fields
+  ✔ getBranchSHA says that GitHub's reply is at fault (10.077487ms)
+  ✔ getDefaultBranchSHA says that GitHub's reply is at fault (1.178308ms)
+  ✔ createBranch says that GitHub's reply is at fault (0.697221ms)
+  ✔ updateBranch says that GitHub's reply is at fault (0.546818ms)
+  ✔ createOrUpdateFile says that GitHub's reply is at fault (3.037075ms)
+  ✔ createPullRequest says that GitHub's reply is at fault (1.009951ms)
+  ✔ getPullRequestStatus says that GitHub's reply is at fault (0.976949ms)
+  ✔ createPullRequestReview says that GitHub's reply is at fault (0.877207ms)
+  ✔ createRepository says that GitHub's reply is at fault (0.741008ms)
+  ✔ searchRepositories says that GitHub's reply is at fault (0.574483ms)
+  ✔ forkRepository says that GitHub's reply is at fault (2.624678ms)
+  ✔ listPullRequests names the entry at fault (0.783476ms)
+  ✔ getPullRequestFiles names the entry at fault (0.463578ms)
+  ✔ getPullRequestComments names the entry at fault (0.460631ms)
+  ✔ getPullRequestReviews names the entry at fault (0.371101ms)
+  ✔ names ten fields at most and counts the rest (0.753819ms)
+  ✔ getFileContents names the fields of a file or of a directory entry (1.076268ms)
+  ✔ a reply of another kind altogether is reported without field names (0.440433ms)
+  ✔ pushFiles checks the reply of every step (5.371203ms)
+✔ replies from GitHub that lack fields (33.837313ms)
+▶ githubRequest when the request fails
+  ✔ names the status and advises on retrying after an HTML page (7.167282ms)
+  ✔ does the same for a page or an empty body labelled as JSON (1.363601ms)
+  ✔ does not advise to retry a request that was refused (0.641429ms)
+  ✔ keeps the message that GitHub gives (0.532926ms)
+✔ githubRequest when the request fails (11.158749ms)
+▶ create_issue when the request fails
+  ✔ returns an unexplained failure as a tool error (216.09606ms)
+  ✔ reports GitHub's message without a stack trace (165.377046ms)
+✔ create_issue when the request fails (381.87763ms)
+▶ GitHub never responds
+  ✔ every tool reports an upstream timeout within 30 s (25200.129687ms)
+  ✔ the 30 s cover all the requests of one tool call (25188.592195ms)
+✔ GitHub never responds (25201.249708ms)
+▶ GitHub answers with a 502 HTML page
+  ✔ every tool returns a readable error with the status and retry advice (195.986903ms)
+✔ GitHub answers with a 502 HTML page (197.017378ms)
+ℹ tests 41
+ℹ suites 9
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25349.483048
+ℹ start of coverage report
+ℹ ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ file                 | line % | branch % | funcs % | uncovered lines
+ℹ ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ ..                   |        |          |         | 
+ℹ  ..                  |        |          |         | 
+ℹ   ..                 |        |          |         | 
+ℹ    ..                |        |          |         | 
+ℹ     src              |        |          |         | 
+ℹ      upstream        |        |          |         | 
+ℹ       headers.ts     | 100.00 |    66.67 |  100.00 | 
+ℹ       host-guard.ts  |  53.29 |    33.33 |    8.33 | 66-68 72-73 75-77 81-83 85-89 91-99 103-107 111-120 122-124 128-158 162-165
+ℹ       preload.ts     |  80.49 |   100.00 |    0.00 | 17 22-28
+ℹ       redirect.ts    |  57.60 |    80.00 |   37.50 | 66-68 70-72 74-77 81-91 94-101 103-106 108-110 114-126 128-130 138-144 150-156 163-165 171-190 196-205 209-213 229-230
+ℹ       spawn-guard.ts |  85.16 |    84.62 |   57.14 | 50-58 93-95 107-113
+ℹ common               |        |          |         | 
+ℹ  deadline.ts         | 100.00 |   100.00 |  100.00 | 
+ℹ  errors.ts           |  71.56 |    65.00 |   58.33 | 14-16 28-30 35-37 41-47 52-54 86 88 92 94-98 100-103
+ℹ  output.ts           | 100.00 |   100.00 |  100.00 | 
+ℹ  reply.ts            |  97.06 |   100.00 |  100.00 | 1
+ℹ  types.ts            |  93.44 |   100.00 |  100.00 | 243-259
+ℹ  utils.ts            |  50.71 |   100.00 |   50.00 | 64-81 84-97 100-110 113-128 131-140
+ℹ  version.ts          | 100.00 |   100.00 |  100.00 | 
+ℹ index.ts             |  67.99 |    86.11 |   57.14 | 1 38-39 52-74 77-210 216-217 499 503-504 509-510 526-527
+ℹ operations           |        |          |         | 
+ℹ  branches.ts         |  92.04 |    66.67 |  100.00 | 35-36 84 87-92
+ℹ  commits.ts          | 100.00 |    50.00 |  100.00 | 
+ℹ  files.ts            |  96.82 |    75.00 |  100.00 | 89-92 110-112
+ℹ  issues.ts           | 100.00 |    66.67 |  100.00 | 
+ℹ  pulls.ts            |  97.76 |    55.00 |  100.00 | 305-311
+ℹ  repository.ts       | 100.00 |    80.00 |  100.00 | 
+ℹ  search.ts           | 100.00 |   100.00 |  100.00 | 
+ℹ ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ all files            |  80.22 |    78.67 |   63.85 | 
+ℹ ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ℹ end of coverage report
+

@@ -1,0 +1,212 @@
+{
+  "format": "nightwright.recording/1",
+  "probe": "upstream_hang",
+  "server": "everart",
+  "startedAt": "2026-12-21T09:57:07.254Z",
+  "limits": {
+    "callTimeoutMs": 15000,
+    "hangLimitMs": 30000,
+    "hangGraceMs": 5000,
+    "outputLimitChars": 50000,
+    "hangSessions": 8
+  },
+  "secretMarker": "931528546810e170767c033a",
+  "connect": {
+    "ok": true
+  },
+  "tools": [
+    {
+      "name": "generate_image",
+      "description": "Generate images using EverArt Models and returns a clickable link to view the generated image. The tool will return a URL that can be clicked to view the image in a browser. Available models:\n- 5000:FLUX1.1: Standard quality\n- 9000:FLUX1.1-ultra: Ultra high quality\n- 6000:SD3.5: Stable Diffusion 3.5\n- 7000:Recraft-Real: Photorealistic style\n- 8000:Recraft-Vector: Vector art style\n\nThe response will contain a direct link to view the generated image.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Text description of desired image"
+          },
+          "model": {
+            "type": "string",
+            "description": "Model ID (5000:FLUX1.1, 9000:FLUX1.1-ultra, 6000:SD3.5, 7000:Recraft-Real, 8000:Recraft-Vector)",
+            "default": "5000"
+          },
+          "image_count": {
+            "type": "number",
+            "description": "Number of images to generate",
+            "default": 1
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 214,
+      "durationMs": 5,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "generate_image",
+      "args": {
+        "prompt": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 219,
+      "durationMs": 35005,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "timeout"
+      }
+    }
+  ],
+  "messages": [
+    {
+      "t": 4,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      }
+    },
+    {
+      "t": 214,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {},
+            "resources": {}
+          },
+          "serverInfo": {
+            "name": "example-servers/everart",
+            "version": "0.2.0"
+          }
+        }
+      }
+    },
+    {
+      "t": 214,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      }
+    },
+    {
+      "t": 214,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      }
+    },
+    {
+      "t": 219,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "generate_image",
+              "description": "Generate images using EverArt Models and returns a clickable link to view the generated image. The tool will return a URL that can be clicked to view the image in a browser. Available models:\n- 5000:FLUX1.1: Standard quality\n- 9000:FLUX1.1-ultra: Ultra high quality\n- 6000:SD3.5: Stable Diffusion 3.5\n- 7000:Recraft-Real: Photorealistic style\n- 8000:Recraft-Vector: Vector art style\n\nThe response will contain a direct link to view the generated image.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "description": "Text description of desired image"
+                  },
+                  "model": {
+                    "type": "string",
+                    "description": "Model ID (5000:FLUX1.1, 9000:FLUX1.1-ultra, 6000:SD3.5, 7000:Recraft-Real, 8000:Recraft-Vector)",
+                    "default": "5000"
+                  },
+                  "image_count": {
+                    "type": "number",
+                    "description": "Number of images to generate",
+                    "default": 1
+                  }
+                },
+                "required": [
+                  "prompt"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 219,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "generate_image",
+          "arguments": {
+            "prompt": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      }
+    },
+    {
+      "t": 35224,
+      "dir": "client_to_server",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 2,
+          "reason": "McpError: MCP error -32001: Request timed out"
+        }
+      }
+    }
+  ],
+  "stderr": "EverArt MCP Server running on stdio\n",
+  "upstream": [
+    {
+      "t": 234,
+      "method": "POST",
+      "host": "https://api.everart.ai",
+      "path": "/v1/models/207910310772879360/generations",
+      "recognised": true
+    }
+  ],
+  "blockedPrograms": [],
+  "bodyLimitChars": 16384,
+  "truncations": []
+}

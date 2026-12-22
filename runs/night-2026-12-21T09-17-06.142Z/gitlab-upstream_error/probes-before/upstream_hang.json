@@ -1,0 +1,4181 @@
+{
+  "format": "nightwright.recording/1",
+  "probe": "upstream_hang",
+  "server": "gitlab",
+  "startedAt": "2026-12-21T14:15:27.925Z",
+  "limits": {
+    "callTimeoutMs": 15000,
+    "hangLimitMs": 30000,
+    "hangGraceMs": 5000,
+    "outputLimitChars": 50000,
+    "hangSessions": 8
+  },
+  "secretMarker": "4aa43c8af0b27ee750e32642",
+  "connect": {
+    "ok": true
+  },
+  "tools": [
+    {
+      "name": "create_or_update_file",
+      "description": "Create or update a single file in a GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Path where to create/update the file"
+          },
+          "content": {
+            "type": "string",
+            "description": "Content of the file"
+          },
+          "commit_message": {
+            "type": "string",
+            "description": "Commit message"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Branch to create/update the file in"
+          },
+          "previous_path": {
+            "type": "string",
+            "description": "Path of the file to move/rename"
+          }
+        },
+        "required": [
+          "project_id",
+          "file_path",
+          "content",
+          "commit_message",
+          "branch"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_repositories",
+      "description": "Search for GitLab projects",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search query"
+          },
+          "page": {
+            "type": "number",
+            "description": "Page number for pagination (default: 1)"
+          },
+          "per_page": {
+            "type": "number",
+            "description": "Number of results per page (default: 20)"
+          }
+        },
+        "required": [
+          "search"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_repository",
+      "description": "Create a new GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Repository name"
+          },
+          "description": {
+            "type": "string",
+            "description": "Repository description"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "internal",
+              "public"
+            ],
+            "description": "Repository visibility level"
+          },
+          "initialize_with_readme": {
+            "type": "boolean",
+            "description": "Initialize with README.md"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_file_contents",
+      "description": "Get the contents of a file or directory from a GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Path to the file or directory"
+          },
+          "ref": {
+            "type": "string",
+            "description": "Branch/tag/commit to get contents from"
+          }
+        },
+        "required": [
+          "project_id",
+          "file_path"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "push_files",
+      "description": "Push multiple files to a GitLab project in a single commit",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Branch to push to"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file_path": {
+                  "type": "string",
+                  "description": "Path where to create the file"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Content of the file"
+                }
+              },
+              "required": [
+                "file_path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Array of files to push"
+          },
+          "commit_message": {
+            "type": "string",
+            "description": "Commit message"
+          }
+        },
+        "required": [
+          "project_id",
+          "branch",
+          "files",
+          "commit_message"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_issue",
+      "description": "Create a new issue in a GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "title": {
+            "type": "string",
+            "description": "Issue title"
+          },
+          "description": {
+            "type": "string",
+            "description": "Issue description"
+          },
+          "assignee_ids": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Array of user IDs to assign"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of label names"
+          },
+          "milestone_id": {
+            "type": "number",
+            "description": "Milestone ID to assign"
+          }
+        },
+        "required": [
+          "project_id",
+          "title"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_merge_request",
+      "description": "Create a new merge request in a GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "title": {
+            "type": "string",
+            "description": "Merge request title"
+          },
+          "description": {
+            "type": "string",
+            "description": "Merge request description"
+          },
+          "source_branch": {
+            "type": "string",
+            "description": "Branch containing changes"
+          },
+          "target_branch": {
+            "type": "string",
+            "description": "Branch to merge into"
+          },
+          "draft": {
+            "type": "boolean",
+            "description": "Create as draft merge request"
+          },
+          "allow_collaboration": {
+            "type": "boolean",
+            "description": "Allow commits from upstream members"
+          }
+        },
+        "required": [
+          "project_id",
+          "title",
+          "source_branch",
+          "target_branch"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "fork_repository",
+      "description": "Fork a GitLab project to your account or specified namespace",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "namespace": {
+            "type": "string",
+            "description": "Namespace to fork to (full path)"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_branch",
+      "description": "Create a new branch in a GitLab project",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "description": "Project ID or URL-encoded path"
+          },
+          "branch": {
+            "type": "string",
+            "description": "Name for the new branch"
+          },
+          "ref": {
+            "type": "string",
+            "description": "Source branch/commit for new branch"
+          }
+        },
+        "required": [
+          "project_id",
+          "branch"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 107,
+      "durationMs": 2,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 0
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 250,
+      "durationMs": 3,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 1
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 258,
+      "durationMs": 3,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 2
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 259,
+      "durationMs": 3,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 3
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 260,
+      "durationMs": 4,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 4
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 263,
+      "durationMs": 2,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 5
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 273,
+      "durationMs": 3,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 6
+    },
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 276,
+      "durationMs": 2,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      },
+      "session": 7
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_or_update_file",
+      "args": {
+        "project_id": "nightwright",
+        "file_path": "nightwright",
+        "content": "nightwright",
+        "commit_message": "nightwright",
+        "branch": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 109,
+      "durationMs": 20007,
+      "upstreamCalls": 2,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "GitLab API did not answer within 10 s"
+      },
+      "session": 0
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "search_repositories",
+      "args": {
+        "search": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 253,
+      "durationMs": 10005,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "GitLab API did not answer within 10 s"
+      },
+      "session": 1
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_repository",
+      "args": {
+        "name": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 261,
+      "durationMs": 10004,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "GitLab API did not answer within 10 s"
+      },
+      "session": 2
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "get_file_contents",
+      "args": {
+        "project_id": "nightwright",
+        "file_path": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 262,
+      "durationMs": 10005,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "GitLab API did not answer within 10 s"
+      },
+      "session": 3
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "push_files",
+      "args": {
+        "project_id": "nightwright",
+        "branch": "nightwright",
+        "files": [],
+        "commit_message": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 264,
+      "durationMs": 10003,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "GitLab API did not answer within 10 s"
+      },
+      "session": 4
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_issue",
+      "args": {
+        "project_id": "nightwright",
+        "title": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 265,
+      "durationMs": 10004,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "GitLab API did not answer within 10 s"
+      },
+      "session": 5
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_merge_request",
+      "args": {
+        "project_id": "nightwright",
+        "title": "nightwright",
+        "source_branch": "nightwright",
+        "target_branch": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 276,
+      "durationMs": 10001,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "GitLab API did not answer within 10 s"
+      },
+      "session": 6
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "fork_repository",
+      "args": {
+        "project_id": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 278,
+      "durationMs": 10004,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "GitLab API did not answer within 10 s"
+      },
+      "session": 7
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "create_branch",
+      "args": {
+        "project_id": "nightwright",
+        "branch": "nightwright"
+      },
+      "mode": {
+        "kind": "hang"
+      },
+      "startedMs": 20117,
+      "durationMs": 10006,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "GitLab API did not answer within 10 s"
+      },
+      "session": 0
+    }
+  ],
+  "messages": [
+    {
+      "t": 3,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 0
+    },
+    {
+      "t": 107,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "gitlab-mcp-server",
+            "version": "0.5.1"
+          }
+        }
+      },
+      "session": 0
+    },
+    {
+      "t": 107,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 0
+    },
+    {
+      "t": 107,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 0
+    },
+    {
+      "t": 109,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "create_or_update_file",
+              "description": "Create or update a single file in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path where to create/update the file"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Content of the file"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to create/update the file in"
+                  },
+                  "previous_path": {
+                    "type": "string",
+                    "description": "Path of the file to move/rename"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path",
+                  "content",
+                  "commit_message",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "search_repositories",
+              "description": "Search for GitLab projects",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "page": {
+                    "type": "number",
+                    "description": "Page number for pagination (default: 1)"
+                  },
+                  "per_page": {
+                    "type": "number",
+                    "description": "Number of results per page (default: 20)"
+                  }
+                },
+                "required": [
+                  "search"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_repository",
+              "description": "Create a new GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Repository name"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Repository description"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "internal",
+                      "public"
+                    ],
+                    "description": "Repository visibility level"
+                  },
+                  "initialize_with_readme": {
+                    "type": "boolean",
+                    "description": "Initialize with README.md"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "get_file_contents",
+              "description": "Get the contents of a file or directory from a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path to the file or directory"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Branch/tag/commit to get contents from"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "push_files",
+              "description": "Push multiple files to a GitLab project in a single commit",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to push to"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path where to create the file"
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Content of the file"
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Array of files to push"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch",
+                  "files",
+                  "commit_message"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_issue",
+              "description": "Create a new issue in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Issue title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Issue description"
+                  },
+                  "assignee_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Array of user IDs to assign"
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of label names"
+                  },
+                  "milestone_id": {
+                    "type": "number",
+                    "description": "Milestone ID to assign"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_merge_request",
+              "description": "Create a new merge request in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Merge request title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Merge request description"
+                  },
+                  "source_branch": {
+                    "type": "string",
+                    "description": "Branch containing changes"
+                  },
+                  "target_branch": {
+                    "type": "string",
+                    "description": "Branch to merge into"
+                  },
+                  "draft": {
+                    "type": "boolean",
+                    "description": "Create as draft merge request"
+                  },
+                  "allow_collaboration": {
+                    "type": "boolean",
+                    "description": "Allow commits from upstream members"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title",
+                  "source_branch",
+                  "target_branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "fork_repository",
+              "description": "Fork a GitLab project to your account or specified namespace",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "namespace": {
+                    "type": "string",
+                    "description": "Namespace to fork to (full path)"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_branch",
+              "description": "Create a new branch in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Name for the new branch"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Source branch/commit for new branch"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            }
+          ]
+        }
+      },
+      "session": 0
+    },
+    {
+      "t": 109,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_or_update_file",
+          "arguments": {
+            "project_id": "nightwright",
+            "file_path": "nightwright",
+            "content": "nightwright",
+            "commit_message": "nightwright",
+            "branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 0
+    },
+    {
+      "t": 137,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 1
+    },
+    {
+      "t": 137,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 2
+    },
+    {
+      "t": 138,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 3
+    },
+    {
+      "t": 138,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 4
+    },
+    {
+      "t": 138,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 5
+    },
+    {
+      "t": 138,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 6
+    },
+    {
+      "t": 138,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      },
+      "session": 7
+    },
+    {
+      "t": 250,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "gitlab-mcp-server",
+            "version": "0.5.1"
+          }
+        }
+      },
+      "session": 1
+    },
+    {
+      "t": 250,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 1
+    },
+    {
+      "t": 250,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 1
+    },
+    {
+      "t": 253,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "create_or_update_file",
+              "description": "Create or update a single file in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path where to create/update the file"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Content of the file"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to create/update the file in"
+                  },
+                  "previous_path": {
+                    "type": "string",
+                    "description": "Path of the file to move/rename"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path",
+                  "content",
+                  "commit_message",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "search_repositories",
+              "description": "Search for GitLab projects",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "page": {
+                    "type": "number",
+                    "description": "Page number for pagination (default: 1)"
+                  },
+                  "per_page": {
+                    "type": "number",
+                    "description": "Number of results per page (default: 20)"
+                  }
+                },
+                "required": [
+                  "search"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_repository",
+              "description": "Create a new GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Repository name"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Repository description"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "internal",
+                      "public"
+                    ],
+                    "description": "Repository visibility level"
+                  },
+                  "initialize_with_readme": {
+                    "type": "boolean",
+                    "description": "Initialize with README.md"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "get_file_contents",
+              "description": "Get the contents of a file or directory from a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path to the file or directory"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Branch/tag/commit to get contents from"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "push_files",
+              "description": "Push multiple files to a GitLab project in a single commit",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to push to"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path where to create the file"
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Content of the file"
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Array of files to push"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch",
+                  "files",
+                  "commit_message"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_issue",
+              "description": "Create a new issue in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Issue title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Issue description"
+                  },
+                  "assignee_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Array of user IDs to assign"
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of label names"
+                  },
+                  "milestone_id": {
+                    "type": "number",
+                    "description": "Milestone ID to assign"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_merge_request",
+              "description": "Create a new merge request in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Merge request title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Merge request description"
+                  },
+                  "source_branch": {
+                    "type": "string",
+                    "description": "Branch containing changes"
+                  },
+                  "target_branch": {
+                    "type": "string",
+                    "description": "Branch to merge into"
+                  },
+                  "draft": {
+                    "type": "boolean",
+                    "description": "Create as draft merge request"
+                  },
+                  "allow_collaboration": {
+                    "type": "boolean",
+                    "description": "Allow commits from upstream members"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title",
+                  "source_branch",
+                  "target_branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "fork_repository",
+              "description": "Fork a GitLab project to your account or specified namespace",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "namespace": {
+                    "type": "string",
+                    "description": "Namespace to fork to (full path)"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_branch",
+              "description": "Create a new branch in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Name for the new branch"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Source branch/commit for new branch"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            }
+          ]
+        }
+      },
+      "session": 1
+    },
+    {
+      "t": 253,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "search_repositories",
+          "arguments": {
+            "search": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 1
+    },
+    {
+      "t": 258,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "gitlab-mcp-server",
+            "version": "0.5.1"
+          }
+        }
+      },
+      "session": 2
+    },
+    {
+      "t": 258,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 2
+    },
+    {
+      "t": 259,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 2
+    },
+    {
+      "t": 259,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "gitlab-mcp-server",
+            "version": "0.5.1"
+          }
+        }
+      },
+      "session": 3
+    },
+    {
+      "t": 259,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 3
+    },
+    {
+      "t": 259,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 3
+    },
+    {
+      "t": 260,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "gitlab-mcp-server",
+            "version": "0.5.1"
+          }
+        }
+      },
+      "session": 4
+    },
+    {
+      "t": 260,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 4
+    },
+    {
+      "t": 260,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 4
+    },
+    {
+      "t": 261,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "create_or_update_file",
+              "description": "Create or update a single file in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path where to create/update the file"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Content of the file"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to create/update the file in"
+                  },
+                  "previous_path": {
+                    "type": "string",
+                    "description": "Path of the file to move/rename"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path",
+                  "content",
+                  "commit_message",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "search_repositories",
+              "description": "Search for GitLab projects",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "page": {
+                    "type": "number",
+                    "description": "Page number for pagination (default: 1)"
+                  },
+                  "per_page": {
+                    "type": "number",
+                    "description": "Number of results per page (default: 20)"
+                  }
+                },
+                "required": [
+                  "search"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_repository",
+              "description": "Create a new GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Repository name"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Repository description"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "internal",
+                      "public"
+                    ],
+                    "description": "Repository visibility level"
+                  },
+                  "initialize_with_readme": {
+                    "type": "boolean",
+                    "description": "Initialize with README.md"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "get_file_contents",
+              "description": "Get the contents of a file or directory from a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path to the file or directory"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Branch/tag/commit to get contents from"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "push_files",
+              "description": "Push multiple files to a GitLab project in a single commit",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to push to"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path where to create the file"
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Content of the file"
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Array of files to push"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch",
+                  "files",
+                  "commit_message"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_issue",
+              "description": "Create a new issue in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Issue title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Issue description"
+                  },
+                  "assignee_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Array of user IDs to assign"
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of label names"
+                  },
+                  "milestone_id": {
+                    "type": "number",
+                    "description": "Milestone ID to assign"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_merge_request",
+              "description": "Create a new merge request in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Merge request title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Merge request description"
+                  },
+                  "source_branch": {
+                    "type": "string",
+                    "description": "Branch containing changes"
+                  },
+                  "target_branch": {
+                    "type": "string",
+                    "description": "Branch to merge into"
+                  },
+                  "draft": {
+                    "type": "boolean",
+                    "description": "Create as draft merge request"
+                  },
+                  "allow_collaboration": {
+                    "type": "boolean",
+                    "description": "Allow commits from upstream members"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title",
+                  "source_branch",
+                  "target_branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "fork_repository",
+              "description": "Fork a GitLab project to your account or specified namespace",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "namespace": {
+                    "type": "string",
+                    "description": "Namespace to fork to (full path)"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_branch",
+              "description": "Create a new branch in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Name for the new branch"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Source branch/commit for new branch"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            }
+          ]
+        }
+      },
+      "session": 2
+    },
+    {
+      "t": 261,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_repository",
+          "arguments": {
+            "name": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 2
+    },
+    {
+      "t": 262,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "create_or_update_file",
+              "description": "Create or update a single file in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path where to create/update the file"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Content of the file"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to create/update the file in"
+                  },
+                  "previous_path": {
+                    "type": "string",
+                    "description": "Path of the file to move/rename"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path",
+                  "content",
+                  "commit_message",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "search_repositories",
+              "description": "Search for GitLab projects",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "page": {
+                    "type": "number",
+                    "description": "Page number for pagination (default: 1)"
+                  },
+                  "per_page": {
+                    "type": "number",
+                    "description": "Number of results per page (default: 20)"
+                  }
+                },
+                "required": [
+                  "search"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_repository",
+              "description": "Create a new GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Repository name"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Repository description"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "internal",
+                      "public"
+                    ],
+                    "description": "Repository visibility level"
+                  },
+                  "initialize_with_readme": {
+                    "type": "boolean",
+                    "description": "Initialize with README.md"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "get_file_contents",
+              "description": "Get the contents of a file or directory from a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path to the file or directory"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Branch/tag/commit to get contents from"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "push_files",
+              "description": "Push multiple files to a GitLab project in a single commit",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to push to"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path where to create the file"
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Content of the file"
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Array of files to push"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch",
+                  "files",
+                  "commit_message"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_issue",
+              "description": "Create a new issue in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Issue title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Issue description"
+                  },
+                  "assignee_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Array of user IDs to assign"
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of label names"
+                  },
+                  "milestone_id": {
+                    "type": "number",
+                    "description": "Milestone ID to assign"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_merge_request",
+              "description": "Create a new merge request in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Merge request title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Merge request description"
+                  },
+                  "source_branch": {
+                    "type": "string",
+                    "description": "Branch containing changes"
+                  },
+                  "target_branch": {
+                    "type": "string",
+                    "description": "Branch to merge into"
+                  },
+                  "draft": {
+                    "type": "boolean",
+                    "description": "Create as draft merge request"
+                  },
+                  "allow_collaboration": {
+                    "type": "boolean",
+                    "description": "Allow commits from upstream members"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title",
+                  "source_branch",
+                  "target_branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "fork_repository",
+              "description": "Fork a GitLab project to your account or specified namespace",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "namespace": {
+                    "type": "string",
+                    "description": "Namespace to fork to (full path)"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_branch",
+              "description": "Create a new branch in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Name for the new branch"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Source branch/commit for new branch"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            }
+          ]
+        }
+      },
+      "session": 3
+    },
+    {
+      "t": 262,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "get_file_contents",
+          "arguments": {
+            "project_id": "nightwright",
+            "file_path": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 3
+    },
+    {
+      "t": 263,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "gitlab-mcp-server",
+            "version": "0.5.1"
+          }
+        }
+      },
+      "session": 5
+    },
+    {
+      "t": 263,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 5
+    },
+    {
+      "t": 263,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 5
+    },
+    {
+      "t": 264,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "create_or_update_file",
+              "description": "Create or update a single file in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path where to create/update the file"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Content of the file"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to create/update the file in"
+                  },
+                  "previous_path": {
+                    "type": "string",
+                    "description": "Path of the file to move/rename"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path",
+                  "content",
+                  "commit_message",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "search_repositories",
+              "description": "Search for GitLab projects",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "page": {
+                    "type": "number",
+                    "description": "Page number for pagination (default: 1)"
+                  },
+                  "per_page": {
+                    "type": "number",
+                    "description": "Number of results per page (default: 20)"
+                  }
+                },
+                "required": [
+                  "search"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_repository",
+              "description": "Create a new GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Repository name"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Repository description"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "internal",
+                      "public"
+                    ],
+                    "description": "Repository visibility level"
+                  },
+                  "initialize_with_readme": {
+                    "type": "boolean",
+                    "description": "Initialize with README.md"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "get_file_contents",
+              "description": "Get the contents of a file or directory from a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path to the file or directory"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Branch/tag/commit to get contents from"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "push_files",
+              "description": "Push multiple files to a GitLab project in a single commit",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to push to"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path where to create the file"
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Content of the file"
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Array of files to push"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch",
+                  "files",
+                  "commit_message"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_issue",
+              "description": "Create a new issue in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Issue title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Issue description"
+                  },
+                  "assignee_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Array of user IDs to assign"
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of label names"
+                  },
+                  "milestone_id": {
+                    "type": "number",
+                    "description": "Milestone ID to assign"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_merge_request",
+              "description": "Create a new merge request in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Merge request title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Merge request description"
+                  },
+                  "source_branch": {
+                    "type": "string",
+                    "description": "Branch containing changes"
+                  },
+                  "target_branch": {
+                    "type": "string",
+                    "description": "Branch to merge into"
+                  },
+                  "draft": {
+                    "type": "boolean",
+                    "description": "Create as draft merge request"
+                  },
+                  "allow_collaboration": {
+                    "type": "boolean",
+                    "description": "Allow commits from upstream members"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title",
+                  "source_branch",
+                  "target_branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "fork_repository",
+              "description": "Fork a GitLab project to your account or specified namespace",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "namespace": {
+                    "type": "string",
+                    "description": "Namespace to fork to (full path)"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_branch",
+              "description": "Create a new branch in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Name for the new branch"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Source branch/commit for new branch"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            }
+          ]
+        }
+      },
+      "session": 4
+    },
+    {
+      "t": 264,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "push_files",
+          "arguments": {
+            "project_id": "nightwright",
+            "branch": "nightwright",
+            "files": [],
+            "commit_message": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 4
+    },
+    {
+      "t": 265,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "create_or_update_file",
+              "description": "Create or update a single file in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path where to create/update the file"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Content of the file"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to create/update the file in"
+                  },
+                  "previous_path": {
+                    "type": "string",
+                    "description": "Path of the file to move/rename"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path",
+                  "content",
+                  "commit_message",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "search_repositories",
+              "description": "Search for GitLab projects",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "page": {
+                    "type": "number",
+                    "description": "Page number for pagination (default: 1)"
+                  },
+                  "per_page": {
+                    "type": "number",
+                    "description": "Number of results per page (default: 20)"
+                  }
+                },
+                "required": [
+                  "search"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_repository",
+              "description": "Create a new GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Repository name"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Repository description"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "internal",
+                      "public"
+                    ],
+                    "description": "Repository visibility level"
+                  },
+                  "initialize_with_readme": {
+                    "type": "boolean",
+                    "description": "Initialize with README.md"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "get_file_contents",
+              "description": "Get the contents of a file or directory from a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path to the file or directory"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Branch/tag/commit to get contents from"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "push_files",
+              "description": "Push multiple files to a GitLab project in a single commit",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to push to"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path where to create the file"
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Content of the file"
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Array of files to push"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch",
+                  "files",
+                  "commit_message"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_issue",
+              "description": "Create a new issue in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Issue title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Issue description"
+                  },
+                  "assignee_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Array of user IDs to assign"
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of label names"
+                  },
+                  "milestone_id": {
+                    "type": "number",
+                    "description": "Milestone ID to assign"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_merge_request",
+              "description": "Create a new merge request in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Merge request title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Merge request description"
+                  },
+                  "source_branch": {
+                    "type": "string",
+                    "description": "Branch containing changes"
+                  },
+                  "target_branch": {
+                    "type": "string",
+                    "description": "Branch to merge into"
+                  },
+                  "draft": {
+                    "type": "boolean",
+                    "description": "Create as draft merge request"
+                  },
+                  "allow_collaboration": {
+                    "type": "boolean",
+                    "description": "Allow commits from upstream members"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title",
+                  "source_branch",
+                  "target_branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "fork_repository",
+              "description": "Fork a GitLab project to your account or specified namespace",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "namespace": {
+                    "type": "string",
+                    "description": "Namespace to fork to (full path)"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_branch",
+              "description": "Create a new branch in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Name for the new branch"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Source branch/commit for new branch"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            }
+          ]
+        }
+      },
+      "session": 5
+    },
+    {
+      "t": 265,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_issue",
+          "arguments": {
+            "project_id": "nightwright",
+            "title": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 5
+    },
+    {
+      "t": 273,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "gitlab-mcp-server",
+            "version": "0.5.1"
+          }
+        }
+      },
+      "session": 6
+    },
+    {
+      "t": 273,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 6
+    },
+    {
+      "t": 273,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 6
+    },
+    {
+      "t": 276,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "create_or_update_file",
+              "description": "Create or update a single file in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path where to create/update the file"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Content of the file"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to create/update the file in"
+                  },
+                  "previous_path": {
+                    "type": "string",
+                    "description": "Path of the file to move/rename"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path",
+                  "content",
+                  "commit_message",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "search_repositories",
+              "description": "Search for GitLab projects",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "page": {
+                    "type": "number",
+                    "description": "Page number for pagination (default: 1)"
+                  },
+                  "per_page": {
+                    "type": "number",
+                    "description": "Number of results per page (default: 20)"
+                  }
+                },
+                "required": [
+                  "search"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_repository",
+              "description": "Create a new GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Repository name"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Repository description"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "internal",
+                      "public"
+                    ],
+                    "description": "Repository visibility level"
+                  },
+                  "initialize_with_readme": {
+                    "type": "boolean",
+                    "description": "Initialize with README.md"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "get_file_contents",
+              "description": "Get the contents of a file or directory from a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path to the file or directory"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Branch/tag/commit to get contents from"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "push_files",
+              "description": "Push multiple files to a GitLab project in a single commit",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to push to"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path where to create the file"
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Content of the file"
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Array of files to push"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch",
+                  "files",
+                  "commit_message"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_issue",
+              "description": "Create a new issue in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Issue title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Issue description"
+                  },
+                  "assignee_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Array of user IDs to assign"
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of label names"
+                  },
+                  "milestone_id": {
+                    "type": "number",
+                    "description": "Milestone ID to assign"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_merge_request",
+              "description": "Create a new merge request in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Merge request title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Merge request description"
+                  },
+                  "source_branch": {
+                    "type": "string",
+                    "description": "Branch containing changes"
+                  },
+                  "target_branch": {
+                    "type": "string",
+                    "description": "Branch to merge into"
+                  },
+                  "draft": {
+                    "type": "boolean",
+                    "description": "Create as draft merge request"
+                  },
+                  "allow_collaboration": {
+                    "type": "boolean",
+                    "description": "Allow commits from upstream members"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title",
+                  "source_branch",
+                  "target_branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "fork_repository",
+              "description": "Fork a GitLab project to your account or specified namespace",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "namespace": {
+                    "type": "string",
+                    "description": "Namespace to fork to (full path)"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_branch",
+              "description": "Create a new branch in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Name for the new branch"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Source branch/commit for new branch"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            }
+          ]
+        }
+      },
+      "session": 6
+    },
+    {
+      "t": 276,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_merge_request",
+          "arguments": {
+            "project_id": "nightwright",
+            "title": "nightwright",
+            "source_branch": "nightwright",
+            "target_branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 6
+    },
+    {
+      "t": 276,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "gitlab-mcp-server",
+            "version": "0.5.1"
+          }
+        }
+      },
+      "session": 7
+    },
+    {
+      "t": 276,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      },
+      "session": 7
+    },
+    {
+      "t": 276,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      },
+      "session": 7
+    },
+    {
+      "t": 278,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "create_or_update_file",
+              "description": "Create or update a single file in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path where to create/update the file"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Content of the file"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to create/update the file in"
+                  },
+                  "previous_path": {
+                    "type": "string",
+                    "description": "Path of the file to move/rename"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path",
+                  "content",
+                  "commit_message",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "search_repositories",
+              "description": "Search for GitLab projects",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "search": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "page": {
+                    "type": "number",
+                    "description": "Page number for pagination (default: 1)"
+                  },
+                  "per_page": {
+                    "type": "number",
+                    "description": "Number of results per page (default: 20)"
+                  }
+                },
+                "required": [
+                  "search"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_repository",
+              "description": "Create a new GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Repository name"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Repository description"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "internal",
+                      "public"
+                    ],
+                    "description": "Repository visibility level"
+                  },
+                  "initialize_with_readme": {
+                    "type": "boolean",
+                    "description": "Initialize with README.md"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "get_file_contents",
+              "description": "Get the contents of a file or directory from a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "file_path": {
+                    "type": "string",
+                    "description": "Path to the file or directory"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Branch/tag/commit to get contents from"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "file_path"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "push_files",
+              "description": "Push multiple files to a GitLab project in a single commit",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Branch to push to"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path where to create the file"
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Content of the file"
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Array of files to push"
+                  },
+                  "commit_message": {
+                    "type": "string",
+                    "description": "Commit message"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch",
+                  "files",
+                  "commit_message"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_issue",
+              "description": "Create a new issue in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Issue title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Issue description"
+                  },
+                  "assignee_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Array of user IDs to assign"
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of label names"
+                  },
+                  "milestone_id": {
+                    "type": "number",
+                    "description": "Milestone ID to assign"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_merge_request",
+              "description": "Create a new merge request in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Merge request title"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Merge request description"
+                  },
+                  "source_branch": {
+                    "type": "string",
+                    "description": "Branch containing changes"
+                  },
+                  "target_branch": {
+                    "type": "string",
+                    "description": "Branch to merge into"
+                  },
+                  "draft": {
+                    "type": "boolean",
+                    "description": "Create as draft merge request"
+                  },
+                  "allow_collaboration": {
+                    "type": "boolean",
+                    "description": "Allow commits from upstream members"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "title",
+                  "source_branch",
+                  "target_branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "fork_repository",
+              "description": "Fork a GitLab project to your account or specified namespace",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "namespace": {
+                    "type": "string",
+                    "description": "Namespace to fork to (full path)"
+                  }
+                },
+                "required": [
+                  "project_id"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            },
+            {
+              "name": "create_branch",
+              "description": "Create a new branch in a GitLab project",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "Project ID or URL-encoded path"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "description": "Name for the new branch"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Source branch/commit for new branch"
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "branch"
+                ],
+                "additionalProperties": false,
+                "$schema": "http://json-schema.org/draft-07/schema#"
+              }
+            }
+          ]
+        }
+      },
+      "session": 7
+    },
+    {
+      "t": 278,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "fork_repository",
+          "arguments": {
+            "project_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      },
+      "session": 7
+    },
+    {
+      "t": 10258,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "GitLab API did not answer within 10 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 1
+    },
+    {
+      "t": 10265,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "GitLab API did not answer within 10 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 2
+    },
+    {
+      "t": 10267,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "GitLab API did not answer within 10 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 3
+    },
+    {
+      "t": 10267,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "GitLab API did not answer within 10 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 4
+    },
+    {
+      "t": 10269,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "GitLab API did not answer within 10 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 5
+    },
+    {
+      "t": 10277,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "GitLab API did not answer within 10 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 6
+    },
+    {
+      "t": 10282,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "GitLab API did not answer within 10 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 7
+    },
+    {
+      "t": 20116,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "GitLab API did not answer within 10 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 0
+    },
+    {
+      "t": 20117,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "create_branch",
+          "arguments": {
+            "project_id": "nightwright",
+            "branch": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 3
+      },
+      "session": 0
+    },
+    {
+      "t": 30123,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "GitLab API did not answer within 10 s"
+            }
+          ],
+          "isError": true
+        }
+      },
+      "session": 0
+    }
+  ],
+  "stderr": "GitLab MCP Server running on stdio\nGitLab MCP Server running on stdio\nGitLab MCP Server running on stdio\nGitLab MCP Server running on stdio\nGitLab MCP Server running on stdio\nGitLab MCP Server running on stdio\nGitLab MCP Server running on stdio\nGitLab MCP Server running on stdio\n",
+  "upstream": [
+    {
+      "t": 140,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright?ref=nightwright",
+      "recognised": true,
+      "session": 0
+    },
+    {
+      "t": 260,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects?search=nightwright&page=1&per_page=20",
+      "recognised": true,
+      "session": 1
+    },
+    {
+      "t": 270,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects",
+      "recognised": true,
+      "session": 2
+    },
+    {
+      "t": 272,
+      "method": "GET",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright?ref=HEAD",
+      "recognised": true,
+      "session": 3
+    },
+    {
+      "t": 272,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/commits",
+      "recognised": true,
+      "session": 4
+    },
+    {
+      "t": 273,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/issues",
+      "recognised": true,
+      "session": 5
+    },
+    {
+      "t": 283,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/merge_requests",
+      "recognised": true,
+      "session": 6
+    },
+    {
+      "t": 284,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/fork",
+      "recognised": true,
+      "session": 7
+    },
+    {
+      "t": 10115,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/files/nightwright",
+      "recognised": true,
+      "session": 0
+    },
+    {
+      "t": 20119,
+      "method": "POST",
+      "host": "https://gitlab.com",
+      "path": "/api/v4/projects/nightwright/repository/branches",
+      "recognised": true,
+      "session": 0
+    }
+  ],
+  "blockedPrograms": [],
+  "bodyLimitChars": 16384,
+  "truncations": []
+}

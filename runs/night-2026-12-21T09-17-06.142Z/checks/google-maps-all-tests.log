@@ -1,0 +1,342 @@
+exit 0 after 20436 ms
+
+blocked host programs: 0
+
+TAP version 13
+# Subtest: accepts {"query":"coffee"}
+ok 1 - accepts {"query":"coffee"}
+  ---
+  duration_ms: 1.63731
+  type: 'test'
+  ...
+# Subtest: accepts {"query":"","points":[]}
+ok 2 - accepts {"query":"","points":[]}
+  ---
+  duration_ms: 0.313407
+  type: 'test'
+  ...
+# Subtest: accepts {"query":"coffee","center":{"latitude":0,"longitude":0},"mode":"walking"}
+ok 3 - accepts {"query":"coffee","center":{"latitude":0,"longitude":0},"mode":"walking"}
+  ---
+  duration_ms: 0.230795
+  type: 'test'
+  ...
+# Subtest: accepts {"query":"coffee","points":[{"latitude":1,"longitude":-1}]}
+ok 4 - accepts {"query":"coffee","points":[{"latitude":1,"longitude":-1}]}
+  ---
+  duration_ms: 0.211919
+  type: 'test'
+  ...
+# Subtest: rejects {}
+ok 5 - rejects {}
+  ---
+  duration_ms: 0.976529
+  type: 'test'
+  ...
+# Subtest: rejects {"query":null}
+ok 6 - rejects {"query":null}
+  ---
+  duration_ms: 0.145316
+  type: 'test'
+  ...
+# Subtest: rejects {"query":["coffee"]}
+ok 7 - rejects {"query":["coffee"]}
+  ---
+  duration_ms: 0.177482
+  type: 'test'
+  ...
+# Subtest: rejects {"query":"a","extra":1}
+ok 8 - rejects {"query":"a","extra":1}
+  ---
+  duration_ms: 0.08958
+  type: 'test'
+  ...
+# Subtest: rejects {"query":"a","constructor":1}
+ok 9 - rejects {"query":"a","constructor":1}
+  ---
+  duration_ms: 0.229378
+  type: 'test'
+  ...
+# Subtest: rejects {"query":"a","mode":"flying"}
+ok 10 - rejects {"query":"a","mode":"flying"}
+  ---
+  duration_ms: 0.322625
+  type: 'test'
+  ...
+# Subtest: rejects {"query":"a","center":[]}
+ok 11 - rejects {"query":"a","center":[]}
+  ---
+  duration_ms: 0.155444
+  type: 'test'
+  ...
+# Subtest: rejects {"query":"a","center":{}}
+ok 12 - rejects {"query":"a","center":{}}
+  ---
+  duration_ms: 0.08675
+  type: 'test'
+  ...
+# Subtest: rejects {"query":"a","points":[{"latitude":1,"longitude":1},{"latitude":1,"longitude":"1"}]}
+ok 13 - rejects {"query":"a","points":[{"latitude":1,"longitude":1},{"latitude":1,"longitude":"1"}]}
+  ---
+  duration_ms: 0.113449
+  type: 'test'
+  ...
+# Subtest: rejects every argument of a schema without properties
+ok 14 - rejects every argument of a schema without properties
+  ---
+  duration_ms: 0.12309
+  type: 'test'
+  ...
+# Subtest: bad arguments
+    # Subtest: maps_geocode rejects them by name
+    ok 1 - maps_geocode rejects them by name
+      ---
+      duration_ms: 267.719672
+      type: 'test'
+      ...
+    # Subtest: maps_reverse_geocode rejects them by name
+    ok 2 - maps_reverse_geocode rejects them by name
+      ---
+      duration_ms: 260.921443
+      type: 'test'
+      ...
+    # Subtest: maps_search_places rejects them by name
+    ok 3 - maps_search_places rejects them by name
+      ---
+      duration_ms: 240.754037
+      type: 'test'
+      ...
+    # Subtest: maps_place_details rejects them by name
+    ok 4 - maps_place_details rejects them by name
+      ---
+      duration_ms: 264.287013
+      type: 'test'
+      ...
+    # Subtest: maps_distance_matrix rejects them by name
+    ok 5 - maps_distance_matrix rejects them by name
+      ---
+      duration_ms: 253.381629
+      type: 'test'
+      ...
+    # Subtest: maps_elevation rejects them by name
+    ok 6 - maps_elevation rejects them by name
+      ---
+      duration_ms: 229.488815
+      type: 'test'
+      ...
+    # Subtest: maps_directions rejects them by name
+    ok 7 - maps_directions rejects them by name
+      ---
+      duration_ms: 276.674697
+      type: 'test'
+      ...
+    1..7
+ok 15 - bad arguments
+  ---
+  duration_ms: 299.722115
+  type: 'suite'
+  ...
+# Subtest: explains HTTP 400
+ok 16 - explains HTTP 400
+  ---
+  duration_ms: 3.892745
+  type: 'test'
+  ...
+# Subtest: explains HTTP 401
+ok 17 - explains HTTP 401
+  ---
+  duration_ms: 0.563274
+  type: 'test'
+  ...
+# Subtest: explains HTTP 403
+ok 18 - explains HTTP 403
+  ---
+  duration_ms: 0.498028
+  type: 'test'
+  ...
+# Subtest: explains HTTP 404
+ok 19 - explains HTTP 404
+  ---
+  duration_ms: 0.407736
+  type: 'test'
+  ...
+# Subtest: explains HTTP 408
+ok 20 - explains HTTP 408
+  ---
+  duration_ms: 0.428825
+  type: 'test'
+  ...
+# Subtest: explains HTTP 429
+ok 21 - explains HTTP 429
+  ---
+  duration_ms: 0.335523
+  type: 'test'
+  ...
+# Subtest: explains HTTP 500
+ok 22 - explains HTTP 500
+  ---
+  duration_ms: 0.370815
+  type: 'test'
+  ...
+# Subtest: explains HTTP 503
+ok 23 - explains HTTP 503
+  ---
+  duration_ms: 0.334488
+  type: 'test'
+  ...
+# Subtest: keeps the API's own error_message
+ok 24 - keeps the API's own error_message
+  ---
+  duration_ms: 1.040588
+  type: 'test'
+  ...
+# Subtest: keeps the API's own status
+ok 25 - keeps the API's own status
+  ---
+  duration_ms: 0.837032
+  type: 'test'
+  ...
+# Subtest: copes with a JSON body that is not an object
+ok 26 - copes with a JSON body that is not an object
+  ---
+  duration_ms: 0.850559
+  type: 'test'
+  ...
+# Subtest: an upstream error
+    # Subtest: 401 with a json body is explained
+    ok 1 - 401 with a json body is explained
+      ---
+      duration_ms: 189.715168
+      type: 'test'
+      ...
+    # Subtest: 401 with a html body is explained
+    ok 2 - 401 with a html body is explained
+      ---
+      duration_ms: 235.373481
+      type: 'test'
+      ...
+    # Subtest: 404 with a json body is explained
+    ok 3 - 404 with a json body is explained
+      ---
+      duration_ms: 270.566875
+      type: 'test'
+      ...
+    # Subtest: 404 with a html body is explained
+    ok 4 - 404 with a html body is explained
+      ---
+      duration_ms: 267.874209
+      type: 'test'
+      ...
+    # Subtest: 429 with a json body is explained
+    ok 5 - 429 with a json body is explained
+      ---
+      duration_ms: 280.860948
+      type: 'test'
+      ...
+    # Subtest: 429 with a html body is explained
+    ok 6 - 429 with a html body is explained
+      ---
+      duration_ms: 248.184675
+      type: 'test'
+      ...
+    # Subtest: 500 with a json body is explained
+    ok 7 - 500 with a json body is explained
+      ---
+      duration_ms: 272.561906
+      type: 'test'
+      ...
+    # Subtest: 500 with a html body is explained
+    ok 8 - 500 with a html body is explained
+      ---
+      duration_ms: 239.829622
+      type: 'test'
+      ...
+    1..8
+ok 27 - an upstream error
+  ---
+  duration_ms: 295.222148
+  type: 'suite'
+  ...
+# Subtest: an upstream that never responds
+    # Subtest: maps_geocode reports it within 30 s
+    ok 1 - maps_geocode reports it within 30 s
+      ---
+      duration_ms: 20248.957668
+      type: 'test'
+      ...
+    # Subtest: maps_reverse_geocode reports it within 30 s
+    ok 2 - maps_reverse_geocode reports it within 30 s
+      ---
+      duration_ms: 20184.475314
+      type: 'test'
+      ...
+    # Subtest: maps_search_places reports it within 30 s
+    ok 3 - maps_search_places reports it within 30 s
+      ---
+      duration_ms: 20247.909842
+      type: 'test'
+      ...
+    # Subtest: maps_place_details reports it within 30 s
+    ok 4 - maps_place_details reports it within 30 s
+      ---
+      duration_ms: 20268.232385
+      type: 'test'
+      ...
+    # Subtest: maps_distance_matrix reports it within 30 s
+    ok 5 - maps_distance_matrix reports it within 30 s
+      ---
+      duration_ms: 20231.165105
+      type: 'test'
+      ...
+    # Subtest: maps_elevation reports it within 30 s
+    ok 6 - maps_elevation reports it within 30 s
+      ---
+      duration_ms: 20228.787458
+      type: 'test'
+      ...
+    # Subtest: maps_directions reports it within 30 s
+    ok 7 - maps_directions reports it within 30 s
+      ---
+      duration_ms: 20246.014439
+      type: 'test'
+      ...
+    1..7
+ok 28 - an upstream that never responds
+  ---
+  duration_ms: 20280.649911
+  type: 'suite'
+  ...
+# Subtest: returns the parsed body
+ok 29 - returns the parsed body
+  ---
+  duration_ms: 5.404173
+  type: 'test'
+  ...
+# Subtest: reports a timeout when no response arrives
+ok 30 - reports a timeout when no response arrives
+  ---
+  duration_ms: 101.33952
+  type: 'test'
+  ...
+# Subtest: reports a timeout when the body stalls
+ok 31 - reports a timeout when the body stalls
+  ---
+  duration_ms: 100.923541
+  type: 'test'
+  ...
+# Subtest: passes other errors through unchanged
+ok 32 - passes other errors through unchanged
+  ---
+  duration_ms: 0.523766
+  type: 'test'
+  ...
+1..32
+# tests 51
+# suites 3
+# pass 51
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 20407.514897
+

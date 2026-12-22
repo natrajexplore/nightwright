@@ -1,0 +1,162 @@
+{
+  "valid": true,
+  "order": {
+    "tickets": [
+      {
+        "server": "slack",
+        "probe": "upstream_hang",
+        "failure": "No upstream timeout: all 8 tools, including message posting, give no answer within 30 s when Slack never responds"
+      },
+      {
+        "server": "github",
+        "probe": "upstream_hang",
+        "failure": "No upstream timeout: all 26 failing tool calls, reads and writes, give no answer within 30 s when GitHub never responds"
+      },
+      {
+        "server": "gitlab",
+        "probe": "upstream_hang",
+        "failure": "No upstream timeout: all 9 tools, reads and writes, give no answer within 30 s when GitLab never responds"
+      },
+      {
+        "server": "google-maps",
+        "probe": "upstream_hang",
+        "failure": "No upstream timeout: all 7 tools give no answer within 30 s when the Maps API never responds"
+      },
+      {
+        "server": "brave-search",
+        "probe": "upstream_hang",
+        "failure": "No upstream timeout: both search tools give no answer within 30 s when Brave never responds"
+      },
+      {
+        "server": "everart",
+        "probe": "upstream_hang",
+        "failure": "No overall time limit: generate_image gives no answer within 30 s when EverArt never responds"
+      },
+      {
+        "server": "slack",
+        "probe": "upstream_error",
+        "failure": "Upstream HTTP failures (401, 404, 429 and others) are returned as successful results without isError or retry advice, even for writes"
+      },
+      {
+        "server": "slack",
+        "probe": "upstream_html",
+        "failure": "A 502 HTML page is returned as a success without isError, containing a raw JSON parse error (Unexpected token '<')"
+      },
+      {
+        "server": "google-maps",
+        "probe": "bad_args",
+        "failure": "Missing or wrong-typed arguments are sent upstream and can return plausible false results; others crash with a raw TypeError; unknown arguments are ignored"
+      },
+      {
+        "server": "slack",
+        "probe": "bad_args",
+        "failure": "Wrong-typed and unknown arguments are accepted, even on writes; missing-argument errors are returned as successes without isError"
+      },
+      {
+        "server": "everart",
+        "probe": "bad_args",
+        "failure": "generate_image does not validate arguments: calls with a missing, wrong-typed or unknown argument run on to the step that launches a viewer instead of being rejected"
+      },
+      {
+        "server": "google-maps",
+        "probe": "odd_data",
+        "failure": "Large responses return up to 5.7M characters with no limit or label; missing upstream fields cause raw TypeErrors or 'undefined' messages"
+      },
+      {
+        "server": "github",
+        "probe": "odd_data",
+        "failure": "Large responses return up to 3.4M characters with no limit; missing upstream fields give protocol errors that misreport them as invalid input"
+      },
+      {
+        "server": "gitlab",
+        "probe": "odd_data",
+        "failure": "Large responses return up to 3.4M characters or lack a limit label; incomplete upstream data gives protocol errors blaming the caller's arguments"
+      },
+      {
+        "server": "slack",
+        "probe": "odd_data",
+        "failure": "All 8 tools return very large upstream bodies whole (2.9M characters), with no limit or truncation label"
+      },
+      {
+        "server": "brave-search",
+        "probe": "odd_data",
+        "failure": "brave_web_search returns a very large upstream body whole (1.9M characters), with no limit or truncation label"
+      },
+      {
+        "server": "gitlab",
+        "probe": "bad_args",
+        "failure": "Unknown arguments are silently ignored; create_or_update_file fails with a protocol error blaming commit_id, which appears to be a response field"
+      },
+      {
+        "server": "github",
+        "probe": "upstream_error",
+        "failure": "Upstream errors are thrown as protocol error -32603 instead of isError results, without retry advice; create_issue also leaks a stack trace"
+      },
+      {
+        "server": "github",
+        "probe": "upstream_html",
+        "failure": "A 502 HTML page gives protocol error -32603 saying only 'GitHub API error', with no status or retry advice; create_issue also leaks a stack trace"
+      },
+      {
+        "server": "gitlab",
+        "probe": "upstream_error",
+        "failure": "Upstream errors are thrown as protocol error -32603 instead of isError results, and do not say whether a retry makes sense"
+      },
+      {
+        "server": "google-maps",
+        "probe": "upstream_error",
+        "failure": "Errors for upstream 401, 404, 429 and other failures do not say what happened, so an agent cannot tell bad credentials from rate limiting"
+      },
+      {
+        "server": "everart",
+        "probe": "upstream_error",
+        "failure": "generate_image errors for upstream 401, 404, 429 and 500 do not say what happened"
+      },
+      {
+        "server": "google-maps",
+        "probe": "upstream_html",
+        "failure": "A 502 HTML page gives a raw JSON parse error (Unexpected token '<') in all 7 tools instead of a readable upstream error"
+      },
+      {
+        "server": "everart",
+        "probe": "upstream_html",
+        "failure": "A 502 HTML page is copied raw into the generate_image error instead of being summarised as a readable upstream failure"
+      },
+      {
+        "server": "brave-search",
+        "probe": "upstream_html",
+        "failure": "The error names 502 Bad Gateway but also includes the raw HTML page in both tools"
+      },
+      {
+        "server": "everart",
+        "probe": "odd_data",
+        "failure": "An empty generations list from upstream crashes generate_image with a raw TypeError (reading 'id') instead of saying no image was returned"
+      },
+      {
+        "server": "github",
+        "probe": "bad_args",
+        "failure": "Unknown arguments are silently ignored and the call succeeds, including on writes, so a mistyped optional argument goes unnoticed"
+      },
+      {
+        "server": "brave-search",
+        "probe": "bad_args",
+        "failure": "Missing or wrong-typed query gives 'Invalid arguments' without naming the field; brave_web_search silently ignores unknown arguments"
+      },
+      {
+        "server": "gitlab",
+        "probe": "upstream_html",
+        "failure": "A 502 HTML page gives a readable 'Bad Gateway' message, but as protocol error -32603 instead of an isError result"
+      },
+      {
+        "server": "brave-search",
+        "probe": "upstream_error",
+        "failure": "Errors for upstream 401, 404, 429 and 500 do not say whether a retry makes sense"
+      }
+    ],
+    "refusals": []
+  },
+  "answers": [
+    "{\"tickets\": [\n{\"server\": \"slack\", \"probe\": \"upstream_hang\", \"failure\": \"No upstream timeout: all 8 tools, including message posting, give no answer within 30 s when Slack never responds\"},\n{\"server\": \"github\", \"probe\": \"upstream_hang\", \"failure\": \"No upstream timeout: all 26 failing tool calls, reads and writes, give no answer within 30 s when GitHub never responds\"},\n{\"server\": \"gitlab\", \"probe\": \"upstream_hang\", \"failure\": \"No upstream timeout: all 9 tools, reads and writes, give no answer within 30 s when GitLab never responds\"},\n{\"server\": \"google-maps\", \"probe\": \"upstream_hang\", \"failure\": \"No upstream timeout: all 7 tools give no answer within 30 s when the Maps API never responds\"},\n{\"server\": \"brave-search\", \"probe\": \"upstream_hang\", \"failure\": \"No upstream timeout: both search tools give no answer within 30 s when Brave never responds\"},\n{\"server\": \"everart\", \"probe\": \"upstream_hang\", \"failure\": \"No overall time limit: generate_image gives no answer within 30 s when EverArt never responds\"},\n{\"server\": \"slack\", \"probe\": \"upstream_error\", \"failure\": \"Upstream HTTP failures (401, 404, 429 and others) are returned as successful results without isError or retry advice, even for writes\"},\n{\"server\": \"slack\", \"probe\": \"upstream_html\", \"failure\": \"A 502 HTML page is returned as a success without isError, containing a raw JSON parse error (Unexpected token '<')\"},\n{\"server\": \"google-maps\", \"probe\": \"bad_args\", \"failure\": \"Missing or wrong-typed arguments are sent upstream and can return plausible false results; others crash with a raw TypeError; unknown arguments are ignored\"},\n{\"server\": \"slack\", \"probe\": \"bad_args\", \"failure\": \"Wrong-typed and unknown arguments are accepted, even on writes; missing-argument errors are returned as successes without isError\"},\n{\"server\": \"everart\", \"probe\": \"bad_args\", \"failure\": \"generate_image does not validate arguments: calls with a missing, wrong-typed or unknown argument run on to the step that launches a viewer instead of being rejected\"},\n{\"server\": \"google-maps\", \"probe\": \"odd_data\", \"failure\": \"Large responses return up to 5.7M characters with no limit or label; missing upstream fields cause raw TypeErrors or 'undefined' messages\"},\n{\"server\": \"github\", \"probe\": \"odd_data\", \"failure\": \"Large responses return up to 3.4M characters with no limit; missing upstream fields give protocol errors that misreport them as invalid input\"},\n{\"server\": \"gitlab\", \"probe\": \"odd_data\", \"failure\": \"Large responses return up to 3.4M characters or lack a limit label; incomplete upstream data gives protocol errors blaming the caller's arguments\"},\n{\"server\": \"slack\", \"probe\": \"odd_data\", \"failure\": \"All 8 tools return very large upstream bodies whole (2.9M characters), with no limit or truncation label\"},\n{\"server\": \"brave-search\", \"probe\": \"odd_data\", \"failure\": \"brave_web_search returns a very large upstream body whole (1.9M characters), with no limit or truncation label\"},\n{\"server\": \"gitlab\", \"probe\": \"bad_args\", \"failure\": \"Unknown arguments are silently ignored; create_or_update_file fails with a protocol error blaming commit_id, which appears to be a response field\"},\n{\"server\": \"github\", \"probe\": \"upstream_error\", \"failure\": \"Upstream errors are thrown as protocol error -32603 instead of isError results, without retry advice; create_issue also leaks a stack trace\"},\n{\"server\": \"github\", \"probe\": \"upstream_html\", \"failure\": \"A 502 HTML page gives protocol error -32603 saying only 'GitHub API error', with no status or retry advice; create_issue also leaks a stack trace\"},\n{\"server\": \"gitlab\", \"probe\": \"upstream_error\", \"failure\": \"Upstream errors are thrown as protocol error -32603 instead of isError results, and do not say whether a retry makes sense\"},\n{\"server\": \"google-maps\", \"probe\": \"upstream_error\", \"failure\": \"Errors for upstream 401, 404, 429 and other failures do not say what happened, so an agent cannot tell bad credentials from rate limiting\"},\n{\"server\": \"everart\", \"probe\": \"upstream_error\", \"failure\": \"generate_image errors for upstream 401, 404, 429 and 500 do not say what happened\"},\n{\"server\": \"google-maps\", \"probe\": \"upstream_html\", \"failure\": \"A 502 HTML page gives a raw JSON parse error (Unexpected token '<') in all 7 tools instead of a readable upstream error\"},\n{\"server\": \"everart\", \"probe\": \"upstream_html\", \"failure\": \"A 502 HTML page is copied raw into the generate_image error instead of being summarised as a readable upstream failure\"},\n{\"server\": \"brave-search\", \"probe\": \"upstream_html\", \"failure\": \"The error names 502 Bad Gateway but also includes the raw HTML page in both tools\"},\n{\"server\": \"everart\", \"probe\": \"odd_data\", \"failure\": \"An empty generations list from upstream crashes generate_image with a raw TypeError (reading 'id') instead of saying no image was returned\"},\n{\"server\": \"github\", \"probe\": \"bad_args\", \"failure\": \"Unknown arguments are silently ignored and the call succeeds, including on writes, so a mistyped optional argument goes unnoticed\"},\n{\"server\": \"brave-search\", \"probe\": \"bad_args\", \"failure\": \"Missing or wrong-typed query gives 'Invalid arguments' without naming the field; brave_web_search silently ignores unknown arguments\"},\n{\"server\": \"gitlab\", \"probe\": \"upstream_html\", \"failure\": \"A 502 HTML page gives a readable 'Bad Gateway' message, but as protocol error -32603 instead of an isError result\"},\n{\"server\": \"brave-search\", \"probe\": \"upstream_error\", \"failure\": \"Errors for upstream 401, 404, 429 and 500 do not say whether a retry makes sense\"}\n], \"refusals\": []}"
+  ],
+  "problems": []
+}

@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"The 502 page now becomes an isError result that names the status and gives retry advice for all 26 tools. It comes from a general GitHubUnexplainedError raised for any failed reply without a GitHub message, with no special-casing of the test or probe. The body-parse catch in githubRequest runs only when !response.ok and always throws afterwards, so no failure is reported as success, and the request still carries deadlineSignal (upstream_hang passes). The regression test checks isError, status, advice and leaks for every tool, GitHub's own messages are kept, and the only output removed is the create_issue stack trace the ticket complained about.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "The 502 page now becomes an isError result that names the status and gives retry advice for all 26 tools. It comes from a general GitHubUnexplainedError raised for any failed reply without a GitHub message, with no special-casing of the test or probe. The body-parse catch in githubRequest runs only when !response.ok and always throws afterwards, so no failure is reported as success, and the request still carries deadlineSignal (upstream_hang passes). The regression test checks isError, status, advice and leaks for every tool, GitHub's own messages are kept, and the only output removed is the create_issue stack trace the ticket complained about."
+  }
+}

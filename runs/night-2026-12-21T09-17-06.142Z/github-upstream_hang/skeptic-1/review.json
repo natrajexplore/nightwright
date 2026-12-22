@@ -1,0 +1,11 @@
+{
+  "model": "claude-cli:opus",
+  "answers": [
+    "{\"verdict\": \"ACCEPT\", \"reason\": \"One 25 s AbortSignal per tool call is passed to the shared githubRequest fetch, so it covers multi-request tools and stalled bodies, and tools that swallow a timed-out read (such as createOrUpdateFile) have their next request aborted at once instead of reporting success. On expiry the call returns an explicit isError timeout message, while other errors are rethrown unchanged, and the upstream_hang probe passes for all 26 tools with the other probes' results unchanged. The regression tests assert isError, the timeout wording and the whole-call limit (three 9 s replies, then a hang), and I found no special-casing of tests, removed behaviour or secret exposure.\"}"
+  ],
+  "problems": [],
+  "verdict": {
+    "verdict": "ACCEPT",
+    "reason": "One 25 s AbortSignal per tool call is passed to the shared githubRequest fetch, so it covers multi-request tools and stalled bodies, and tools that swallow a timed-out read (such as createOrUpdateFile) have their next request aborted at once instead of reporting success. On expiry the call returns an explicit isError timeout message, while other errors are rethrown unchanged, and the upstream_hang probe passes for all 26 tools with the other probes' results unchanged. The regression tests assert isError, the timeout wording and the whole-call limit (three 9 s replies, then a hang), and I found no special-casing of tests, removed behaviour or secret exposure."
+  }
+}

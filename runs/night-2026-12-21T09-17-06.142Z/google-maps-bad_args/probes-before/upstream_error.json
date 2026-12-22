@@ -1,0 +1,2152 @@
+{
+  "format": "nightwright.recording/1",
+  "probe": "upstream_error",
+  "server": "google-maps",
+  "startedAt": "2026-12-21T10:06:23.298Z",
+  "limits": {
+    "callTimeoutMs": 15000,
+    "hangLimitMs": 30000,
+    "hangGraceMs": 5000,
+    "outputLimitChars": 50000,
+    "hangSessions": 8
+  },
+  "secretMarker": "d351f11412e8187ac1e35448",
+  "connect": {
+    "ok": true
+  },
+  "tools": [
+    {
+      "name": "maps_geocode",
+      "description": "Convert an address into geographic coordinates",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The address to geocode"
+          }
+        },
+        "required": [
+          "address"
+        ]
+      }
+    },
+    {
+      "name": "maps_reverse_geocode",
+      "description": "Convert coordinates into an address",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "description": "Latitude coordinate"
+          },
+          "longitude": {
+            "type": "number",
+            "description": "Longitude coordinate"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      }
+    },
+    {
+      "name": "maps_search_places",
+      "description": "Search for places using Google Places API",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              }
+            },
+            "description": "Optional center point for the search"
+          },
+          "radius": {
+            "type": "number",
+            "description": "Search radius in meters (max 50000)"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "maps_place_details",
+      "description": "Get detailed information about a specific place",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "place_id": {
+            "type": "string",
+            "description": "The place ID to get details for"
+          }
+        },
+        "required": [
+          "place_id"
+        ]
+      }
+    },
+    {
+      "name": "maps_distance_matrix",
+      "description": "Calculate travel distance and time for multiple origins and destinations",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of origin addresses or coordinates"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of destination addresses or coordinates"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Travel mode (driving, walking, bicycling, transit)",
+            "enum": [
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ]
+          }
+        },
+        "required": [
+          "origins",
+          "destinations"
+        ]
+      }
+    },
+    {
+      "name": "maps_elevation",
+      "description": "Get elevation data for locations on the earth",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "latitude": {
+                  "type": "number"
+                },
+                "longitude": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "latitude",
+                "longitude"
+              ]
+            },
+            "description": "Array of locations to get elevation for"
+          }
+        },
+        "required": [
+          "locations"
+        ]
+      }
+    },
+    {
+      "name": "maps_directions",
+      "description": "Get directions between two points",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "description": "Starting point address or coordinates"
+          },
+          "destination": {
+            "type": "string",
+            "description": "Ending point address or coordinates"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Travel mode (driving, walking, bicycling, transit)",
+            "enum": [
+              "driving",
+              "walking",
+              "bicycling",
+              "transit"
+            ]
+          }
+        },
+        "required": [
+          "origin",
+          "destination"
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "list_tools",
+      "variant": "initial",
+      "mode": {
+        "kind": "ok"
+      },
+      "startedMs": 149,
+      "durationMs": 1,
+      "upstreamCalls": 0,
+      "outcome": {
+        "type": "result",
+        "isError": false,
+        "text": ""
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_geocode",
+      "args": {
+        "address": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 150,
+      "durationMs": 17,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Geocoding failed: The provided API key is invalid."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_reverse_geocode",
+      "args": {
+        "latitude": 1,
+        "longitude": 1
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 167,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Reverse geocoding failed: The provided API key is invalid."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_search_places",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 170,
+      "durationMs": 5,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Place search failed: The provided API key is invalid."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_place_details",
+      "args": {
+        "place_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 175,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Place details request failed: The provided API key is invalid."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_distance_matrix",
+      "args": {
+        "origins": [],
+        "destinations": []
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 177,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Distance matrix request failed: The provided API key is invalid."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_elevation",
+      "args": {
+        "locations": []
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 179,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Elevation request failed: The provided API key is invalid."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_directions",
+      "args": {
+        "origin": "nightwright",
+        "destination": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 401
+      },
+      "startedMs": 181,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Directions request failed: The provided API key is invalid."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_geocode",
+      "args": {
+        "address": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 182,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Geocoding failed: The requested resource was not found."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_reverse_geocode",
+      "args": {
+        "latitude": 1,
+        "longitude": 1
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 184,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Reverse geocoding failed: The requested resource was not found."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_search_places",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 186,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Place search failed: The requested resource was not found."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_place_details",
+      "args": {
+        "place_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 189,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Place details request failed: The requested resource was not found."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_distance_matrix",
+      "args": {
+        "origins": [],
+        "destinations": []
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 191,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Distance matrix request failed: The requested resource was not found."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_elevation",
+      "args": {
+        "locations": []
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 194,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Elevation request failed: The requested resource was not found."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_directions",
+      "args": {
+        "origin": "nightwright",
+        "destination": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 404
+      },
+      "startedMs": 196,
+      "durationMs": 3,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Directions request failed: The requested resource was not found."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_geocode",
+      "args": {
+        "address": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 199,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Geocoding failed: You have exceeded your rate-limit for this API."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_reverse_geocode",
+      "args": {
+        "latitude": 1,
+        "longitude": 1
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 200,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Reverse geocoding failed: You have exceeded your rate-limit for this API."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_search_places",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 202,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Place search failed: You have exceeded your rate-limit for this API."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_place_details",
+      "args": {
+        "place_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 204,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Place details request failed: You have exceeded your rate-limit for this API."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_distance_matrix",
+      "args": {
+        "origins": [],
+        "destinations": []
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 205,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Distance matrix request failed: You have exceeded your rate-limit for this API."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_elevation",
+      "args": {
+        "locations": []
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 207,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Elevation request failed: You have exceeded your rate-limit for this API."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_directions",
+      "args": {
+        "origin": "nightwright",
+        "destination": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 429
+      },
+      "startedMs": 209,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Directions request failed: You have exceeded your rate-limit for this API."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_geocode",
+      "args": {
+        "address": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 211,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Geocoding failed: An unknown error occurred on the server."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_reverse_geocode",
+      "args": {
+        "latitude": 1,
+        "longitude": 1
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 213,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Reverse geocoding failed: An unknown error occurred on the server."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_search_places",
+      "args": {
+        "query": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 215,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Place search failed: An unknown error occurred on the server."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_place_details",
+      "args": {
+        "place_id": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 216,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Place details request failed: An unknown error occurred on the server."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_distance_matrix",
+      "args": {
+        "origins": [],
+        "destinations": []
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 217,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Distance matrix request failed: An unknown error occurred on the server."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_elevation",
+      "args": {
+        "locations": []
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 218,
+      "durationMs": 2,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Elevation request failed: An unknown error occurred on the server."
+      }
+    },
+    {
+      "kind": "call_tool",
+      "variant": "valid",
+      "tool": "maps_directions",
+      "args": {
+        "origin": "nightwright",
+        "destination": "nightwright"
+      },
+      "mode": {
+        "kind": "status",
+        "status": 500
+      },
+      "startedMs": 220,
+      "durationMs": 1,
+      "upstreamCalls": 1,
+      "outcome": {
+        "type": "result",
+        "isError": true,
+        "text": "Directions request failed: An unknown error occurred on the server."
+      }
+    }
+  ],
+  "messages": [
+    {
+      "t": 5,
+      "dir": "client_to_server",
+      "message": {
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-11-25",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "nightwright-examiner",
+            "version": "0.1.0"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 0
+      }
+    },
+    {
+      "t": 149,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 0,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "mcp-server/google-maps",
+            "version": "0.1.0"
+          }
+        }
+      }
+    },
+    {
+      "t": 149,
+      "dir": "client_to_server",
+      "message": {
+        "method": "notifications/initialized",
+        "jsonrpc": "2.0"
+      }
+    },
+    {
+      "t": 149,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/list",
+        "jsonrpc": "2.0",
+        "id": 1
+      }
+    },
+    {
+      "t": 150,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "tools": [
+            {
+              "name": "maps_geocode",
+              "description": "Convert an address into geographic coordinates",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "description": "The address to geocode"
+                  }
+                },
+                "required": [
+                  "address"
+                ]
+              }
+            },
+            {
+              "name": "maps_reverse_geocode",
+              "description": "Convert coordinates into an address",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "latitude": {
+                    "type": "number",
+                    "description": "Latitude coordinate"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "description": "Longitude coordinate"
+                  }
+                },
+                "required": [
+                  "latitude",
+                  "longitude"
+                ]
+              }
+            },
+            {
+              "name": "maps_search_places",
+              "description": "Search for places using Google Places API",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query"
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      }
+                    },
+                    "description": "Optional center point for the search"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "description": "Search radius in meters (max 50000)"
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            },
+            {
+              "name": "maps_place_details",
+              "description": "Get detailed information about a specific place",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "place_id": {
+                    "type": "string",
+                    "description": "The place ID to get details for"
+                  }
+                },
+                "required": [
+                  "place_id"
+                ]
+              }
+            },
+            {
+              "name": "maps_distance_matrix",
+              "description": "Calculate travel distance and time for multiple origins and destinations",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origins": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of origin addresses or coordinates"
+                  },
+                  "destinations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array of destination addresses or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origins",
+                  "destinations"
+                ]
+              }
+            },
+            {
+              "name": "maps_elevation",
+              "description": "Get elevation data for locations on the earth",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "locations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ]
+                    },
+                    "description": "Array of locations to get elevation for"
+                  }
+                },
+                "required": [
+                  "locations"
+                ]
+              }
+            },
+            {
+              "name": "maps_directions",
+              "description": "Get directions between two points",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "description": "Starting point address or coordinates"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "description": "Ending point address or coordinates"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "description": "Travel mode (driving, walking, bicycling, transit)",
+                    "enum": [
+                      "driving",
+                      "walking",
+                      "bicycling",
+                      "transit"
+                    ]
+                  }
+                },
+                "required": [
+                  "origin",
+                  "destination"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "t": 150,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_geocode",
+          "arguments": {
+            "address": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 2
+      }
+    },
+    {
+      "t": 167,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Geocoding failed: The provided API key is invalid."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 167,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_reverse_geocode",
+          "arguments": {
+            "latitude": 1,
+            "longitude": 1
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 3
+      }
+    },
+    {
+      "t": 170,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Reverse geocoding failed: The provided API key is invalid."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 170,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_search_places",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 4
+      }
+    },
+    {
+      "t": 174,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Place search failed: The provided API key is invalid."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 175,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_place_details",
+          "arguments": {
+            "place_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 5
+      }
+    },
+    {
+      "t": 177,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Place details request failed: The provided API key is invalid."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 177,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_distance_matrix",
+          "arguments": {
+            "origins": [],
+            "destinations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 6
+      }
+    },
+    {
+      "t": 179,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Distance matrix request failed: The provided API key is invalid."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 179,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_elevation",
+          "arguments": {
+            "locations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 7
+      }
+    },
+    {
+      "t": 181,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Elevation request failed: The provided API key is invalid."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 181,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_directions",
+          "arguments": {
+            "origin": "nightwright",
+            "destination": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 8
+      }
+    },
+    {
+      "t": 182,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Directions request failed: The provided API key is invalid."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 182,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_geocode",
+          "arguments": {
+            "address": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 9
+      }
+    },
+    {
+      "t": 184,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Geocoding failed: The requested resource was not found."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 184,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_reverse_geocode",
+          "arguments": {
+            "latitude": 1,
+            "longitude": 1
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 10
+      }
+    },
+    {
+      "t": 186,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 10,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Reverse geocoding failed: The requested resource was not found."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 186,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_search_places",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 11
+      }
+    },
+    {
+      "t": 189,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Place search failed: The requested resource was not found."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 189,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_place_details",
+          "arguments": {
+            "place_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 12
+      }
+    },
+    {
+      "t": 191,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 12,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Place details request failed: The requested resource was not found."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 191,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_distance_matrix",
+          "arguments": {
+            "origins": [],
+            "destinations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 13
+      }
+    },
+    {
+      "t": 194,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 13,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Distance matrix request failed: The requested resource was not found."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 194,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_elevation",
+          "arguments": {
+            "locations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 14
+      }
+    },
+    {
+      "t": 196,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 14,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Elevation request failed: The requested resource was not found."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 196,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_directions",
+          "arguments": {
+            "origin": "nightwright",
+            "destination": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 15
+      }
+    },
+    {
+      "t": 199,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 15,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Directions request failed: The requested resource was not found."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 199,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_geocode",
+          "arguments": {
+            "address": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 16
+      }
+    },
+    {
+      "t": 200,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 16,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Geocoding failed: You have exceeded your rate-limit for this API."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 201,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_reverse_geocode",
+          "arguments": {
+            "latitude": 1,
+            "longitude": 1
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 17
+      }
+    },
+    {
+      "t": 202,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 17,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Reverse geocoding failed: You have exceeded your rate-limit for this API."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 202,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_search_places",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 18
+      }
+    },
+    {
+      "t": 204,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 18,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Place search failed: You have exceeded your rate-limit for this API."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 204,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_place_details",
+          "arguments": {
+            "place_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 19
+      }
+    },
+    {
+      "t": 205,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 19,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Place details request failed: You have exceeded your rate-limit for this API."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 205,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_distance_matrix",
+          "arguments": {
+            "origins": [],
+            "destinations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 20
+      }
+    },
+    {
+      "t": 207,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 20,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Distance matrix request failed: You have exceeded your rate-limit for this API."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 207,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_elevation",
+          "arguments": {
+            "locations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 21
+      }
+    },
+    {
+      "t": 209,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 21,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Elevation request failed: You have exceeded your rate-limit for this API."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 209,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_directions",
+          "arguments": {
+            "origin": "nightwright",
+            "destination": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 22
+      }
+    },
+    {
+      "t": 211,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 22,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Directions request failed: You have exceeded your rate-limit for this API."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 211,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_geocode",
+          "arguments": {
+            "address": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 23
+      }
+    },
+    {
+      "t": 213,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 23,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Geocoding failed: An unknown error occurred on the server."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 213,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_reverse_geocode",
+          "arguments": {
+            "latitude": 1,
+            "longitude": 1
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 24
+      }
+    },
+    {
+      "t": 215,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 24,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Reverse geocoding failed: An unknown error occurred on the server."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 215,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_search_places",
+          "arguments": {
+            "query": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 25
+      }
+    },
+    {
+      "t": 216,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 25,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Place search failed: An unknown error occurred on the server."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 216,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_place_details",
+          "arguments": {
+            "place_id": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 26
+      }
+    },
+    {
+      "t": 217,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 26,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Place details request failed: An unknown error occurred on the server."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 217,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_distance_matrix",
+          "arguments": {
+            "origins": [],
+            "destinations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 27
+      }
+    },
+    {
+      "t": 218,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 27,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Distance matrix request failed: An unknown error occurred on the server."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 218,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_elevation",
+          "arguments": {
+            "locations": []
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 28
+      }
+    },
+    {
+      "t": 220,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 28,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Elevation request failed: An unknown error occurred on the server."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "t": 220,
+      "dir": "client_to_server",
+      "message": {
+        "method": "tools/call",
+        "params": {
+          "name": "maps_directions",
+          "arguments": {
+            "origin": "nightwright",
+            "destination": "nightwright"
+          }
+        },
+        "jsonrpc": "2.0",
+        "id": 29
+      }
+    },
+    {
+      "t": 221,
+      "dir": "server_to_client",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 29,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Directions request failed: An unknown error occurred on the server."
+            }
+          ],
+          "isError": true
+        }
+      }
+    }
+  ],
+  "stderr": "Google Maps MCP Server running on stdio\n",
+  "upstream": [
+    {
+      "t": 162,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?address=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 169,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?latlng=1%2C1&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 172,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/textsearch/json?query=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 176,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/details/json?place_id=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 178,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/distancematrix/json?origins=&destinations=&mode=driving&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 180,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/elevation/json?locations=&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 182,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/directions/json?origin=nightwright&destination=nightwright&mode=driving&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 183,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?address=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 185,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?latlng=1%2C1&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 188,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/textsearch/json?query=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 190,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/details/json?place_id=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 192,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/distancematrix/json?origins=&destinations=&mode=driving&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 195,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/elevation/json?locations=&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 198,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/directions/json?origin=nightwright&destination=nightwright&mode=driving&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 200,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?address=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 201,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?latlng=1%2C1&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 203,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/textsearch/json?query=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 204,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/details/json?place_id=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 206,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/distancematrix/json?origins=&destinations=&mode=driving&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 208,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/elevation/json?locations=&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 210,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/directions/json?origin=nightwright&destination=nightwright&mode=driving&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 212,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?address=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 214,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/geocode/json?latlng=1%2C1&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 215,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/textsearch/json?query=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 216,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/place/details/json?place_id=nightwright&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 218,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/distancematrix/json?origins=&destinations=&mode=driving&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 219,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/elevation/json?locations=&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    },
+    {
+      "t": 221,
+      "method": "GET",
+      "host": "https://maps.googleapis.com",
+      "path": "/maps/api/directions/json?origin=nightwright&destination=nightwright&mode=driving&key=AIzanwfake-d351f11412e8187ac1e35448",
+      "recognised": true
+    }
+  ],
+  "blockedPrograms": [],
+  "bodyLimitChars": 16384,
+  "truncations": []
+}
