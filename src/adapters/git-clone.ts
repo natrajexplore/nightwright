@@ -12,10 +12,17 @@
  * `prepareWorktree` resets the clone to the start commit and deletes every
  * file git does not track: the same as deleting and recreating it, without
  * losing commits accepted earlier in the night. The fork's installed
- * `node_modules` are linked in, so the server builds and runs.
+ * `node_modules` are copied in, so the server builds and runs.
+ *
+ * A copy, not a symlink: Tirion runs with `--access workspace`, and a read
+ * through a link to the fork's checkout is a read outside the workspace, which
+ * a headless run must refuse (everart's Prover on 21 December 2026 ended
+ * NO_PROOF on such a grep). Nor hard links: a write in the clone would change
+ * the fork's own files. The packages' own symlinks are all relative, and are
+ * copied as they are, so they resolve inside the clone too.
  */
 import { createHash } from 'node:crypto';
-import { access, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, cp, lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isNotFound, writeFileAtomic } from '../evidence/atomic-write.ts';
 import type { CommandPort } from '../ports/command.ts';
@@ -69,6 +76,32 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
+/** Where a copy of packages is made before it is renamed into place, so a copy a crash cut short is never used. */
+export const PARTIAL_SUFFIX = '.nw-partial';
+
+async function isRealDirectory(path: string): Promise<boolean> {
+  try {
+    return (await lstat(path)).isDirectory();
+  } catch (error) {
+    if (isNotFound(error)) return false;
+    throw error;
+  }
+}
+
+/**
+ * The fork's packages at `from`, copied to `to` once. A symlink an earlier
+ * version made is replaced; a whole copy is kept. Safe to run twice: the copy
+ * goes to a partial folder first and is renamed into place.
+ */
+export async function copyPackages(from: string, to: string): Promise<void> {
+  if (!(await exists(from)) || (await isRealDirectory(to))) return;
+  await rm(to, { recursive: true, force: true });
+  const partial = `${to}${PARTIAL_SUFFIX}`;
+  await rm(partial, { recursive: true, force: true });
+  await cp(from, partial, { recursive: true, verbatimSymlinks: true });
+  await rename(partial, to);
+}
+
 export async function loadGitState(file: string): Promise<GitState> {
   try {
     return { starts: {}, bases: {}, accepted: {}, ...(JSON.parse(await readFile(file, 'utf8')) as Partial<GitState>) };
@@ -102,18 +135,14 @@ export function createGitClonePort(options: GitCloneOptions): GitPort {
     return result.exitCode === 0;
   };
 
-  /** The branch at `commit`, every change and untracked file gone, the installed packages linked. */
+  /** The branch at `commit`, every change and untracked file gone, the installed packages copied in. */
   const checkoutClean = async (path: string, server: string, commit: string): Promise<void> => {
     if (!(await hasCommit(path, commit))) await git(path, ['fetch', '--quiet', options.targetDir, '+refs/heads/*:refs/remotes/origin/*']);
     await git(path, ['checkout', '--quiet', '--force', '-B', branchFor(server), commit]);
     await git(path, ['clean', '-ffdxq', '-e', 'node_modules']);
-    // Linked packages are not part of the repair: keep them out of `git add -A` and `git status`.
-    await writeFile(join(path, '.git', 'info', 'exclude'), 'node_modules\n');
-    for (const dir of ['node_modules', `${serverDir(server)}node_modules`]) {
-      const from = join(options.targetDir, dir);
-      const to = join(path, dir);
-      if ((await exists(from)) && !(await exists(to))) await symlink(from, to, 'dir');
-    }
+    // Copied packages are not part of the repair: keep them out of `git add -A` and `git status`.
+    await writeFile(join(path, '.git', 'info', 'exclude'), `node_modules\nnode_modules${PARTIAL_SUFFIX}\n`);
+    for (const dir of ['node_modules', `${serverDir(server)}node_modules`]) await copyPackages(join(options.targetDir, dir), join(path, dir));
   };
 
   const startCommit = async (state: GitState, ticket: TicketSpec): Promise<string> =>

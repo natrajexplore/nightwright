@@ -3,13 +3,13 @@
  * target fork and its clones. Nothing leaves the machine.
  */
 import { execFile } from 'node:child_process';
-import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createLocalCommandPort } from '../../src/adapters/command-local.ts';
-import { GitError, branchFor, createGitClonePort, loadGitState, sha256File } from '../../src/adapters/git-clone.ts';
+import { GitError, PARTIAL_SUFFIX, branchFor, copyPackages, createGitClonePort, loadGitState, sha256File } from '../../src/adapters/git-clone.ts';
 import type { GitPort, TicketSpec } from '../../src/ports/ticket.ts';
 
 const exec = promisify(execFile);
@@ -41,6 +41,7 @@ beforeEach(async () => {
   stateFile = join(base, 'state', 'git.json');
   await mkdir(join(fork, 'src', 'slack', 'node_modules', 'pkg'), { recursive: true });
   await mkdir(join(fork, 'node_modules', 'shared'), { recursive: true });
+  await writeFile(join(fork, 'node_modules', 'shared', 'index.js'), 'shared\n');
   await writeFile(join(fork, '.gitignore'), 'node_modules/\n');
   await writeFile(join(fork, 'src', 'slack', 'index.ts'), 'broken\n');
   await git(fork, 'init', '--quiet', '--initial-branch=main');
@@ -53,15 +54,40 @@ afterEach(async () => {
 });
 
 describe('createGitClonePort', () => {
-  it('clones the fork on nw/<server> at the start commit, with its packages linked', async () => {
+  it('clones the fork on nw/<server> at the start commit, with its packages copied in, so every read stays inside the clone', async () => {
+    await symlink('../shared/index.js', join(fork, 'node_modules', '.bin-link'));
     const start = await git(fork, 'rev-parse', 'HEAD');
     const worktree = await port().prepareWorktree(TICKET);
     expect(worktree).toEqual({ path: join(base, 'worktrees', 'slack'), startCommit: start });
     expect(await git(worktree.path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('nw/slack');
-    expect((await lstat(join(worktree.path, 'node_modules'))).isSymbolicLink()).toBe(true);
-    expect((await lstat(join(worktree.path, 'src', 'slack', 'node_modules'))).isSymbolicLink()).toBe(true);
+    for (const dir of [join(worktree.path, 'node_modules'), join(worktree.path, 'src', 'slack', 'node_modules')]) {
+      expect((await lstat(dir)).isDirectory()).toBe(true);
+      expect(await realpath(dir)).toBe(dir);
+    }
+    expect(await readFile(join(worktree.path, 'node_modules', 'shared', 'index.js'), 'utf8')).toBe('shared\n');
+    // A package's relative link is kept as it was, so it resolves inside the clone.
+    expect(await readlink(join(worktree.path, 'node_modules', '.bin-link'))).toBe('../shared/index.js');
     expect(await git(worktree.path, 'status', '--porcelain')).toBe('');
     expect((await loadGitState(stateFile)).starts).toEqual({ [TICKET.id]: start });
+  });
+
+  it('replaces a symlink an earlier clone made with a copy, keeps a whole copy, and redoes one a crash cut short', async () => {
+    const from = join(fork, 'node_modules');
+    const to = join(base, 'clone-node_modules');
+    await symlink(from, to, 'dir');
+    await mkdir(`${to}${PARTIAL_SUFFIX}`);
+    await writeFile(join(`${to}${PARTIAL_SUFFIX}`, 'half.js'), 'cut short\n');
+    await copyPackages(from, to);
+    expect((await lstat(to)).isSymbolicLink()).toBe(false);
+    expect(await readFile(join(to, 'shared', 'index.js'), 'utf8')).toBe('shared\n');
+    await expect(lstat(`${to}${PARTIAL_SUFFIX}`)).rejects.toThrow(/ENOENT/);
+    await writeFile(join(to, 'kept.js'), 'kept\n');
+    await copyPackages(from, to);
+    expect(await readFile(join(to, 'kept.js'), 'utf8')).toBe('kept\n');
+    await copyPackages(join(fork, 'no-such-folder'), join(base, 'none'));
+    await expect(lstat(join(base, 'none'))).rejects.toThrow(/ENOENT/);
+    await writeFile(join(base, 'file'), 'x');
+    await expect(copyPackages(from, join(base, 'file', 'below'))).rejects.toThrow(/ENOTDIR/);
   });
 
   it('commits, lists changed files, diffs and resets', async () => {

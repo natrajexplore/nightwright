@@ -12,8 +12,8 @@ import type { CommandPort } from '../ports/command.ts';
 /** The programs the crew runs: git and npm on the fork, gh for GitHub, Tirion for the workers, claude for the judging agents. */
 export const TOOLS = ['git', 'gh', 'node', 'npm', 'tirion', 'claude'] as const;
 export const MIN_NODE = [22, 18] as const;
-/** Each server gets a clone with its own node_modules; a night's evidence is small beside them. */
-export const MIN_FREE_BYTES = 2 * 1024 ** 3;
+/** Each server gets a clone with its own copy of the fork's node_modules (about 250 MB each); a night's evidence is small beside them. */
+export const MIN_FREE_BYTES = 3 * 1024 ** 3;
 export const CHECK_TIMEOUT_MS = 30_000;
 
 export interface Check {

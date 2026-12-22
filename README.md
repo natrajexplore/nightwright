@@ -242,6 +242,10 @@ Evidence that already exists:
 - **All of this runs on Linux and WSL2.** The process start-time check reads `/proc`; other systems fall back to `ps`, which was not tested here.
 - **Usage limits.** Tirion and the `claude` CLI draw on the same Claude plan. A usage limit pauses the night (`QUOTA_PAUSED`, logged with its reset time when the provider gives one) rather than failing it, so a long pause would show in the log.
 - **The crew never merges**, and never runs against `modelcontextprotocol/*` repositories.
+- **A headless Tirion stops at any approval ask (`--prompt-permission-mode fail-on-ask`), and two Provers of 21 December 2026 ended `NO_PROOF` on one:**
+  - `slack-upstream_hang`: after writing its test, a shell call was refused as "This destructive action needs your approval"; the stream does not record which call.
+  - `gitlab-upstream_hang`: a shell call was refused because "its effect cannot be statically bounded" (command substitution, `eval` or inline code); the stream does not record which call.
+  - The mode stays as SPEC section 7 sets it. The third ask that night, `everart`'s read through the `node_modules` link to the fork, is gone: the packages are now copied into each clone.
 
 ## AI tools used
 
