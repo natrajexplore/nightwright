@@ -9,7 +9,7 @@
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { modelProviders } from '../agents/models.ts';
+import { guardedModelProviders } from '../agents/models.ts';
 import { createSkeptic, type SkepticRecord } from '../agents/skeptic.ts';
 import { writeFileAtomic } from '../evidence/atomic-write.ts';
 import { createLocalCommandPort } from '../adapters/command-local.ts';
@@ -87,7 +87,8 @@ export async function saveReview(nightDir: string, redactor: Redactor, record: S
 function realSkeptic(options: RealPortsOptions, command: CommandPort): SkepticPort {
   const model = options.config.skepticModel;
   if (model === undefined) return UNBUILT.skeptic;
-  const providers = modelProviders([model], { command, env: toolEnv(options.hostEnv), cwd: modelCwd() });
+  // Under nw-guard, so a kill of the orchestrator leaves no claude process behind.
+  const providers = guardedModelProviders([model], { command, env: toolEnv(options.hostEnv), cwd: modelCwd() });
   return createSkeptic({ model, providers, onReview: (record) => saveReview(options.nightDir, options.redactor, record) });
 }
 

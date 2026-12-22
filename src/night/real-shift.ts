@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLocalCommandPort } from '../adapters/command-local.ts';
 import { probesDir } from '../adapters/target-checks.ts';
-import { modelProviders } from '../agents/models.ts';
+import { guardedModelProviders } from '../agents/models.ts';
 import { guardedNewcomer } from '../agents/newcomer.ts';
 import { triage } from '../agents/triage.ts';
 import { realDeps } from '../cli/examine.ts';
@@ -63,7 +63,8 @@ export function realWorld(options: RealWorldOptions): ShiftWorld {
   const { config, nightDir, redactor, hostEnv } = options;
   const { signal } = options;
   const command = options.command ?? createLocalCommandPort(signal);
-  const providers = (id: string) => modelProviders([id], { command, env: toolEnv(hostEnv), cwd: modelCwd() });
+  // Triage's calls run under nw-guard, as the Skeptic's and the Newcomer's do.
+  const providers = (id: string) => guardedModelProviders([id], { command, env: toolEnv(hostEnv), cwd: modelCwd() });
   const newcomer: NewcomerPort = {
     choose: (request) => {
       const id = model(config, 'newcomerModel');

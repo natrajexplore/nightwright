@@ -5,10 +5,9 @@
  * (one retry), and code, not the model, scores it (`src/newcomer/score.ts`).
  */
 import type { ProviderRegistry } from '@future-agi/omega-core';
-import { guardedCommands } from '../adapters/guarded-command.ts';
 import type { NewcomerAnswer, NewcomerChoice, NewcomerPort, NewcomerRequest } from '../ports/agents.ts';
 import type { CommandPort } from '../ports/command.ts';
-import { modelProviders } from './models.ts';
+import { guardedModelProviders } from './models.ts';
 import { dataBlock, limitText, newBoundary } from '../worker/prompt.ts';
 import { askChecked, boundedText, extraKeys, isObject, parseJsonObject, type AgentDefinition, type Checked } from './ask.ts';
 
@@ -103,8 +102,8 @@ export function guardedNewcomer(options: GuardedNewcomerOptions): NewcomerPort {
   return {
     choose: (request) => {
       const guard = options.guard === undefined ? {} : { guard: options.guard };
-      const command = guardedCommands(options.command, { ...guard, ...(request.signal === undefined ? {} : { signal: request.signal }) });
-      const providers = modelProviders([options.model], { command, env: options.env, cwd: options.cwd });
+      const signal = request.signal === undefined ? {} : { signal: request.signal };
+      const providers = guardedModelProviders([options.model], { command: options.command, env: options.env, cwd: options.cwd, ...guard, ...signal });
       return createNewcomer({ model: options.model, providers }).choose(request);
     },
   };

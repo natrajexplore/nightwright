@@ -6,7 +6,8 @@
  *
  * NW_PLUG_PAUSE_AT names where a run stops and waits to be killed:
  * - `<step>#<pass>`: inside that step. Worker steps pause in the worker
- *   process, probe steps while the MCP server is up, `judge` (which has no
+ *   process, probe steps while the MCP server is up, `skeptic` in the real
+ *   Skeptic's `claude` call under nw-guard (a stand-in that hangs), `judge` (which has no
  *   port) once it started, every other step after its first port call.
  * - `rename:<step>#<pass>`: between writing the temp file of the checkpoint
  *   that covers that step and renaming it.
@@ -19,23 +20,29 @@ import { readFile } from 'node:fs/promises';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createLocalCommandPort } from '../../src/adapters/command-local.ts';
 import { createStdioLauncher } from '../../src/adapters/mcp-stdio.ts';
+import { guardedModelProviders } from '../../src/agents/models.ts';
+import { createSkeptic } from '../../src/agents/skeptic.ts';
 import { isNotFound, writeFileAtomic } from '../../src/evidence/atomic-write.ts';
 import type { RecorderHooks } from '../../src/night/step-recorder.ts';
-import type { TicketLedgerPort, TicketPorts, TicketSpec } from '../../src/ports/ticket.ts';
+import type { SkepticPort, SkepticRequest, SkepticVerdict, TicketLedgerPort, TicketPorts, TicketSpec } from '../../src/ports/ticket.ts';
+import { fakeClaudeBin } from '../fixtures/fake-claude-bin.ts';
 import { FakeWorld, type FakeScript, type FakeWorldState } from '../fakes/ticket-ports.ts';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export const GUARD = here('../../src/bin/nw-guard.ts');
 const FAKE_TIRION = here('./fake-tirion.ts');
 const MCP_SERVER = here('../fixtures/servers/healthy.ts');
+/** A model string for the stand-in `claude`; any model name the route accepts. */
+const FIXTURE_MODEL = 'claude-cli:fixture';
 
 /**
  * Steps that pause inside a process they start, not after their first port
  * call. `verify_proof` starts none (the "before" probes run in
  * `prepare_worktree`), so it pauses after its first port call.
  */
-const PAUSE_IN_PROCESS = new Set(['prove', 'repair', 'verify_repair']);
+const PAUSE_IN_PROCESS = new Set(['prove', 'repair', 'verify_repair', 'skeptic']);
 
 export interface PlugPaths {
   dir: string;
@@ -104,7 +111,9 @@ export class FixtureWorld {
       git: this.wrap('git', world.git),
       forge: this.wrap('forge', world.forge),
       gate: this.wrap('gate', world.gate),
-      skeptic: this.wrap('skeptic', world.skeptic),
+      skeptic: this.wrap('skeptic', {
+        review: (request) => (this.isTarget() ? this.guardedSkeptic(request) : world.skeptic.review(request)),
+      } satisfies SkepticPort),
       worker: this.wrap('worker', {
         prove: async (request) => {
           await this.runWorker();
@@ -166,6 +175,22 @@ export class FixtureWorld {
       child.once('exit', resolve);
     });
     if (code !== 0) throw new Error(`fake worker exited ${String(code)}`);
+  }
+
+  /**
+   * The real Skeptic, its `claude` call under nw-guard as at night, with a
+   * stand-in `claude` that hangs, ignoring SIGTERM, with a child in its group.
+   */
+  private async guardedSkeptic(request: SkepticRequest): Promise<SkepticVerdict> {
+    const extra = {
+      NW_PLUG_MARKER: this.paths.marker,
+      NW_FAKE_CLAUDE_HANG: '1',
+      NW_FAKE_CLAUDE_PIDS: this.paths.claudePids,
+      NW_FAKE_CLAUDE_WHERE: `${this.current}, claude process alive`,
+    };
+    const env = { ...this.childEnv(extra), PATH: `${await fakeClaudeBin(this.paths.dir)}:${process.env['PATH'] ?? ''}` };
+    const providers = guardedModelProviders([FIXTURE_MODEL], { command: createLocalCommandPort(), env, cwd: this.paths.dir });
+    return createSkeptic({ model: FIXTURE_MODEL, providers }).review(request);
   }
 
   private async probeServer(): Promise<void> {

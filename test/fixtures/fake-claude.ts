@@ -5,7 +5,8 @@
  *
  * It hangs instead, ignoring SIGTERM, with a child process in its group, when
  * `NW_FAKE_CLAUDE_HANG=1`, or when `NW_PLUG_PAUSE_AT` is `newcomer:<server>`
- * for the server the prompt names (it then writes the plug test's marker).
+ * for the server the prompt names (it then writes the plug test's marker, as
+ * `NW_FAKE_CLAUDE_WHERE` says, when set).
  * A hanging stand-in appends `{"claude": pid, "child": pid}` to the file
  * `NW_FAKE_CLAUDE_PIDS` names, so a test can check both are gone.
  */
@@ -42,7 +43,7 @@ process.stdin.on('end', () => {
   const server = between(prompt, SERVER_START, ' server') ?? '';
   const target = `newcomer:${server}`;
   if (process.env['NW_FAKE_CLAUDE_HANG'] === '1' || process.env['NW_PLUG_PAUSE_AT'] === target) {
-    hang(`${target}, claude process alive`);
+    hang(process.env['NW_FAKE_CLAUDE_WHERE'] ?? `${target}, claude process alive`);
     return;
   }
   const tool = between(prompt, NAME_START, '"');

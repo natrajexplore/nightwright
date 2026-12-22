@@ -74,6 +74,9 @@ describe('realWorld', () => {
     expect(triaged.order.tickets).toEqual([{ server: 'slack', probe: 'upstream_hang', failure: 'hangs' }]);
     expect(cli.requests[0]?.env).toEqual({ PATH: '/bin', HOME: '/h' });
     expect(cli.requests[0]?.args).toContain('sonnet');
+    // Triage's call runs under nw-guard too.
+    expect(cli.requests[0]?.command).toBe(process.execPath);
+    expect(cli.requests[0]?.args.slice(0, 4)).toEqual([NW_GUARD, '--deadline-ms', '300000', 'claude']);
     const answers = claude('{"tool": null, "reason": "none fits"}');
     const choosing = realWorld({ config: config(dir), nightDir: join(dir, 'runs', 'n'), redactor: createRedactor(), hostEnv: {}, clock: CLOCK, command: answers.port });
     expect(await choosing.newcomer.choose({ server: 'slack', tools: [], taskId: 't1', task: 'do it', trial: 1 })).toEqual({ valid: true, choice: { tool: null, reason: 'none fits' } });

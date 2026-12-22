@@ -38,7 +38,9 @@ const PAUSE_LIMIT_MS = 60_000;
 const RUN_LIMIT_MS = 120_000;
 const TICKET = 'slack-hang';
 /** Steps killed while a worker or MCP server they started is alive. Matches PAUSE_IN_PROCESS in fixture-world.ts. */
-const IN_PROCESS_STEPS = ['prove', 'repair', 'verify_repair'];
+const IN_PROCESS_STEPS = ['prove', 'repair', 'verify_repair', 'skeptic'];
+/** Steps killed during a real model call: the stand-in `claude` and its child must be alive at the kill and gone after it. */
+const CLAUDE_STEPS = ['skeptic'];
 const LABEL = 'FIXTURE MODE │ ';
 
 function say(text: string): void {
@@ -197,6 +199,8 @@ async function baseline(): Promise<Reference> {
 interface Kill {
   where: string;
   aliveAtKill: string[];
+  /** The stand-in `claude` and its child, as it noted them, when one ran. */
+  claudeAtKill: number[];
   orphanMs: number;
   tempLeft: boolean;
 }
@@ -217,11 +221,14 @@ async function killMidStep(paths: PlugPaths, target: string, lockCheck: boolean,
   }
   const tempLeft = existsSync(tempPathFor(join(paths.stateDir, `${TICKET}.checkpoint.json`)));
   const aliveAtKill = survivors(paths);
+  const claudeAtKill = claudeProcesses(paths).filter((pid) => exists(pid));
   process.kill(first.pid, 'SIGKILL');
   await first.exit;
   const orphans = await waitForNoSurvivors(paths, ORPHAN_LIMIT_MS);
   if (orphans.left.length > 0) problems.push(`alive ${String(ORPHAN_LIMIT_MS)} ms after kill -9: ${orphans.left.join(', ')}`);
-  return { where, aliveAtKill, orphanMs: orphans.ms, tempLeft };
+  const claudeLeft = claudeAtKill.filter((pid) => exists(pid));
+  if (claudeLeft.length > 0) problems.push(`claude processes outlived the kill: ${claudeLeft.join(', ')}`);
+  return { where, aliveAtKill, claudeAtKill, orphanMs: orphans.ms, tempLeft };
 }
 
 function expectedRerun(target: string): string {
@@ -234,6 +241,7 @@ function checkKill(target: string, kill: Kill, problems: string[]): void {
     problems.push('no worker or MCP server was alive at the kill');
   }
   if (target.startsWith('rename:') && !kill.tempLeft) problems.push('no checkpoint temp file was left at the kill');
+  if (CLAUDE_STEPS.includes(step) && kill.claudeAtKill.length !== 2) problems.push(`the stand-in claude and its child were not both alive at the kill: ${kill.claudeAtKill.join(', ') || 'none'}`);
 }
 
 function checkRestart(facts: LogFacts, target: string, problems: string[]): void {
@@ -263,7 +271,7 @@ async function scenario(target: string, reference: Reference, lockCheck: boolean
   const reaped =
     kill.aliveAtKill.length === 0
       ? 'no guarded process alive at kill'
-      : `alive at kill: ${kill.aliveAtKill.join(', ')}; all gone ${String(kill.orphanMs)} ms later`;
+      : `alive at kill: ${kill.aliveAtKill.join(', ')}${kill.claudeAtKill.length === 0 ? '' : `, claude ${kill.claudeAtKill.join(' and its child ')}`}; all gone ${String(kill.orphanMs)} ms later`;
   return `killed in ${kill.where}\n      ${reaped}; resumed from superstep ${JSON.stringify(facts.resumedFrom[0])}; reran ${facts.startedAgain.join()}; final ${facts.finalStatuses.join()}`;
 }
 

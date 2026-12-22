@@ -197,6 +197,8 @@ It makes one clean run as the reference. Then for each step of that run (both re
 - the ticket reached the same final status, and the hash chain holds;
 - no worker or MCP server outlived the kill by more than two seconds, and none is left at the end.
 
+In the `skeptic#2` scenario the kill lands inside the Skeptic's real `claude` call under `nw-guard`, made by the same code as at night, with a stand-in `claude` that ignores SIGTERM and keeps a child in its process group. Both must be alive at the kill and gone within two seconds of it.
+
 One more scenario runs a whole shift (`test/plug/shift-fixture.ts`) that repairs `slack` and `github`, and kills it during the Newcomer's first answer on `github`. That answer is the real guarded `claude` call, with a stand-in `claude` (`test/fixtures/fake-claude.ts`) that ignores SIGTERM and keeps a child in its process group. Both must be alive at the kill and gone within two seconds of it, as must its `nw-guard`. The restart must take no ticket, keep `slack`'s score, start `github` again and score it once, end the shift once, and give the same scores as a clean shift.
 
 It exits 0 only when every scenario passes. CI runs it on every push to `main` and every pull request, right after `npm run check`, so a broken crash scenario fails the build.
@@ -250,7 +252,7 @@ Evidence that already exists:
 ## AI tools used
 
 - **Tirion** is the build tool. The build prompts are in [`TIRION-PROMPTS.md`](TIRION-PROMPTS.md), and `BUILD-LOG.md` records what Tirion did for each. Tirion runs Claude Opus 5.5 through a Claude plan, signed in via Claude Code (`tirion auth status` shows the `claude-plan` provider). At run time, headless Tirion is also the crew's Prover and Surgeon.
-- **The `claude` CLI** runs the Skeptic, Triage and Newcomer agents (`claude-cli:<model>`, see `src/agents/model-route.ts`), through the same Claude plan. It runs in print mode with every tool, MCP server, setting source and slash command turned off, so it can only answer.
+- **The `claude` CLI** runs the Skeptic, Triage and Newcomer agents (`claude-cli:<model>`, see `src/agents/model-route.ts`), through the same Claude plan. It runs in print mode with every tool, MCP server, setting source and slash command turned off, so it can only answer. Every such call runs under `nw-guard`, so none outlives a stop or a killed orchestrator.
 - **Claude (chat)** was used for planning and for writing the spec.
 
 ## Licence
