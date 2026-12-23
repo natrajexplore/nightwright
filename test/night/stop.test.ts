@@ -112,7 +112,9 @@ describe('stoppableCalls', () => {
   it('gives up on a call that never ends', async () => {
     const calls = stoppableCalls(new AbortController().signal);
     void calls.wrap({ never: () => new Promise(() => undefined) }).never();
-    await calls.ended(10);
+    const started = performance.now();
+    await expect(calls.ended(10)).resolves.toBeUndefined();
+    expect(performance.now() - started).toBeGreaterThanOrEqual(5);
   });
 });
 
