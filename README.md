@@ -6,7 +6,6 @@ Nightwright is a night crew of agents that repairs abandoned MCP servers. It sta
 
 **Demo video (2:55):** https://youtu.be/7fYxyMzZMn0  ·  transcript: [`docs/demo-transcript.md`](docs/demo-transcript.md)
 
-**Demo video (2:55):** PASTE_LINK  ·  transcript: [`docs/demo-transcript.md`](docs/demo-transcript.md)
 
 The design is in [`SPEC.md`](SPEC.md), the rules for the coding agent in [`AGENTS.md`](AGENTS.md), and how it was built, prompt by prompt, in [`BUILD-LOG.md`](BUILD-LOG.md).
 
