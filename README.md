@@ -4,6 +4,8 @@
 
 Nightwright is a night crew of agents that repairs abandoned MCP servers. It starts each server, talks real MCP to it against a local fake upstream, and records what breaks. Then it writes a failing regression test, repairs the server, proves the repair with facts that code checks, and opens a draft pull request on a fork. Every repair comes with a before-and-after recording as proof. The crew never merges: a human does.
 
+**Demo video (2:55):** PASTE_LINK  ·  transcript: [`docs/demo-transcript.md`](docs/demo-transcript.md)
+
 The design is in [`SPEC.md`](SPEC.md), the rules for the coding agent in [`AGENTS.md`](AGENTS.md), and how it was built, prompt by prompt, in [`BUILD-LOG.md`](BUILD-LOG.md).
 
 ## The two repositories
